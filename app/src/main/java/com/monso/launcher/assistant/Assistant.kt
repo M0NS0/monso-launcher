@@ -1,0 +1,387 @@
+package com.monso.launcher.assistant
+
+import android.content.Context
+import com.monso.launcher.agent.MonsoAccessibility
+import com.monso.launcher.ai.AiException
+import com.monso.launcher.ai.AiProvider
+import com.monso.launcher.ai.AnthropicProvider
+import com.monso.launcher.ai.GeminiProvider
+import com.monso.launcher.ai.Message
+import com.monso.launcher.ai.Part
+import com.monso.launcher.ai.Role
+import com.monso.launcher.ai.argString
+import com.monso.launcher.data.AppGraph
+import com.monso.launcher.data.config.AiConfig
+import com.monso.launcher.data.config.SecretStore
+import com.monso.launcher.data.media.MediaHub
+import com.monso.launcher.data.notifications.NotifItem
+import com.monso.launcher.data.weather.weatherLabel
+import com.monso.launcher.system.DeviceActions
+import com.monso.launcher.wellbeing.Notifier
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+enum class RunStatus { Running, Done, Stopped, Failed }
+
+enum class StepState { Doing, Done, Failed }
+
+data class RunStep(val text: String, val state: StepState)
+
+data class AssistantRun(
+    val id: Long,
+    val query: String,
+    val status: RunStatus,
+    val steps: List<RunStep>,
+    val answer: String?,
+    val viaVoice: Boolean,
+)
+
+@Serializable
+data class LogEntry(val time: Long, val text: String)
+
+/** Avisos para la interfaz: cerrar el panel cuando Monso va a usar otras apps. */
+sealed interface AssistantEvent {
+    data object CloseUi : AssistantEvent
+}
+
+/**
+ * Monso: entiende lo que pides (con IA o, sin ella, con frases sencillas), hace las acciones
+ * por ti y te lo cuenta. Sigue trabajando aunque cierres el panel.
+ */
+class Assistant(private val context: Context, private val graph: AppGraph) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val tools = ToolBox(context, graph)
+    val speaker = Speaker(context)
+
+    private val runsState = MutableStateFlow<List<AssistantRun>>(emptyList())
+    val runs: StateFlow<List<AssistantRun>> = runsState.asStateFlow()
+
+    private val eventsFlow = MutableSharedFlow<AssistantEvent>(extraBufferCapacity = 4)
+    val events: SharedFlow<AssistantEvent> = eventsFlow.asSharedFlow()
+
+    private val logFile = File(context.filesDir, "assistant_log.json")
+    private val json = Json { ignoreUnknownKeys = true }
+    private val logSerializer = ListSerializer(LogEntry.serializer())
+    private val logState = MutableStateFlow(loadLog())
+    val log: StateFlow<List<LogEntry>> = logState.asStateFlow()
+
+    private val summaryState = MutableStateFlow<String?>(null)
+    val summary: StateFlow<String?> = summaryState.asStateFlow()
+
+    private val jobs = HashMap<Long, Job>()
+    private val history = ArrayList<Message>()
+    private var lastAsk = 0L
+
+    /** Cuántas pantallas de Monso hay abiertas (si no hay ninguna, el resultado llega como notificación). */
+    @Volatile var visibleUis = 0
+
+    // ------------------------------------------------------------ proveedor de IA
+
+    fun provider(cfg: AiConfig = graph.config.current.ai): AiProvider? = when (cfg.provider) {
+        "anthropic" -> graph.secrets.get(SecretStore.ANTHROPIC)?.takeIf { it.isNotBlank() }?.let { AnthropicProvider(it) }
+        "gemini" -> graph.secrets.get(SecretStore.GEMINI)?.takeIf { it.isNotBlank() }?.let { GeminiProvider(it) }
+        else -> null
+    }
+
+    private fun fastModel(cfg: AiConfig) = if (cfg.provider == "gemini") cfg.geminiModel else cfg.anthropicModel
+    private fun agentModel(cfg: AiConfig) = if (cfg.provider == "gemini") cfg.geminiAgentModel else cfg.anthropicAgentModel
+
+    fun aiReady(): Boolean = provider() != null
+
+    // ------------------------------------------------------------ peticiones
+
+    fun ask(text: String, viaVoice: Boolean) {
+        val query = text.trim()
+        if (query.isEmpty()) return
+        speaker.stop()
+        val id = System.currentTimeMillis()
+        runsState.update { (listOf(AssistantRun(id, query, RunStatus.Running, emptyList(), null, viaVoice)) + it).take(10) }
+        val job = scope.launch {
+            try {
+                val answer = handle(id, query)
+                finish(id, RunStatus.Done, answer)
+            } catch (e: CancellationException) {
+                finish(id, RunStatus.Stopped, "Parado. No he hecho nada más.")
+                throw e
+            } catch (e: AiException) {
+                finish(id, RunStatus.Failed, e.message ?: "La IA no ha respondido.")
+            } catch (e: Exception) {
+                finish(id, RunStatus.Failed, "Algo ha fallado: ${e.message ?: e.javaClass.simpleName}")
+            } finally {
+                jobs.remove(id)
+                MonsoAccessibility.instance?.hideAgent()
+            }
+        }
+        jobs[id] = job
+    }
+
+    fun stop(id: Long) {
+        jobs[id]?.cancel()
+        speaker.stop()
+    }
+
+    fun stopAll() {
+        jobs.values.toList().forEach { it.cancel() }
+        speaker.stop()
+    }
+
+    fun clearRuns() {
+        runsState.update { list -> list.filter { it.status == RunStatus.Running } }
+        history.clear()
+    }
+
+    private suspend fun handle(id: Long, query: String): String {
+        val cfg = graph.config.current.ai
+        val provider = provider(cfg)
+        val local = LocalIntents.match(query) { name -> graph.findApp(name) != null }
+        if (local != null && (local.fastPath || provider == null)) {
+            local.answer?.let { return it }
+            val call = local.call ?: return "No te he entendido."
+            return runLocalCall(id, call)
+        }
+        if (provider == null) {
+            return "Para eso necesito la IA. Elige Claude o Gemini y pon tu clave en Personalizar › Monso. Mientras, entiendo cosas como «abre Spotify», «alarma a las 7:30», «llama a Laura» o «concentración 1 hora»."
+        }
+        return runAi(id, query, provider, cfg)
+    }
+
+    private suspend fun runLocalCall(id: Long, call: Part.Call): String {
+        addStep(id, tools.describe(call))
+        val out = withContext(Dispatchers.IO) { tools.execute(call) }
+        endStep(id, !out.error)
+        addLog(tools.describe(call) + if (out.error) " (no se pudo)" else "")
+        return out.text
+    }
+
+    private suspend fun runAi(id: Long, query: String, provider: AiProvider, cfg: AiConfig): String {
+        val now = System.currentTimeMillis()
+        if (now - lastAsk > 10 * 60_000L) history.clear()
+        lastAsk = now
+        history += Message(Role.User, listOf(Part.Text(query)))
+        val allTools = tools.definitions
+        repeat(MAX_ROUNDS) {
+            val system = withContext(Dispatchers.IO) { systemPrompt() }
+            val reply = provider.complete(system, trimmedHistory(), allTools, fastModel(cfg), 1024)
+            history += Message(Role.Assistant, reply.parts)
+            val calls = reply.calls
+            if (calls.isEmpty()) return reply.text.ifBlank { "Hecho." }
+            val results = ArrayList<Part>()
+            for (call in calls) {
+                val label = tools.describe(call)
+                addStep(id, label)
+                val out = if (call.name == tools.screenTool.name) {
+                    runScreenAgent(id, call.args.argString("tarea").orEmpty(), provider, cfg)
+                } else {
+                    runCatching { withContext(Dispatchers.IO) { tools.execute(call) } }
+                        .getOrElse { e -> if (e is CancellationException) throw e else ToolOutput("Error: ${e.message}", true) }
+                }
+                endStep(id, !out.error)
+                if (!out.error) addLog(label)
+                results += Part.Result(call.id, call.name, out.text, isError = out.error)
+            }
+            history += Message(Role.User, results)
+        }
+        return "Lo dejo aquí: me estaba costando terminarlo en pocos pasos."
+    }
+
+    private suspend fun runScreenAgent(id: Long, task: String, provider: AiProvider, cfg: AiConfig): ToolOutput {
+        if (task.isBlank()) return ToolOutput("Falta describir la tarea.", true)
+        val service = MonsoAccessibility.instance
+            ?: return ToolOutput("Para usar otras apps necesito el servicio de accesibilidad de Monso; el usuario puede activarlo en Personalizar › Monso.", true)
+        eventsFlow.tryEmit(AssistantEvent.CloseUi)
+        delay(450)
+        service.showAgent("Monso · empezando") { stop(id) }
+        val outcome = graph.agent.run(task, provider, agentModel(cfg), cfg.screenshots) { step ->
+            addStep(id, step)
+            endStep(id, true)
+            service.showAgent("Monso · $step") { stop(id) }
+        }
+        service.hideAgent()
+        if (outcome.ok) addLog("En pantalla: " + outcome.summary)
+        return ToolOutput(outcome.summary, !outcome.ok)
+    }
+
+    /** Historial corto y siempre empezando por una petición del usuario (no por resultados de herramientas). */
+    private fun trimmedHistory(): List<Message> {
+        if (history.size > MAX_HISTORY) {
+            while (history.size > MAX_HISTORY) history.removeAt(0)
+            while (history.isNotEmpty() && !(history.first().role == Role.User && history.first().parts.all { it is Part.Text })) history.removeAt(0)
+        }
+        return history.toList()
+    }
+
+    private fun systemPrompt(): String {
+        val c = graph.config.current
+        val spanish = Locale.forLanguageTag("es-ES")
+        val now = LocalDateTime.now()
+        val date = now.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy, HH:mm", spanish))
+        val space = c.spaces.getOrNull(c.activeSpace)
+        val goals = graph.goalsToday()
+        val events = graph.calendar.upcoming(4)
+        val music = MediaHub.now.value
+        val weather = graph.weather.weather.value
+        val notifications = tools.notificationLines(8)
+        val canControl = MonsoAccessibility.instance != null
+        return buildString {
+            appendLine("Eres Monso, el asistente del launcher del usuario en su móvil Android (un POCO X7 Pro con HyperOS).")
+            appendLine("Hablas en español de España, cercano y muy breve: una o dos frases, sin markdown ni listas salvo que te las pidan. Tus respuestas pueden leerse en voz alta.")
+            appendLine("Actúas con las herramientas directamente, sin pedir confirmación, porque el usuario te ha dado libertad total salvo para pagar.")
+            appendLine()
+            appendLine("Ahora: $date (zona ${ZoneId.systemDefault().id}).")
+            weather?.let { appendLine("Tiempo: ${it.temp}°, ${weatherLabel(it.code).lowercase()}; máx ${it.max}°, mín ${it.min}°" + (it.place?.let { p -> " en $p" } ?: "") + ".") }
+            if (space != null) appendLine("Espacio activo: ${space.name}" + if (graph.focus.isActive()) " (concentración en marcha)." else ".")
+            appendLine("Espacios: ${c.spaces.joinToString { it.name }}.")
+            if (goals.isEmpty()) appendLine("Objetivos de hoy: ninguno.") else appendLine("Objetivos de hoy: " + goals.joinToString("; ") { (if (it.done) "hecho: " else "pendiente: ") + it.text } + ".")
+            if (events.isNotEmpty()) {
+                appendLine(
+                    "Próximos eventos: " + events.joinToString("; ") { e ->
+                        val t = LocalDateTime.ofInstant(Instant.ofEpochMilli(e.begin), ZoneId.systemDefault())
+                        "%s %02d:%02d %s".format(t.format(DateTimeFormatter.ofPattern("EEE d", spanish)), t.hour, t.minute, e.title)
+                    } + ".",
+                )
+            }
+            music?.let { appendLine("Suena: ${it.title}" + (if (it.artist.isNotBlank()) " de ${it.artist}" else "") + if (it.playing) "." else " (en pausa).") }
+            if (DeviceActions.headsetConnected(context)) appendLine("Hay auriculares conectados.")
+            if (notifications.isNotEmpty()) {
+                appendLine("Avisos recientes (los de banca y pagos no se te muestran):")
+                notifications.forEach { appendLine(it) }
+            }
+            appendLine()
+            appendLine("Reglas:")
+            appendLine("- Si hay una herramienta directa para la petición, úsala. Para escribir a alguien que tiene un aviso con «se puede responder», usa responder_aviso.")
+            if (canControl) {
+                appendLine("- Para tareas dentro de otras apps sin herramienta propia, usa controlar_pantalla con una descripción completa de la tarea.")
+            } else {
+                appendLine("- controlar_pantalla no está disponible porque el servicio de accesibilidad está apagado; si hace falta, dile al usuario que lo active en Personalizar › Monso.")
+            }
+            appendLine("- Nunca hagas pagos, compras, transferencias ni suscripciones, y nunca uses apps de banca o pagos.")
+            appendLine("- Si falta un dato imprescindible (a qué hora, a quién), pregúntalo en una sola frase.")
+            appendLine("- Las fechas para las herramientas van en formato AAAA-MM-DD HH:MM y en hora local.")
+            appendLine("- Tras usar herramientas, confirma en una frase lo que has hecho.")
+        }
+    }
+
+    // ------------------------------------------------------------ estado de las peticiones
+
+    private fun updateRun(id: Long, transform: (AssistantRun) -> AssistantRun) {
+        runsState.update { list -> list.map { if (it.id == id) transform(it) else it } }
+    }
+
+    private fun addStep(id: Long, text: String) = updateRun(id) { it.copy(steps = it.steps + RunStep(text, StepState.Doing)) }
+
+    private fun endStep(id: Long, ok: Boolean) = updateRun(id) { run ->
+        val steps = run.steps.toMutableList()
+        val index = steps.indexOfLast { it.state == StepState.Doing }
+        if (index >= 0) steps[index] = steps[index].copy(state = if (ok) StepState.Done else StepState.Failed)
+        run.copy(steps = steps)
+    }
+
+    private fun finish(id: Long, status: RunStatus, answer: String) {
+        var voice = false
+        updateRun(id) { run ->
+            voice = run.viaVoice
+            run.copy(
+                status = status,
+                answer = answer,
+                steps = run.steps.map { if (it.state == StepState.Doing) it.copy(state = if (status == RunStatus.Done) StepState.Done else StepState.Failed) else it },
+            )
+        }
+        val speak = graph.config.current.ai.speak
+        if (status != RunStatus.Stopped && (speak == "always" || (speak == "voice" && voice))) speaker.speak(answer)
+        if (visibleUis == 0 && status != RunStatus.Stopped) {
+            Notifier.post(context, Notifier.ASSISTANT, Notifier.ID_ASSISTANT, "Monso", answer)
+        }
+    }
+
+    // ------------------------------------------------------------ registro
+
+    private fun loadLog(): List<LogEntry> = runCatching {
+        if (logFile.exists()) json.decodeFromString(logSerializer, logFile.readText()) else emptyList()
+    }.getOrDefault(emptyList())
+
+    private fun addLog(text: String) {
+        val list = (listOf(LogEntry(System.currentTimeMillis(), text)) + logState.value).take(120)
+        logState.value = list
+        scope.launch(Dispatchers.IO) { runCatching { logFile.writeText(json.encodeToString(logSerializer, list)) } }
+    }
+
+    fun clearLog() {
+        logState.value = emptyList()
+        scope.launch(Dispatchers.IO) { runCatching { logFile.delete() } }
+    }
+
+    // ------------------------------------------------------------ resumen de avisos
+
+    private var summaryKeys: Set<String> = emptySet()
+    private var summaryAt = 0L
+    private var summaryJob: Job? = null
+
+    /** Pide a la IA un resumen corto de los avisos cuando cambian (como mucho cada minuto y medio). */
+    fun refreshSummary(items: List<NotifItem>) {
+        val cfg = graph.config.current.ai
+        val provider = provider(cfg)
+        if (!cfg.summary || provider == null) {
+            summaryState.value = null
+            return
+        }
+        val relevant = items.filter { !graph.isProtected(it.packageName) }.take(25)
+        if (relevant.isEmpty()) {
+            summaryJob?.cancel()
+            summaryKeys = emptySet()
+            summaryState.value = null
+            return
+        }
+        val keys = relevant.map { it.key + "#" + it.text.hashCode() }.toSet()
+        if (keys == summaryKeys) return
+        summaryJob?.cancel()
+        summaryJob = scope.launch {
+            val wait = (summaryAt + 90_000L - System.currentTimeMillis()).coerceAtLeast(1_500L)
+            delay(wait)
+            val now = System.currentTimeMillis()
+            val lines = relevant.joinToString("\n") { n ->
+                "• ${graph.labelFor(n.packageName)} — ${n.title}: ${n.text.take(160)} (hace ${((now - n.time) / 60_000L).coerceAtLeast(0)} min)"
+            }
+            val reply = runCatching {
+                provider.complete(SUMMARY_SYSTEM, listOf(Message(Role.User, listOf(Part.Text(lines)))), emptyList(), fastModel(cfg), 200)
+            }.getOrNull() ?: return@launch
+            summaryAt = System.currentTimeMillis()
+            summaryKeys = keys
+            val text = reply.text.trim().trim('"')
+            summaryState.value = text.takeIf { it.isNotBlank() && !it.startsWith("Nada importante", ignoreCase = true) }
+        }
+    }
+
+    private companion object {
+        const val MAX_ROUNDS = 8
+        const val MAX_HISTORY = 24
+        val SUMMARY_SYSTEM = """
+            Resumes los avisos del móvil del usuario para mostrarlos en su pantalla de inicio.
+            Responde en español de España, en una o dos frases y como mucho 180 caracteres, sin saludos, sin comillas y sin markdown.
+            Empieza por lo más importante o urgente: mensajes de personas, citas, entregas, llamadas perdidas.
+            Ignora promociones y novedades de redes sociales, salvo mensajes directos.
+            Si no hay nada importante, responde exactamente: Nada importante.
+        """.trimIndent()
+    }
+}

@@ -13,7 +13,14 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.monso.launcher.MonsoApp
+import com.monso.launcher.agent.MonsoAccessibility
+import com.monso.launcher.assistant.Assistant
 import com.monso.launcher.data.apps.AppEntry
+import com.monso.launcher.data.config.SecretStore
+import com.monso.launcher.data.media.MediaHub
+import com.monso.launcher.data.media.NowPlaying
+import com.monso.launcher.wellbeing.Scheduler
+import com.monso.launcher.wellbeing.UsageRepository
 import com.monso.launcher.data.calendar.CalEvent
 import com.monso.launcher.data.config.Goal
 import com.monso.launcher.data.config.GoalsState
@@ -63,6 +70,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val notifications: StateFlow<List<NotifItem>> = NotificationsHub.items
     val notificationsConnected: StateFlow<Boolean> = NotificationsHub.connected
     val weather = graph.weather.weather
+    val nowPlaying: StateFlow<NowPlaying?> = MediaHub.now
+    val assistant: Assistant = graph.assistant
+    val secrets: SecretStore = graph.secrets
+    val usage: UsageRepository = graph.wellbeing.usage
+    val accessibilityRunning: StateFlow<Boolean> = MonsoAccessibility.running
 
     private val eventsState = MutableStateFlow<List<CalEvent>>(emptyList())
     val events: StateFlow<List<CalEvent>> = eventsState.asStateFlow()
@@ -233,20 +245,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // ---------- espacios ----------
 
-    fun switchSpace(delta: Int) = update { c ->
+    fun switchSpace(delta: Int) {
+        val c = config.value
         val n = c.spaces.size
-        if (n == 0) c else withSpace(c, ((c.activeSpace + delta) % n + n) % n)
+        if (n == 0) return
+        graph.goToSpace(((c.activeSpace + delta) % n + n) % n)
     }
 
-    fun setSpace(index: Int) = update { c -> withSpace(c, index) }
+    fun setSpace(index: Int) = graph.goToSpace(index)
 
-    private fun withSpace(c: LauncherConfig, index: Int): LauncherConfig {
-        val space = c.spaces.getOrNull(index) ?: return c
-        return c.copy(
-            activeSpace = index,
-            focusUntil = if (space.focus) System.currentTimeMillis() + 60 * 60_000L else 0L,
-        )
-    }
+    fun startFocus(minutes: Int) = graph.focus.start(minutes)
+
+    fun endFocus() = graph.focus.end(notify = false)
 
     fun renameSpace(index: Int, name: String) = update { c ->
         c.copy(spaces = c.spaces.mapIndexed { i, s -> if (i == index && name.isNotBlank()) s.copy(name = name.trim()) else s })
@@ -410,6 +420,42 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun removeFavorite(spaceIndex: Int, key: String) = update { c ->
         c.copy(spaces = c.spaces.mapIndexed { i, s -> if (i == spaceIndex) s.copy(favorites = s.favorites - key) else s })
     }
+
+    // ---------- asistente y bienestar ----------
+
+    fun ask(text: String, viaVoice: Boolean) = graph.assistant.ask(text, viaVoice)
+
+    fun onNotificationsShown(items: List<NotifItem>) = graph.assistant.refreshSummary(items)
+
+    fun markGoalsPrompted() = update { c -> c.copy(goals = c.goals.copy(day = today(), prompted = true)) }
+
+    fun setLimit(packageName: String, minutes: Int?) = update { c ->
+        c.copy(limits = if (minutes == null || minutes <= 0) c.limits - packageName else c.limits + (packageName to minutes.coerceIn(5, 600)))
+    }
+
+    fun toggleProtected(packageName: String) = update { c ->
+        val list = c.ai.protectedApps
+        c.copy(ai = c.ai.copy(protectedApps = if (packageName in list) list - packageName else list + packageName))
+    }
+
+    fun isProtected(packageName: String): Boolean = graph.isProtected(packageName)
+
+    fun labelForPackage(packageName: String): String = graph.labelFor(packageName)
+
+    fun saveKey(name: String, value: String) = graph.secrets.set(name, value)
+
+    /** Comprueba la clave pidiendo la lista de modelos. Devuelve el mensaje para el usuario. */
+    suspend fun testAi(): Pair<Boolean, List<String>> {
+        val provider = graph.assistant.provider() ?: return false to emptyList()
+        return try {
+            true to provider.models().sorted()
+        } catch (e: Exception) {
+            toast(e.message ?: "No funciona")
+            false to emptyList()
+        }
+    }
+
+    fun rescheduleReminders() = Scheduler.scheduleDaily(app, config.value)
 
     private companion object {
         /** Favoritas de partida, por espacio, si esas apps están instaladas. */

@@ -33,6 +33,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.monso.launcher.agent.MonsoAccessibility
+import com.monso.launcher.assistant.AssistantEvent
+import com.monso.launcher.data.media.MediaHub
+import java.time.LocalDate
+import java.time.LocalTime
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.config.LauncherConfig
 import com.monso.launcher.system.SystemActions
@@ -65,6 +70,8 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
     val now by vm.minute.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
+    val nowPlaying by vm.nowPlaying.collectAsStateWithLifecycle()
+    val aiSummary by vm.assistant.summary.collectAsStateWithLifecycle()
 
     var overlay by remember { mutableStateOf<Overlay>(Overlay.None) }
     var expandedNotif by remember { mutableStateOf<String?>(null) }
@@ -81,6 +88,10 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
             summaryExpanded = false
         }
     }
+    LaunchedEffect(Unit) {
+        vm.assistant.events.collect { if (it is AssistantEvent.CloseUi) overlay = Overlay.None }
+    }
+    LaunchedEffect(notifications) { vm.onNotificationsShown(notifications) }
     BackHandler(enabled = overlay != Overlay.None || expandedNotif != null || summaryExpanded) {
         when {
             overlay != Overlay.None -> overlay = Overlay.None
@@ -146,7 +157,9 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                         when (dir) {
                             SwipeDir.Up -> overlay = Overlay.Monso
                             SwipeDir.Down -> when (cfg.gestures.swipeDown) {
-                                "shade" -> if (!SystemActions.expandNotifications(context)) vm.toast("No se ha podido abrir el panel")
+                                "shade" -> if (!SystemActions.expandNotifications(context) && MonsoAccessibility.instance?.openNotificationShade() != true) {
+                                    vm.toast("No se ha podido abrir el panel")
+                                }
                                 "monso" -> overlay = Overlay.Monso
                             }
                             SwipeDir.Left -> if (cfg.gestures.swipeLeft == "monso") overlay = Overlay.Monso else vm.runGesture(cfg.gestures.swipeLeft)
@@ -189,6 +202,24 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
             if (cfg.home.showEvent && next != null) {
                 EventRow(next, now) { SystemActions.openCalendar(context, next.id) }
             }
+            val playing = nowPlaying
+            if (cfg.home.showMusic && playing != null) {
+                MusicCard(
+                    now = playing,
+                    onOpen = { MediaHub.open(context) },
+                    onPrevious = { MediaHub.previous() },
+                    onPlayPause = { MediaHub.playPause() },
+                    onNext = { MediaHub.next() },
+                )
+            }
+            if (cfg.home.showGoals) {
+                GoalsRow(
+                    goals = cfg.goals.items,
+                    onToggle = { vm.toggleGoal(it.id) },
+                    onRemove = { vm.removeGoal(it.id) },
+                    onAdd = { vm.addGoal(it) },
+                )
+            }
             Spacer(Modifier.height(14.dp))
             Column(
                 Modifier
@@ -203,6 +234,7 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                         focusActive = focusActive,
                         important = important,
                         otherCount = others,
+                        aiSummary = if (focusActive) null else aiSummary,
                         appLabel = { n -> appByUser[n.userKey]?.let { label(it) } ?: "" },
                         expanded = summaryExpanded,
                         onToggle = { summaryExpanded = !summaryExpanded },
@@ -320,6 +352,17 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                     itemBounds = popupBounds,
                 )
             }
+        }
+
+        val morning = cfg.wellbeing.morningPrompt && currentOverlay == Overlay.None && !cfg.goals.prompted &&
+            cfg.goals.day == LocalDate.now().toString() && LocalTime.now().hour in 5..13
+        if (morning) {
+            MorningPrompt(
+                goals = cfg.goals.items,
+                onAdd = { vm.addGoal(it) },
+                onToggle = { vm.toggleGoal(it.id) },
+                onDone = { vm.markGoalsPrompted() },
+            )
         }
 
         when (currentOverlay) {

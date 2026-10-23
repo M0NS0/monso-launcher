@@ -35,6 +35,13 @@ class ContactsRepository(private val context: Context) {
         return out.filter { it.name.isNotBlank() }
     }
 
+    /** Nombre y teléfono del contacto que mejor encaja con lo dicho («Laura», «mamá»…). */
+    fun numberFor(name: String): Pair<String, String>? {
+        val hit = search(name.trim(), limit = 1).firstOrNull() ?: return null
+        val number = firstNumber(hit) ?: return null
+        return hit.name to number
+    }
+
     fun open(hit: ContactHit): Boolean = start(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.getLookupUri(hit.id, hit.lookupKey)))
 
     fun dial(hit: ContactHit): Boolean {

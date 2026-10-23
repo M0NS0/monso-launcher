@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Monso</string>
+    <string name="assistant_name">Monso asistente</string>
+    <string name="accessibility_description">Permite que Monso sepa qué app tienes delante para avisarte de tus límites de uso y recordarte tus objetivos, y que use las apps por ti cuando se lo pides: leer la pantalla, tocar, escribir y deslizar. Monso nunca paga, no escribe contraseñas ni códigos y no entra en apps de banca. Solo envía la pantalla a la IA mientras hace una tarea que le has pedido.</string>
+    <string name="accessibility_summary">Límites de uso y control de apps por voz</string>
 </resources>

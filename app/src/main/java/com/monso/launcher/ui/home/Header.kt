@@ -1,5 +1,6 @@
 package com.monso.launcher.ui.home
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,6 +8,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,24 +17,42 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.calendar.CalEvent
+import com.monso.launcher.data.config.Goal
+import com.monso.launcher.data.media.NowPlaying
 import com.monso.launcher.data.notifications.NotifItem
+import com.monso.launcher.ui.theme.StitchChip
 import com.monso.launcher.data.weather.WeatherNow
 import com.monso.launcher.data.weather.weatherGlyph
 import com.monso.launcher.data.weather.weatherLabel
@@ -191,6 +212,104 @@ fun EventRow(event: CalEvent, now: Long, onClick: () -> Unit) {
     }
 }
 
+/** Lo que suena ahora, con controles. Solo aparece cuando hay música. */
+@Composable
+fun MusicCard(now: NowPlaying, onOpen: () -> Unit, onPrevious: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit) {
+    val c = LocalMonso.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .clip(shape)
+            .border(1.dp, c.line, shape)
+            .clickable(onClick = onOpen)
+            .padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val art = now.art
+        Box(
+            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(c.ink3),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (art != null) {
+                Image(art.asImageBitmap(), contentDescription = null, modifier = Modifier.size(34.dp), contentScale = ContentScale.Crop)
+            } else {
+                Glyph(Glyphs.get("music"), c.accent, 16.dp)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            T(now.title, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
+            if (now.artist.isNotBlank()) T(now.artist, size = 12.sp, color = c.muted, maxLines = 1)
+        }
+        GlyphButton("prev", "Anterior", size = 36.dp, tint = c.paper, onClick = onPrevious)
+        GlyphButton(if (now.playing) "pause" else "play", if (now.playing) "Pausar" else "Reproducir", size = 36.dp, tint = c.paper, onClick = onPlayPause)
+        GlyphButton("next", "Siguiente", size = 36.dp, tint = c.paper, onClick = onNext)
+    }
+}
+
+/** Objetivos del día en la cabecera: tocar para marcar, mantener para quitar, + para añadir. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GoalsRow(goals: List<Goal>, onToggle: (Goal) -> Unit, onRemove: (Goal) -> Unit, onAdd: (String) -> Unit) {
+    val c = LocalMonso.current
+    val t = LocalMonsoType.current
+    var adding by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
+            Label(if (goals.isEmpty()) "Objetivos" else "Objetivos ${goals.count { it.done }}/${goals.size}")
+        }
+        goals.forEach { goal ->
+            StitchChip(goal.text, goal.done, onClick = { onToggle(goal) }, onLongClick = { onRemove(goal) })
+        }
+        if (adding) {
+            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            val shape = RoundedCornerShape(50)
+            Box(
+                Modifier
+                    .widthIn(min = 160.dp, max = 260.dp)
+                    .clip(shape)
+                    .border(1.dp, c.accent, shape)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                if (text.isEmpty()) T("Nuevo objetivo", size = 13.sp, color = c.muted, maxLines = 1)
+                BasicTextField(
+                    value = text,
+                    onValueChange = { text = it.take(50) },
+                    singleLine = true,
+                    textStyle = TextStyle(color = c.paper, fontSize = 13.sp, fontFamily = t.ui),
+                    cursorBrush = SolidColor(c.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        if (text.isNotBlank()) onAdd(text)
+                        text = ""
+                        adding = false
+                    }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { if (!it.isFocused && adding && text.isBlank()) adding = false },
+                )
+            }
+        } else {
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, c.line, CircleShape)
+                    .clickable { adding = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Glyph(Glyphs.get("plus"), c.muted, 14.dp)
+            }
+        }
+    }
+}
+
 /** Resumen de avisos: lo importante primero; el resto solo suma. */
 @Composable
 fun SummaryCard(
@@ -198,6 +317,7 @@ fun SummaryCard(
     focusActive: Boolean,
     important: List<NotifItem>,
     otherCount: Int,
+    aiSummary: String?,
     appLabel: (NotifItem) -> String,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -245,16 +365,18 @@ fun SummaryCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Glyph(Glyphs.get("spark"), c.accent, 14.dp)
                     Spacer(Modifier.width(8.dp))
-                    Label(if (important.isEmpty()) "Avisos" else "Avisos · ${important.size} importante" + if (important.size == 1) "" else "s")
+                    val head = if (aiSummary != null) "Resumen" else "Avisos"
+                    Label(if (important.isEmpty()) head else "$head · ${important.size} importante" + if (important.size == 1) "" else "s")
                     Spacer(Modifier.weight(1f))
                     T(if (expanded) "Menos" else "Ver todo", size = 13.sp)
                 }
                 if (!expanded) {
-                    val line = important.take(2).joinToString("  ·  ") { "${it.title}: ${it.text}" }
+                    val line = aiSummary ?: important.take(2).joinToString("  ·  ") { "${it.title}: ${it.text}" }
                         .ifEmpty { "$otherCount avisos sin importancia" }
                     T(line, size = 14.sp, maxLines = 2, modifier = Modifier.padding(top = 6.dp))
                 } else {
                     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (aiSummary != null) T(aiSummary, size = 14.sp, color = c.paper)
                         important.take(6).forEach { n ->
                             Row(
                                 Modifier

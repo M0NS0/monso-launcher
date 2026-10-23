@@ -1,0 +1,457 @@
+package com.monso.launcher.ui.sheets
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.monso.launcher.agent.MonsoAccessibility
+import com.monso.launcher.data.apps.AppEntry
+import com.monso.launcher.data.config.AiConfig
+import com.monso.launcher.data.config.LauncherConfig
+import com.monso.launcher.data.config.SecretStore
+import com.monso.launcher.data.config.WellbeingConfig
+import com.monso.launcher.system.DeviceActions
+import com.monso.launcher.system.SystemActions
+import com.monso.launcher.ui.LauncherViewModel
+import com.monso.launcher.ui.LocalHost
+import com.monso.launcher.ui.home.AppIcon
+import com.monso.launcher.ui.theme.Choice
+import com.monso.launcher.ui.theme.GlyphButton
+import com.monso.launcher.ui.theme.Label
+import com.monso.launcher.ui.theme.LocalMonso
+import com.monso.launcher.ui.theme.LocalMonsoType
+import com.monso.launcher.ui.theme.Pill
+import com.monso.launcher.ui.theme.Section
+import com.monso.launcher.ui.theme.T
+import com.monso.launcher.ui.theme.ToggleRow
+import com.monso.launcher.wellbeing.DayUsage
+import com.monso.launcher.wellbeing.formatMinutes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private fun open(context: android.content.Context, url: String) {
+    SystemActions.start(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+}
+
+// ---------------------------------------------------------------- Monso (IA y asistente)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, onPickProtected: () -> Unit) {
+    val c = LocalMonso.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    val scope = rememberCoroutineScope()
+    val ai = cfg.ai
+    val tick by vm.permissionTick.collectAsStateWithLifecycle()
+    val secretsVersion by vm.secrets.changes.collectAsStateWithLifecycle()
+    val accessibility by vm.accessibilityRunning.collectAsStateWithLifecycle()
+    fun set(transform: (AiConfig) -> AiConfig) = vm.update { it.copy(ai = transform(it.ai)) }
+
+    Section("Inteligencia artificial") {
+        T(
+            "Con IA, Monso entiende cualquier petición, resume tus avisos y usa apps por ti. Necesita tu propia clave; pagas solo lo que uses.",
+            size = 13.sp,
+            color = c.muted,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        Choice(listOf("none" to "Sin IA", "anthropic" to "Claude", "gemini" to "Gemini"), ai.provider) { v -> set { it.copy(provider = v) } }
+        if (ai.provider != "none") {
+            val keyName = if (ai.provider == "gemini") SecretStore.GEMINI else SecretStore.ANTHROPIC
+            val hasKey = remember(secretsVersion, ai.provider) { vm.secrets.has(keyName) }
+            var key by remember(ai.provider) { mutableStateOf("") }
+            var status by remember(ai.provider) { mutableStateOf<String?>(null) }
+            var models by remember(ai.provider) { mutableStateOf<List<String>>(emptyList()) }
+            Spacer(Modifier.height(12.dp))
+            Label(if (ai.provider == "gemini") "Clave de Google AI Studio" else "Clave de la consola de Anthropic")
+            Spacer(Modifier.height(8.dp))
+            SecretField(
+                value = key,
+                placeholder = if (hasKey) "Clave guardada · escribe otra para cambiarla" else "Pega aquí tu clave",
+                onChange = { key = it.trim() },
+            )
+            FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (key.isNotBlank()) {
+                    Pill("Guardar clave", selected = true) {
+                        vm.saveKey(keyName, key)
+                        key = ""
+                        status = "Clave guardada en el móvil, cifrada."
+                    }
+                }
+                if (hasKey) {
+                    Pill("Probar", glyph = "spark") {
+                        status = "Probando…"
+                        scope.launch {
+                            val (ok, list) = vm.testAi()
+                            models = list
+                            status = if (ok) "Funciona. ${list.size} modelos disponibles." else "No funciona: revisa la clave."
+                        }
+                    }
+                    Pill("Borrar clave") {
+                        vm.saveKey(keyName, "")
+                        status = "Clave borrada."
+                    }
+                }
+                Pill("Conseguir una clave", glyph = "globe") {
+                    open(context, if (ai.provider == "gemini") "https://aistudio.google.com/apikey" else "https://console.anthropic.com/settings/keys")
+                }
+            }
+            status?.let { T(it, size = 13.sp, color = c.accent, modifier = Modifier.padding(top = 8.dp)) }
+
+            val fast = if (ai.provider == "gemini") ai.geminiModel else ai.anthropicModel
+            val agent = if (ai.provider == "gemini") ai.geminiAgentModel else ai.anthropicAgentModel
+            Spacer(Modifier.height(14.dp))
+            ModelField("Modelo para hablar y resumir", fast, models) { v ->
+                set { if (it.provider == "gemini") it.copy(geminiModel = v) else it.copy(anthropicModel = v) }
+            }
+            Spacer(Modifier.height(10.dp))
+            ModelField("Modelo para usar apps", agent, models) { v ->
+                set { if (it.provider == "gemini") it.copy(geminiAgentModel = v) else it.copy(anthropicAgentModel = v) }
+            }
+        }
+    }
+
+    Section("Voz") {
+        Label("Monso te responde en voz alta")
+        Spacer(Modifier.height(8.dp))
+        Choice(listOf("voice" to "Si le hablo", "always" to "Siempre", "never" to "Nunca"), ai.speak) { v -> set { it.copy(speak = v) } }
+        val mic = remember(tick) { granted(context, Manifest.permission.RECORD_AUDIO) }
+        Spacer(Modifier.height(8.dp))
+        PermissionLine("Micrófono", "Para hablarle a Monso", mic) { host?.askPermissions(arrayOf(Manifest.permission.RECORD_AUDIO)) }
+    }
+
+    Section("Resumen de avisos") {
+        ToggleRow("Resumir mis avisos con IA", ai.summary, "Arriba, en una o dos frases. Nunca incluye apps protegidas.") { v -> set { it.copy(summary = v) } }
+    }
+
+    Section("Usar otras apps por ti") {
+        T(
+            "Para tocar, escribir y deslizar en otras apps, Monso usa el servicio de accesibilidad. También lo necesita para los límites de uso y para avisarte encima de otras apps.",
+            size = 13.sp,
+            color = c.muted,
+        )
+        Spacer(Modifier.height(8.dp))
+        PermissionLine("Servicio de accesibilidad", if (accessibility) "Activo" else "En Accesibilidad › Apps descargadas › Monso", accessibility) {
+            MonsoAccessibility.openSettings(context)
+        }
+        if (!accessibility) {
+            T(
+                "Si aparece bloqueado por ser un «ajuste restringido», abre la información de Monso, toca ⋮ y «Permitir ajustes restringidos».",
+                size = 12.sp,
+                color = c.muted,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        ToggleRow("Enviar capturas a la IA", ai.screenshots, "Ayuda a entender apps difíciles; gasta algo más.") { v -> set { it.copy(screenshots = v) } }
+        if (DeviceActions.isXiaomi()) {
+            T(
+                "En HyperOS, permite también «Mostrar ventanas emergentes en segundo plano» e «Inicio automático» para que Monso pueda abrir apps y seguir activo.",
+                size = 12.sp,
+                color = c.muted,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill("Otros permisos") { DeviceActions.openXiaomiPermissions(context) }
+                Pill("Inicio automático") { DeviceActions.openXiaomiAutostart(context) }
+            }
+        }
+    }
+
+    Section("Acciones del asistente") {
+        val phone = remember(tick) { granted(context, Manifest.permission.CALL_PHONE) }
+        val sms = remember(tick) { granted(context, Manifest.permission.SEND_SMS) }
+        val calendar = remember(tick) { granted(context, Manifest.permission.WRITE_CALENDAR) }
+        val notify = remember(tick) { granted(context, Manifest.permission.POST_NOTIFICATIONS) }
+        val dnd = remember(tick) { DeviceActions.dndAccess(context) }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            PermissionLine("Llamar directamente", "Sin pasar por el marcador", phone) { host?.askPermissions(arrayOf(Manifest.permission.CALL_PHONE)) }
+            PermissionLine("Enviar SMS", "Mandar SMS en segundo plano", sms) { host?.askPermissions(arrayOf(Manifest.permission.SEND_SMS)) }
+            PermissionLine("Escribir en el calendario", "Crear eventos por ti", calendar) {
+                host?.askPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
+            }
+            PermissionLine("Notificaciones de Monso", "Recordatorios y resultados", notify) { host?.askPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) }
+            PermissionLine("No molestar", "Para la concentración", dnd) { DeviceActions.openDndAccess(context) }
+        }
+    }
+
+    Section("Botón de encendido") {
+        T(
+            "1. En Ajustes › Aplicaciones › Aplicaciones predeterminadas › Asistente digital, elige Monso.\n2. En Ajustes adicionales › Atajos de gestos, haz que mantener el botón de encendido abra el asistente.\nTambién puedes añadir el botón «Monso» a los ajustes rápidos.",
+            size = 13.sp,
+            color = c.muted,
+            lineHeight = 19.sp,
+        )
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Pill("Asistente predeterminado") {
+                SystemActions.start(context, Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) ||
+                    SystemActions.start(context, Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS"))
+            }
+        }
+        T(
+            "«Oye Monso» sin tocar el móvil llegará en una próxima versión.",
+            size = 12.sp,
+            color = c.muted,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+
+    Section("Apps protegidas") {
+        T(
+            "Monso nunca lee sus avisos ni las usa por ti. Las de banca y pagos se protegen solas.",
+            size = 13.sp,
+            color = c.muted,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        val protectedApps = remember(apps, ai.protectedApps) { apps.filter { !it.isWork && vm.isProtected(it.packageName) }.distinctBy { it.packageName } }
+        protectedApps.forEach { app ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(app, "mono", 28.dp)
+                Spacer(Modifier.width(10.dp))
+                T(cfg.renamed[app.key] ?: app.label, size = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                if (app.packageName in ai.protectedApps) {
+                    GlyphButton("x", "Quitar", size = 34.dp) { vm.toggleProtected(app.packageName) }
+                } else {
+                    Label("Auto")
+                }
+            }
+        }
+        Row(Modifier.padding(top = 8.dp)) { Pill("Proteger otra app", glyph = "lock", onClick = onPickProtected) }
+    }
+}
+
+@Composable
+private fun SecretField(value: String, placeholder: String, onChange: (String) -> Unit) {
+    val c = LocalMonso.current
+    val t = LocalMonsoType.current
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, c.line, shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        if (value.isEmpty()) T(placeholder, size = 14.sp, color = c.muted, maxLines = 1)
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = TextStyle(color = c.paper, fontSize = 14.sp, fontFamily = t.ui),
+            cursorBrush = SolidColor(c.accent),
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModelField(title: String, value: String, models: List<String>, onChange: (String) -> Unit) {
+    val c = LocalMonso.current
+    val t = LocalMonsoType.current
+    var text by remember(value) { mutableStateOf(value) }
+    Label(title)
+    Spacer(Modifier.height(6.dp))
+    val shape = RoundedCornerShape(14.dp)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .weight(1f)
+                .clip(shape)
+                .border(1.dp, c.line, shape)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            BasicTextField(
+                value = text,
+                onValueChange = { text = it.trim() },
+                singleLine = true,
+                textStyle = TextStyle(color = c.paper, fontSize = 14.sp, fontFamily = t.ui),
+                cursorBrush = SolidColor(c.accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (text != value && text.isNotBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Pill("Usar", selected = true) { onChange(text) }
+        }
+    }
+    if (models.isNotEmpty()) {
+        val suggestions = models.filter { m -> !m.contains("embed") && !m.contains("tts") && !m.contains("image") && !m.contains("audio") }.take(12)
+        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            suggestions.forEach { m -> Pill(m, selected = m == value) { onChange(m) } }
+        }
+    }
+}
+
+@Composable
+fun PermissionLine(title: String, subtitle: String, done: Boolean, onEnable: () -> Unit) {
+    val c = LocalMonso.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            T(title, size = 15.sp)
+            T(subtitle, size = 12.sp, color = c.muted)
+        }
+        if (done) Label("Activo", color = c.accent) else Pill("Activar", accent = true, onClick = onEnable)
+    }
+}
+
+// ---------------------------------------------------------------- Bienestar
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WellbeingTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, onPickLimit: () -> Unit) {
+    val c = LocalMonso.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    val tick by vm.permissionTick.collectAsStateWithLifecycle()
+    val accessibility by vm.accessibilityRunning.collectAsStateWithLifecycle()
+    val hasUsage = remember(tick) { vm.usage.hasAccess() }
+    val w = cfg.wellbeing
+    fun set(transform: (WellbeingConfig) -> WellbeingConfig) {
+        vm.update { it.copy(wellbeing = transform(it.wellbeing)) }
+        vm.rescheduleReminders()
+    }
+
+    Section("Hoy") {
+        if (!hasUsage) {
+            PermissionLine("Acceso al uso", "Para saber cuánto usas cada app", false) { vm.usage.openAccessSettings() }
+        } else {
+            val day by produceState<DayUsage?>(initialValue = null, tick) {
+                value = withContext(Dispatchers.IO) { vm.usage.today() }
+            }
+            val usage = day
+            if (usage == null) {
+                T("Calculando…", size = 14.sp, color = c.muted)
+            } else {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    T(formatMinutes(usage.totalMinutes), size = 34.sp, weight = FontWeight.Light, family = LocalMonsoType.current.clock, scale = false)
+                    Spacer(Modifier.width(10.dp))
+                    T("${usage.unlocks} desbloqueos", size = 13.sp, color = c.muted, modifier = Modifier.padding(bottom = 6.dp))
+                }
+                Spacer(Modifier.height(10.dp))
+                val top = usage.apps.take(7)
+                val max = (top.maxOfOrNull { maxOf(it.minutes, cfg.limits[it.packageName] ?: 0) } ?: 1).coerceAtLeast(1)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    top.forEach { a ->
+                        val limit = cfg.limits[a.packageName]
+                        val over = limit != null && a.minutes >= limit
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            T(vm.labelForPackage(a.packageName), size = 13.sp, maxLines = 1, modifier = Modifier.width(96.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(c.ink3)) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth(a.minutes.toFloat() / max)
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(if (over) c.accent else c.muted),
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            T(formatMinutes(a.minutes), size = 12.sp, color = if (over) c.accent else c.muted, modifier = Modifier.width(64.dp), maxLines = 1)
+                        }
+                    }
+                }
+                T("En amarillo, las apps que ya han pasado su límite.", size = 12.sp, color = c.muted, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+
+    Section("Límites diarios") {
+        if (!accessibility) {
+            T(
+                "Para avisarte al pasar un límite, activa el servicio de accesibilidad en la pestaña Monso.",
+                size = 12.sp,
+                color = c.accent,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        if (cfg.limits.isEmpty()) {
+            T("Ninguno todavía.", size = 14.sp, color = c.muted)
+        }
+        cfg.limits.entries.sortedBy { vm.labelForPackage(it.key) }.forEach { (pkg, minutes) ->
+            val app = apps.firstOrNull { it.packageName == pkg && !it.isWork }
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (app != null) AppIcon(app, "mono", 28.dp) else Spacer(Modifier.size(28.dp))
+                Spacer(Modifier.width(10.dp))
+                T(vm.labelForPackage(pkg), size = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                GlyphButton("minus", "Menos", size = 34.dp) { vm.setLimit(pkg, (minutes - 5).coerceAtLeast(5)) }
+                T(formatMinutes(minutes), size = 13.sp, modifier = Modifier.width(58.dp), maxLines = 1)
+                GlyphButton("plus", "Más", size = 34.dp) { vm.setLimit(pkg, minutes + 5) }
+                GlyphButton("x", "Quitar", size = 34.dp) { vm.setLimit(pkg, null) }
+            }
+        }
+        Row(Modifier.padding(top = 8.dp)) { Pill("Añadir un límite", accent = true, glyph = "timer", onClick = onPickLimit) }
+    }
+
+    Section("Concentración") {
+        Label("Duración")
+        Spacer(Modifier.height(8.dp))
+        Choice(listOf(25 to "25 min", 45 to "45 min", 60 to "1 h", 90 to "1 h 30", 120 to "2 h"), w.focusMinutes) { v -> set { it.copy(focusMinutes = v) } }
+        ToggleRow("Activar No molestar del sistema", w.focusDnd, "Solo dejará pasar lo que marques como prioritario") { v -> set { it.copy(focusDnd = v) } }
+        val dndAllowed = remember(tick) { DeviceActions.dndAccess(context) }
+        if (w.focusDnd && !dndAllowed) {
+            PermissionLine("Permiso de No molestar", "Para activarlo y quitarlo solo", false) { DeviceActions.openDndAccess(context) }
+        }
+        Row(Modifier.padding(top = 8.dp)) { Pill("Empezar ahora", selected = true, glyph = "moon") { vm.startFocus(w.focusMinutes) } }
+    }
+
+    Section("Objetivos del día") {
+        ToggleRow("Preguntar por la mañana", w.morningPrompt, "La primera vez que miras el móvil") { v -> set { it.copy(morningPrompt = v) } }
+        ToggleRow("Recordármelos", w.reminders, "Si quedan pendientes") { v -> set { it.copy(reminders = v) } }
+        if (w.reminders) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(10, 12, 13, 16, 18, 20).forEach { h ->
+                    Pill("$h:00", selected = h in w.reminderHours) {
+                        set { it.copy(reminderHours = if (h in it.reminderHours) it.reminderHours - h else (it.reminderHours + h).sorted()) }
+                    }
+                }
+            }
+        }
+        ToggleRow("Resumen por la noche", w.nightSummary, "A las 21:30: objetivos y uso del día") { v -> set { it.copy(nightSummary = v) } }
+        ToggleRow("Recordatorio en apps de ocio", w.leisureNudge, "Tras 10 minutos en redes o vídeos, si tienes algo pendiente") { v -> set { it.copy(leisureNudge = v) } }
+        val notify = remember(tick) { granted(context, Manifest.permission.POST_NOTIFICATIONS) }
+        if (!notify) {
+            PermissionLine("Notificaciones de Monso", "Para los recordatorios", false) { host?.askPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) }
+        }
+    }
+}

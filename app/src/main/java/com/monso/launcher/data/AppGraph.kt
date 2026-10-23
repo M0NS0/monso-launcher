@@ -1,23 +1,127 @@
 package com.monso.launcher.data
 
 import android.app.Application
+import com.monso.launcher.agent.ScreenAgent
+import com.monso.launcher.assistant.Assistant
+import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.apps.AppsRepository
 import com.monso.launcher.data.apps.IconCache
 import com.monso.launcher.data.calendar.CalendarRepository
 import com.monso.launcher.data.config.ConfigStore
+import com.monso.launcher.data.config.Goal
+import com.monso.launcher.data.config.GoalsState
+import com.monso.launcher.data.config.SecretStore
 import com.monso.launcher.data.contacts.ContactsRepository
 import com.monso.launcher.data.weather.WeatherRepository
+import com.monso.launcher.search.LocalSearch
+import com.monso.launcher.wellbeing.FocusController
+import com.monso.launcher.wellbeing.WellbeingEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.time.LocalDate
 
 /** Dependencias de la app, creadas una sola vez al arrancar. */
-class AppGraph(app: Application) {
+class AppGraph(private val app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val config = ConfigStore(app, scope)
+    val secrets = SecretStore(app)
     val apps = AppsRepository(app, scope)
     val icons = IconCache(app)
     val calendar = CalendarRepository(app)
     val weather = WeatherRepository(app)
     val contacts = ContactsRepository(app)
+    val focus = FocusController(app, config)
+    val wellbeing = WellbeingEngine(app, this)
+    val agent = ScreenAgent(this)
+    val assistant = Assistant(app, this)
+
+    /** Nombre visible de una app a partir de su paquete. */
+    fun labelFor(pkg: String): String {
+        val cfg = config.current
+        apps.apps.value.firstOrNull { it.packageName == pkg && !it.isWork }?.let { return cfg.renamed[it.key] ?: it.label }
+        return runCatching {
+            val pm = app.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        }.getOrDefault(pkg)
+    }
+
+    /** La app que mejor encaja con un nombre dicho o escrito. */
+    fun findApp(name: String): AppEntry? {
+        val q = LocalSearch.normalize(name).removePrefix("la app ").removePrefix("app ").trim()
+        if (q.isEmpty()) return null
+        val cfg = config.current
+        return apps.apps.value
+            .asSequence()
+            .filter { it.key !in cfg.hidden }
+            .map { it to maxOf(LocalSearch.score(LocalSearch.normalize(cfg.renamed[it.key] ?: it.label), q), LocalSearch.score(LocalSearch.normalize(it.label), q)) }
+            .filter { it.second >= 50 }
+            .sortedWith(compareByDescending<Pair<AppEntry, Int>> { it.second }.thenBy { it.first.isWork })
+            .firstOrNull()?.first
+    }
+
+    /** Apps de banca, pagos o las que el usuario marque: Monso no lee sus avisos ni las usa. */
+    fun isProtected(pkg: String): Boolean {
+        if (pkg in config.current.ai.protectedApps) return true
+        val p = pkg.lowercase()
+        return PROTECTED_HINTS.any { p.contains(it) }
+    }
+
+    // ------------------------------------------------------------ objetivos
+
+    fun today(): String = LocalDate.now().toString()
+
+    fun goalsToday(): List<Goal> = config.current.goals.let { if (it.day == today()) it.items else it.items.filterNot { g -> g.done } }
+
+    fun addGoal(text: String): String? {
+        val clean = text.trim().trimEnd('.').replaceFirstChar { it.uppercaseChar() }
+        if (clean.isEmpty()) return null
+        config.update { c ->
+            val base = if (c.goals.day == today()) c.goals else GoalsState(today(), c.goals.items.filterNot { it.done }, c.goals.prompted && c.goals.day == today())
+            c.copy(goals = base.copy(items = base.items + Goal(System.currentTimeMillis(), clean)))
+        }
+        return clean
+    }
+
+    /** Marca como hecho el objetivo que mejor encaja con el texto. Devuelve su texto o null. */
+    fun completeGoal(text: String, done: Boolean = true): String? {
+        val q = LocalSearch.normalize(text)
+        val goal = goalsToday().maxByOrNull { LocalSearch.score(LocalSearch.normalize(it.text), q) + if (LocalSearch.normalize(it.text).contains(q)) 60 else 0 }
+            ?: return null
+        config.update { c -> c.copy(goals = c.goals.copy(items = c.goals.items.map { if (it.id == goal.id) it.copy(done = done) else it })) }
+        return goal.text
+    }
+
+    fun removeGoal(text: String): String? {
+        val q = LocalSearch.normalize(text)
+        val goal = goalsToday().firstOrNull { LocalSearch.normalize(it.text).contains(q) } ?: return null
+        config.update { c -> c.copy(goals = c.goals.copy(items = c.goals.items.filterNot { it.id == goal.id })) }
+        return goal.text
+    }
+
+    // ------------------------------------------------------------ espacios
+
+    /** Cambia de espacio, empezando o terminando la concentración si hace falta. */
+    fun goToSpace(index: Int) {
+        val c = config.current
+        val target = c.spaces.getOrNull(index) ?: return
+        val current = c.spaces.getOrNull(c.activeSpace)
+        when {
+            target.focus -> focus.start(c.wellbeing.focusMinutes)
+            current?.focus == true -> {
+                focus.end(notify = false)
+                config.update { it.copy(activeSpace = index) }
+            }
+            else -> config.update { it.copy(activeSpace = index) }
+        }
+    }
+
+    private companion object {
+        val PROTECTED_HINTS = listOf(
+            "bank", "banco", "banca", "bbva", "santander", "caixa", "sabadell", "bankinter", "ingdirect", "openbank",
+            "evobanco", "kutxa", "unicaja", "abanca", "ibercaja", "cajamar", "cajarural", "ruralvia", "imaginbank",
+            "revolut", "n26", "number26", "paypal", "wallet", "bizum", "transferwise", "coinbase", "binance",
+            "bitpanda", "kraken", "degiro", "myinvestor", "indexa", "bunq", "klarna", "trading",
+        )
+    }
 }

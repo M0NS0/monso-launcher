@@ -68,6 +68,8 @@ import com.monso.launcher.ui.theme.ToggleRow
 private val TABS = listOf(
     "aspecto" to "Aspecto",
     "inicio" to "Inicio",
+    "monso" to "Monso",
+    "bienestar" to "Bienestar",
     "gestos" to "Gestos",
     "espacios" to "Espacios",
     "apps" to "Apps",
@@ -89,6 +91,8 @@ private val ACCENTS = listOf(
 private sealed interface PickerMode {
     data class Favorites(val spaceIndex: Int) : PickerMode
     data class Gesture(val side: String) : PickerMode
+    data object Limit : PickerMode
+    data object Protected : PickerMode
 }
 
 @Composable
@@ -123,6 +127,8 @@ fun CustomizeSheet(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEnt
             when (tab) {
                 "aspecto" -> LookTab(vm, cfg)
                 "inicio" -> HomeTab(vm, cfg)
+                "monso" -> MonsoTab(vm, cfg, apps) { picker = PickerMode.Protected }
+                "bienestar" -> WellbeingTab(vm, cfg, apps) { picker = PickerMode.Limit }
                 "gestos" -> GesturesTab(vm, cfg, apps) { side -> picker = PickerMode.Gesture(side) }
                 "espacios" -> SpacesTab(vm, cfg, apps) { index -> picker = PickerMode.Favorites(index) }
                 "apps" -> AppsTab(vm, cfg, apps)
@@ -168,6 +174,29 @@ fun CustomizeSheet(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEnt
                 onDismiss = { picker = null },
             )
         }
+        PickerMode.Limit -> AppPicker(
+            title = "Límite diario para…",
+            apps = apps.filter { it.key !in cfg.hidden && !it.isWork },
+            label = { cfg.renamed[it.key] ?: it.label },
+            iconStyle = { cfg.iconOverrides[it.key] ?: cfg.look.icons },
+            selected = apps.filter { it.packageName in cfg.limits }.map { it.key }.toSet(),
+            multiple = false,
+            onToggle = { app ->
+                if (app.packageName !in cfg.limits) vm.setLimit(app.packageName, 30)
+                picker = null
+            },
+            onDismiss = { picker = null },
+        )
+        PickerMode.Protected -> AppPicker(
+            title = "Apps protegidas",
+            apps = apps.filter { it.key !in cfg.hidden && !it.isWork },
+            label = { cfg.renamed[it.key] ?: it.label },
+            iconStyle = { cfg.iconOverrides[it.key] ?: cfg.look.icons },
+            selected = apps.filter { it.packageName in cfg.ai.protectedApps }.map { it.key }.toSet(),
+            multiple = true,
+            onToggle = { app -> vm.toggleProtected(app.packageName) },
+            onDismiss = { picker = null },
+        )
         null -> Unit
     }
 }
@@ -281,6 +310,8 @@ private fun HomeTab(vm: LauncherViewModel, cfg: LauncherConfig) {
     Section("Qué ver en el inicio") {
         ToggleRow("Próximo evento de la agenda", home.showEvent) { v -> set { it.copy(showEvent = v) } }
         ToggleRow("El tiempo", home.showWeather) { v -> set { it.copy(showWeather = v) } }
+        ToggleRow("Música que suena", home.showMusic, "Con controles, solo mientras hay algo sonando") { v -> set { it.copy(showMusic = v) } }
+        ToggleRow("Objetivos del día", home.showGoals) { v -> set { it.copy(showGoals = v) } }
         ToggleRow("Resumen de avisos", home.showSummary) { v -> set { it.copy(showSummary = v) } }
         ToggleRow("Sugerencias de apps", home.showSuggestions, "Las que sueles abrir a esta hora") { v -> set { it.copy(showSuggestions = v) } }
         ToggleRow("Reloj de 24 horas", home.clock24h) { v -> set { it.copy(clock24h = v) } }
@@ -569,7 +600,7 @@ private fun PermissionsTab(vm: LauncherViewModel, cfg: LauncherConfig) {
     }
     Section("Privacidad") {
         T(
-            "Monso no tiene anuncios ni analítica. Tus apps, avisos y ajustes se quedan en el móvil. Solo se conecta a internet para pedir el tiempo a Open-Meteo.",
+            "Monso no tiene anuncios ni analítica. Tus apps, avisos y ajustes se quedan en el móvil. Se conecta a internet para pedir el tiempo a Open-Meteo y, si activas la IA, para hablar con Claude o Gemini usando tu clave. Las apps protegidas nunca se envían.",
             size = 14.sp,
             color = c.muted,
         )

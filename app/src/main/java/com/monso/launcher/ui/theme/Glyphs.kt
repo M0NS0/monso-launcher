@@ -103,6 +103,16 @@ object Glyphs {
             "target" to listOf(circle(12f, 12f, 8.5f), circle(12f, 12f, 4.5f), "M12 12h.01"),
             "shield" to listOf("M12 3.5l7 3v5.5c0 4.2-3 7.5-7 8.5-4-1-7-4.3-7-8.5V6.5z"),
             "home" to listOf("M4 11l8-6.5 8 6.5V20H4z", "M10 20v-5h4v5"),
+            "play" to listOf("M7.5 5v14l11-7z"),
+            "pause" to listOf("M8.5 5.5v13M15.5 5.5v13"),
+            "prev" to listOf("M18 6v12l-8.5-6zM6 6v12"),
+            "next" to listOf("M6 6v12l8.5-6zM18 6v12"),
+            "timer" to listOf(circle(12f, 13f, 7.5f), "M12 9v4l2.5 1.5M9.5 2.5h5"),
+            "speaker" to listOf("M4 9.5h3.5L12 5.5v13l-4.5-4H4z", "M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"),
+            "lock" to listOf(rect(5f, 10.5f, 14f, 10f, 2f), "M8 10.5V8a4 4 0 0 1 8 0v2.5"),
+            "key" to listOf(circle(8f, 15f, 3.5f), "M10.5 12.5L20 3M16 7l2.5 2.5M14 9l2 2"),
+            "chart" to listOf("M4 20h16", "M7 16v-4M12 16V7M17 16v-7"),
+            "hand" to listOf("M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.5 6.5-6 6.5-2.4 0-4.2-1.3-5.4-3.3L4 14.6a1.4 1.4 0 0 1 2.3-1.6L8 15"),
         )
     }
 }

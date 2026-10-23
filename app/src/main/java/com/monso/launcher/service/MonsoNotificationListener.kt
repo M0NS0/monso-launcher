@@ -4,6 +4,7 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
+import com.monso.launcher.data.media.MediaHub
 import com.monso.launcher.data.notifications.NotifItem
 import com.monso.launcher.data.notifications.NotificationsHub
 
@@ -14,11 +15,13 @@ class MonsoNotificationListener : NotificationListenerService() {
         NotificationsHub.service = this
         NotificationsHub.setConnected(true)
         refresh()
+        MediaHub.attach(this)
     }
 
     override fun onListenerDisconnected() {
         NotificationsHub.service = null
         NotificationsHub.setConnected(false)
+        MediaHub.detach()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
