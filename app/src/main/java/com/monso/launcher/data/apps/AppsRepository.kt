@@ -1,0 +1,149 @@
+package com.monso.launcher.data.apps
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherActivityInfo
+import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
+import android.graphics.Rect
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.UserHandle
+import android.os.UserManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.text.Collator
+import java.util.Locale
+
+/** Una actividad que se puede abrir desde el launcher, en un perfil concreto. */
+data class AppEntry(
+    val key: String,
+    val packageName: String,
+    val component: ComponentName,
+    val user: UserHandle,
+    val label: String,
+    val isWork: Boolean,
+    val info: LauncherActivityInfo,
+) {
+    /** Paquete + usuario, para casar apps con sus notificaciones. */
+    val userKey: String get() = "$packageName|${user.hashCode()}"
+}
+
+class AppsRepository(private val context: Context, private val scope: CoroutineScope) {
+    private val launcherApps = context.getSystemService(LauncherApps::class.java)
+    private val userManager = context.getSystemService(UserManager::class.java)
+    private val collator: Collator = Collator.getInstance(Locale.forLanguageTag("es-ES")).apply { strength = Collator.PRIMARY }
+    private val state = MutableStateFlow<List<AppEntry>>(emptyList())
+    val apps: StateFlow<List<AppEntry>> = state.asStateFlow()
+    private var job: Job? = null
+
+    private val callback = object : LauncherApps.Callback() {
+        override fun onPackageRemoved(packageName: String?, user: UserHandle?) = refresh()
+        override fun onPackageAdded(packageName: String?, user: UserHandle?) = refresh()
+        override fun onPackageChanged(packageName: String?, user: UserHandle?) = refresh()
+        override fun onPackagesAvailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = refresh()
+        override fun onPackagesUnavailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = refresh()
+    }
+
+    init {
+        launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
+        refresh()
+    }
+
+    fun refresh() {
+        job?.cancel()
+        job = scope.launch(Dispatchers.Default) {
+            val list = runCatching { load() }.getOrNull()
+            if (list != null) state.value = list
+        }
+    }
+
+    private fun load(): List<AppEntry> {
+        val me = context.packageName
+        val main = Process.myUserHandle()
+        val result = ArrayList<AppEntry>()
+        for (user in launcherApps.profiles) {
+            // Perfiles en pausa (trabajo) o bloqueados (espacio privado): sus apps no se muestran.
+            if (user != main && runCatching { userManager.isQuietModeEnabled(user) }.getOrDefault(false)) continue
+            val serial = userManager.getSerialNumberForUser(user)
+            val activities = runCatching { launcherApps.getActivityList(null, user) }.getOrNull() ?: continue
+            for (info in activities) {
+                val pkg = info.componentName.packageName
+                if (pkg == me) continue
+                val label = info.label?.toString()?.trim().orEmpty()
+                result += AppEntry(
+                    key = info.componentName.flattenToShortString() + "#" + serial,
+                    packageName = pkg,
+                    component = info.componentName,
+                    user = user,
+                    label = label.ifEmpty { pkg },
+                    isWork = user != main,
+                    info = info,
+                )
+            }
+        }
+        return result.sortedWith { a, b -> collator.compare(a.label, b.label) }
+    }
+
+    fun launch(app: AppEntry, bounds: Rect?, options: Bundle?): Boolean = try {
+        launcherApps.startMainActivity(app.component, app.user, bounds, options)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun openAppInfo(app: AppEntry): Boolean = try {
+        launcherApps.startAppDetailsActivity(app.component, app.user, null, null)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun uninstall(app: AppEntry): Boolean = try {
+        val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (app.user != Process.myUserHandle()) intent.putExtra(Intent.EXTRA_USER, app.user)
+        context.startActivity(intent)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun hasShortcutAccess(): Boolean = runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
+
+    fun shortcuts(app: AppEntry): List<ShortcutInfo> {
+        if (!hasShortcutAccess()) return emptyList()
+        val query = LauncherApps.ShortcutQuery()
+            .setPackage(app.packageName)
+            .setQueryFlags(
+                LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+            )
+        val list: List<ShortcutInfo> = runCatching { launcherApps.getShortcuts(query, app.user) }.getOrNull() ?: emptyList()
+        return list
+            .filter { it.isEnabled }
+            .sortedWith(compareBy<ShortcutInfo>({ if (it.isDeclaredInManifest) 0 else 1 }, { it.rank }))
+            .take(5)
+    }
+
+    fun startShortcut(shortcut: ShortcutInfo): Boolean = try {
+        launcherApps.startShortcut(shortcut, null, null)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun shortcutIcon(shortcut: ShortcutInfo, density: Int): Drawable? =
+        runCatching { launcherApps.getShortcutIconDrawable(shortcut, density) }.getOrNull()
+}

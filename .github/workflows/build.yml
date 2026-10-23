@@ -1,0 +1,95 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Preparar la firma
+        env:
+          MONSO_SIGNING_PASSPHRASE: ${{ secrets.MONSO_SIGNING_PASSPHRASE }}
+        run: |
+          if [ -z "$MONSO_SIGNING_PASSPHRASE" ]; then
+            echo "Falta el secreto MONSO_SIGNING_PASSPHRASE: el APK saldrá sin firmar."
+            echo "SIGNED=no" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "cryptography==50.0.1"
+          PASSWORD=$("$RUNNER_TEMP/venv/bin/python" tools/derive_keystore.py "$RUNNER_TEMP/monso.p12")
+          echo "::add-mask::$PASSWORD"
+          {
+            echo "MONSO_KEYSTORE=$RUNNER_TEMP/monso.p12"
+            echo "MONSO_KEYSTORE_PASSWORD=$PASSWORD"
+            echo "SIGNED=yes"
+          } >> "$GITHUB_ENV"
+
+      - name: Compilar APK
+        id: build
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --stacktrace assembleRelease 2>&1 | tee build.log
+
+      - name: Publicar resultado en la rama ci-out
+        if: always()
+        run: |
+          mkdir -p /tmp/ci
+          STATUS="${{ steps.build.outcome }}"
+          {
+            echo "status=$STATUS"
+            echo "signed=${SIGNED:-no}"
+            echo "sha=${GITHUB_SHA}"
+            echo "run=${GITHUB_RUN_NUMBER}"
+            echo "url=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          } > /tmp/ci/status.txt
+          if [ -f build.log ]; then
+            tail -c 120000 build.log > /tmp/ci/build-tail.log
+            grep -nE "^e: |error:|ERROR:|FAILURE|What went wrong|Could not|Unresolved reference|> Task .*FAILED|Exception" build.log | head -500 > /tmp/ci/errors.log || true
+            grep -nE "^w: " build.log | head -300 > /tmp/ci/warnings.log || true
+          fi
+          if [ "$STATUS" = "success" ] && [ "${SIGNED:-no}" = "yes" ]; then
+            cp app/build/outputs/apk/release/app-release.apk /tmp/ci/monso-launcher.apk
+          fi
+          git config user.name "monso-ci"
+          git config user.email "monso-ci@users.noreply.github.com"
+          git checkout --orphan ci-out
+          git rm -rf --cached . > /dev/null
+          cp /tmp/ci/* .
+          git add -f status.txt $(ls build-tail.log errors.log warnings.log monso-launcher.apk 2>/dev/null)
+          git commit -q -m "CI ${GITHUB_RUN_NUMBER}: ${STATUS} (${GITHUB_SHA})"
+          git push -f origin ci-out
+
+      - name: Publicar versión descargable
+        if: steps.build.outcome == 'success' && env.SIGNED == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="0.1.${GITHUB_RUN_NUMBER}"
+          gh release create "v${VERSION}" /tmp/ci/monso-launcher.apk \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "Monso Launcher ${VERSION}" \
+            --notes "Compilación automática de ${GITHUB_SHA::7}. Descarga monso-launcher.apk e instálalo encima de la versión anterior." \
+            --latest

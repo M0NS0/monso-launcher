@@ -1,0 +1,111 @@
+package com.monso.launcher.ui.home
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+
+enum class SwipeDir { Up, Down, Left, Right }
+
+/** Lo comparten los gestos de la pantalla y las filas que tienen su propia pulsación larga. */
+class GestureCoordinator {
+    @Volatile
+    var childLongPressed: Boolean = false
+}
+
+/**
+ * Gestos de la pantalla de inicio: deslizar en las cuatro direcciones, dos dedos a los lados
+ * y mantener pulsado en una zona vacía. Los toques simples los atienden los elementos de debajo.
+ */
+fun Modifier.homeGestures(
+    coordinator: GestureCoordinator,
+    enabled: () -> Boolean,
+    onSwipe: (SwipeDir) -> Unit,
+    onTwoFinger: (Float) -> Unit,
+    onLongPress: () -> Unit,
+): Modifier = this.pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (!enabled()) return@awaitEachGesture
+        coordinator.childLongPressed = false
+        val slop = viewConfiguration.touchSlop
+        val start = down.position
+        var last: Offset = start
+        var multi = false
+        var multiStartX = 0f
+        var multiLastX = 0f
+        var moved = false
+        var released = false
+
+        val result = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis + 150L) {
+            while (true) {
+                val event = awaitPointerEvent()
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.size >= 2) {
+                    multi = true
+                    multiStartX = pressed.map { it.position.x }.average().toFloat()
+                    multiLastX = multiStartX
+                    break
+                }
+                val change = event.changes.firstOrNull { it.id == down.id }
+                if (change == null || !change.pressed) {
+                    released = true
+                    if (change != null) last = change.position
+                    break
+                }
+                last = change.position
+                if ((change.position - start).getDistance() > slop) {
+                    moved = true
+                    break
+                }
+            }
+            true
+        }
+
+        if (result == null) {
+            // Mantener pulsado sin moverse: solo si ninguna fila lo ha atendido ya.
+            if (!coordinator.childLongPressed) onLongPress()
+            while (true) {
+                val event = awaitPointerEvent()
+                event.changes.forEach { it.consume() }
+                if (event.changes.none { it.pressed }) break
+            }
+            return@awaitEachGesture
+        }
+        if (released) return@awaitEachGesture
+
+        while (true) {
+            val event = awaitPointerEvent()
+            val pressed = event.changes.filter { it.pressed }
+            if (pressed.size >= 2) {
+                if (!multi) {
+                    multi = true
+                    multiStartX = pressed.map { it.position.x }.average().toFloat()
+                }
+                multiLastX = pressed.map { it.position.x }.average().toFloat()
+            }
+            event.changes.firstOrNull { it.id == down.id }?.let { last = it.position }
+            if (moved || multi) {
+                event.changes.forEach { if (it.positionChanged()) it.consume() }
+            }
+            if (event.changes.none { it.pressed }) break
+        }
+
+        if (multi) {
+            val dx = multiLastX - multiStartX
+            if (abs(dx) > 60.dp.toPx()) onTwoFinger(dx)
+            return@awaitEachGesture
+        }
+        val dx = last.x - start.x
+        val dy = last.y - start.y
+        val min = 56.dp.toPx()
+        when {
+            abs(dy) > min && abs(dy) > abs(dx) * 1.3f -> onSwipe(if (dy < 0) SwipeDir.Up else SwipeDir.Down)
+            abs(dx) > min && abs(dx) > abs(dy) * 1.3f -> onSwipe(if (dx < 0) SwipeDir.Left else SwipeDir.Right)
+        }
+    }
+}

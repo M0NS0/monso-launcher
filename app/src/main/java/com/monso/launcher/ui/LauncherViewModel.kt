@@ -1,0 +1,435 @@
+package com.monso.launcher.ui
+
+import android.app.ActivityOptions
+import android.app.Application
+import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.graphics.Rect
+import android.view.View
+import android.widget.Toast
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.monso.launcher.MonsoApp
+import com.monso.launcher.data.apps.AppEntry
+import com.monso.launcher.data.calendar.CalEvent
+import com.monso.launcher.data.config.Goal
+import com.monso.launcher.data.config.GoalsState
+import com.monso.launcher.data.config.LauncherConfig
+import com.monso.launcher.data.contacts.ContactHit
+import com.monso.launcher.data.notifications.NotifItem
+import com.monso.launcher.data.notifications.NotificationsHub
+import com.monso.launcher.search.LocalSearch
+import com.monso.launcher.search.SettingShortcut
+import com.monso.launcher.system.SystemActions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.LocalTime
+
+data class ShortcutUi(val info: ShortcutInfo, val label: String, val icon: ImageBitmap?)
+
+data class SearchResults(
+    val query: String,
+    val apps: List<AppEntry>,
+    val contacts: List<ContactHit>,
+    val settings: List<SettingShortcut>,
+    val answer: String?,
+) {
+    companion object {
+        val EMPTY = SearchResults("", emptyList(), emptyList(), emptyList(), null)
+    }
+}
+
+class LauncherViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application
+    private val graph = (application as MonsoApp).graph
+
+    val config: StateFlow<LauncherConfig> = graph.config.config
+    val apps: StateFlow<List<AppEntry>> = graph.apps.apps
+    val notifications: StateFlow<List<NotifItem>> = NotificationsHub.items
+    val notificationsConnected: StateFlow<Boolean> = NotificationsHub.connected
+    val weather = graph.weather.weather
+
+    private val eventsState = MutableStateFlow<List<CalEvent>>(emptyList())
+    val events: StateFlow<List<CalEvent>> = eventsState.asStateFlow()
+
+    /** Marca de tiempo que cambia al empezar cada minuto. */
+    val minute: StateFlow<Long> = flow {
+        while (true) {
+            val now = System.currentTimeMillis()
+            emit(now)
+            delay(60_000L - now % 60_000L + 50L)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), System.currentTimeMillis())
+
+    private val homePressesFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val homePresses: SharedFlow<Unit> = homePressesFlow.asSharedFlow()
+
+    /** Cambia al volver a la app o al responder a un permiso: la interfaz vuelve a comprobar los permisos. */
+    private val permissionTickState = MutableStateFlow(0)
+    val permissionTick: StateFlow<Int> = permissionTickState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            minute.collect {
+                refreshEvents()
+                rolloverGoals()
+            }
+        }
+        refreshWeather()
+    }
+
+    fun update(transform: (LauncherConfig) -> LauncherConfig) = graph.config.update(transform)
+
+    fun onHomePressed() {
+        homePressesFlow.tryEmit(Unit)
+    }
+
+    fun onResume() {
+        permissionTickState.value++
+        refreshEvents()
+        refreshWeather()
+        if (SystemActions.notificationAccess(app) && !NotificationsHub.connected.value) {
+            SystemActions.rebindNotifications(app)
+        }
+    }
+
+    fun onPermissionsChanged() {
+        permissionTickState.value++
+        refreshEvents()
+        refreshWeather(force = true)
+        if (SystemActions.notificationAccess(app)) SystemActions.rebindNotifications(app)
+    }
+
+    /** Termina la bienvenida y, si los espacios están vacíos, les pone unas favoritas de partida. */
+    fun completeOnboarding() {
+        val installed = apps.value
+        update { c ->
+            val seeded = c.spaces.map { space ->
+                if (space.favorites.isNotEmpty()) {
+                    space
+                } else {
+                    val wanted = STARTER_APPS[space.id] ?: STARTER_APPS.getValue("personal")
+                    val picked = wanted.mapNotNull { pkg -> installed.firstOrNull { it.packageName == pkg && !it.isWork }?.key }
+                        .distinct()
+                        .take(c.home.favoritesCount)
+                    space.copy(favorites = picked)
+                }
+            }
+            c.copy(onboardingDone = true, spaces = seeded)
+        }
+    }
+
+    fun refreshEvents() {
+        viewModelScope.launch(Dispatchers.IO) { eventsState.value = graph.calendar.upcoming() }
+    }
+
+    fun refreshWeather(force: Boolean = false) {
+        viewModelScope.launch { graph.weather.refresh(config.value.weather, force) }
+    }
+
+    fun toast(message: String) {
+        Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+    }
+
+    // ---------- apps ----------
+
+    fun launch(entry: AppEntry, view: View?, bounds: Rect?) {
+        val options = if (view != null && bounds != null && bounds.width() > 0) {
+            ActivityOptions.makeClipRevealAnimation(view, bounds.left, bounds.top, bounds.width(), bounds.height()).toBundle()
+        } else {
+            null
+        }
+        if (graph.apps.launch(entry, bounds, options)) {
+            recordLaunch(entry)
+        } else {
+            toast("No se ha podido abrir ${entry.label}")
+        }
+    }
+
+    fun openAppInfo(entry: AppEntry) {
+        graph.apps.openAppInfo(entry)
+    }
+
+    fun uninstall(entry: AppEntry) {
+        graph.apps.uninstall(entry)
+    }
+
+    suspend fun shortcutsFor(entry: AppEntry): List<ShortcutUi> = withContext(Dispatchers.IO) {
+        val density = app.resources.displayMetrics.densityDpi
+        graph.apps.shortcuts(entry).map { s ->
+            val label = (s.shortLabel ?: s.longLabel ?: "").toString()
+            val icon = runCatching { graph.apps.shortcutIcon(s, density)?.toBitmap(72, 72)?.asImageBitmap() }.getOrNull()
+            ShortcutUi(s, label, icon)
+        }.filter { it.label.isNotBlank() }
+    }
+
+    fun startShortcut(shortcut: ShortcutUi) {
+        if (!graph.apps.startShortcut(shortcut.info)) toast("No se ha podido abrir el acceso directo")
+    }
+
+    /** Acción de un gesto lateral: camera, dialer, monso, none o app:<clave>. */
+    fun runGesture(action: String): Boolean = when {
+        action == "camera" -> SystemActions.openCamera(app)
+        action == "dialer" -> SystemActions.openDialer(app)
+        action.startsWith("app:") -> {
+            val entry = apps.value.firstOrNull { it.key == action.removePrefix("app:") }
+            if (entry != null) {
+                launch(entry, null, null)
+                true
+            } else {
+                false
+            }
+        }
+        else -> false
+    }
+
+    fun labelOf(entry: AppEntry): String = config.value.renamed[entry.key] ?: entry.label
+
+    fun rename(entry: AppEntry, name: String) = update { c ->
+        val clean = name.trim()
+        c.copy(renamed = if (clean.isEmpty() || clean == entry.label) c.renamed - entry.key else c.renamed + (entry.key to clean))
+    }
+
+    fun setIconOverride(entry: AppEntry, style: String?) = update { c ->
+        c.copy(iconOverrides = if (style == null) c.iconOverrides - entry.key else c.iconOverrides + (entry.key to style))
+    }
+
+    fun hide(entry: AppEntry) = update { c ->
+        c.copy(
+            hidden = (c.hidden + entry.key).distinct(),
+            spaces = c.spaces.map { s -> s.copy(favorites = s.favorites - entry.key) },
+        )
+    }
+
+    fun unhide(key: String) = update { c -> c.copy(hidden = c.hidden - key) }
+
+    fun toggleFavorite(entry: AppEntry) = update { c ->
+        val index = c.activeSpace.coerceIn(0, c.spaces.lastIndex)
+        c.copy(
+            spaces = c.spaces.mapIndexed { i, s ->
+                if (i != index) s else if (entry.key in s.favorites) s.copy(favorites = s.favorites - entry.key) else s.copy(favorites = s.favorites + entry.key)
+            },
+        )
+    }
+
+    fun setFavorites(spaceIndex: Int, keys: List<String>) = update { c ->
+        c.copy(spaces = c.spaces.mapIndexed { i, s -> if (i == spaceIndex) s.copy(favorites = keys) else s })
+    }
+
+    // ---------- espacios ----------
+
+    fun switchSpace(delta: Int) = update { c ->
+        val n = c.spaces.size
+        if (n == 0) c else withSpace(c, ((c.activeSpace + delta) % n + n) % n)
+    }
+
+    fun setSpace(index: Int) = update { c -> withSpace(c, index) }
+
+    private fun withSpace(c: LauncherConfig, index: Int): LauncherConfig {
+        val space = c.spaces.getOrNull(index) ?: return c
+        return c.copy(
+            activeSpace = index,
+            focusUntil = if (space.focus) System.currentTimeMillis() + 60 * 60_000L else 0L,
+        )
+    }
+
+    fun renameSpace(index: Int, name: String) = update { c ->
+        c.copy(spaces = c.spaces.mapIndexed { i, s -> if (i == index && name.isNotBlank()) s.copy(name = name.trim()) else s })
+    }
+
+    fun cycleSpaceNotifications(index: Int) = update { c ->
+        c.copy(
+            spaces = c.spaces.mapIndexed { i, s ->
+                if (i != index) s else s.copy(notifications = when (s.notifications) { "all" -> "own"; "own" -> "none"; else -> "all" })
+            },
+        )
+    }
+
+    // ---------- objetivos ----------
+
+    private fun today(): String = LocalDate.now().toString()
+
+    private fun rolloverGoals() {
+        val goals = config.value.goals
+        if (goals.day == today()) return
+        // Un día nuevo: se quedan los pendientes y se van los cumplidos.
+        update { c -> c.copy(goals = GoalsState(today(), c.goals.items.filterNot { it.done })) }
+    }
+
+    fun addGoal(text: String) {
+        val clean = text.trim().replaceFirstChar { it.uppercaseChar() }
+        if (clean.isEmpty()) return
+        update { c -> c.copy(goals = GoalsState(today(), c.goals.items + Goal(System.currentTimeMillis(), clean))) }
+    }
+
+    fun toggleGoal(id: Long) = update { c ->
+        c.copy(goals = c.goals.copy(items = c.goals.items.map { if (it.id == id) it.copy(done = !it.done) else it }))
+    }
+
+    fun removeGoal(id: Long) = update { c ->
+        c.copy(goals = c.goals.copy(items = c.goals.items.filterNot { it.id == id }))
+    }
+
+    // ---------- sugerencias ----------
+
+    private fun bucket(): Int = (LocalTime.now().hour / 4).coerceIn(0, 5)
+
+    private fun recordLaunch(entry: AppEntry) = update { c ->
+        val counts = (c.launchStats[entry.key] ?: List(6) { 0 }).toMutableList()
+        while (counts.size < 6) counts += 0
+        val b = bucket()
+        counts[b] = counts[b] + 1
+        var stats = c.launchStats + (entry.key to counts.toList())
+        if (stats.size > 300) stats = stats.entries.sortedByDescending { e -> e.value.sum() }.take(250).associate { it.key to it.value }
+        c.copy(launchStats = stats)
+    }
+
+    /** Apps que sueles abrir a esta hora y que no están en favoritas. */
+    fun suggestions(all: List<AppEntry>, cfg: LauncherConfig, favorites: Set<String>): List<AppEntry> {
+        val b = bucket()
+        val hidden = cfg.hidden.toSet()
+        val byKey = all.associateBy { it.key }
+        return cfg.launchStats.entries
+            .asSequence()
+            .filter { it.key !in favorites && it.key !in hidden && (it.value.getOrNull(b) ?: 0) >= 2 }
+            .sortedByDescending { it.value.getOrNull(b) ?: 0 }
+            .mapNotNull { byKey[it.key] }
+            .take(3)
+            .toList()
+    }
+
+    // ---------- búsqueda ----------
+
+    suspend fun search(query: String, all: List<AppEntry>): SearchResults = withContext(Dispatchers.Default) {
+        val q = LocalSearch.normalize(query)
+        if (q.isEmpty()) return@withContext SearchResults.EMPTY
+        val cfg = config.value
+        val hidden = cfg.hidden.toSet()
+        val appsFound = all.asSequence()
+            .filter { it.key !in hidden }
+            .map { it to LocalSearch.score(LocalSearch.normalize(cfg.renamed[it.key] ?: it.label), q) }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .take(6)
+            .map { it.first }
+            .toList()
+        val contacts = withContext(Dispatchers.IO) { graph.contacts.search(query.trim()) }
+        val answer = LocalSearch.calc(query)?.let { "${query.trim()} = ${LocalSearch.format(it)}" } ?: LocalSearch.convert(q)
+        SearchResults(query.trim(), appsFound, contacts, LocalSearch.settingsFor(q), answer)
+    }
+
+    fun openContact(hit: ContactHit) = graph.contacts.open(hit)
+    fun dialContact(hit: ContactHit) = graph.contacts.dial(hit)
+    fun messageContact(hit: ContactHit) = graph.contacts.message(hit)
+
+    fun runSetting(setting: SettingShortcut) {
+        if (setting.action == "torch") {
+            if (!SystemActions.toggleTorch(app)) toast("No se ha podido usar la linterna")
+        } else if (!SystemActions.start(app, Intent(setting.action))) {
+            SystemActions.start(app, Intent(android.provider.Settings.ACTION_SETTINGS))
+        }
+    }
+
+    fun webSearch(query: String) {
+        SystemActions.webSearch(app, query)
+    }
+
+    // ---------- notificaciones ----------
+
+    fun dismiss(item: NotifItem) = NotificationsHub.dismiss(item)
+    fun dismissAll(items: List<NotifItem>) = NotificationsHub.dismissAll(items)
+
+    fun openNotification(item: NotifItem) {
+        if (!NotificationsHub.open(app, item)) {
+            val entry = apps.value.firstOrNull { it.userKey == item.userKey }
+            if (entry != null) launch(entry, null, null)
+        }
+    }
+
+    fun reply(item: NotifItem, text: String): Boolean {
+        val ok = NotificationsHub.reply(app, item, text)
+        toast(if (ok) "Respuesta enviada" else "Esta app no deja responder desde aquí")
+        return ok
+    }
+
+    // ---------- tiempo ----------
+
+    fun setWeatherCity(name: String) {
+        viewModelScope.launch {
+            val place = graph.weather.geocode(name)
+            if (place == null) {
+                toast("No encuentro esa ciudad")
+            } else {
+                update { c -> c.copy(weather = c.weather.copy(mode = "city", city = place.name, lat = place.lat, lon = place.lon)) }
+                graph.weather.refresh(config.value.weather, force = true)
+            }
+        }
+    }
+
+    fun setWeatherMode(mode: String) {
+        update { c -> c.copy(weather = c.weather.copy(mode = mode)) }
+        refreshWeather(force = true)
+    }
+
+    fun iconsChanged() = graph.icons.clear()
+
+    fun moveFavorite(spaceIndex: Int, key: String, delta: Int) = update { c ->
+        c.copy(
+            spaces = c.spaces.mapIndexed { i, s ->
+                if (i != spaceIndex) {
+                    s
+                } else {
+                    val list = s.favorites.toMutableList()
+                    val from = list.indexOf(key)
+                    val to = (from + delta).coerceIn(0, list.lastIndex)
+                    if (from >= 0 && from != to) {
+                        list.removeAt(from)
+                        list.add(to, key)
+                    }
+                    s.copy(favorites = list)
+                }
+            },
+        )
+    }
+
+    fun removeFavorite(spaceIndex: Int, key: String) = update { c ->
+        c.copy(spaces = c.spaces.mapIndexed { i, s -> if (i == spaceIndex) s.copy(favorites = s.favorites - key) else s })
+    }
+
+    private companion object {
+        /** Favoritas de partida, por espacio, si esas apps están instaladas. */
+        val STARTER_APPS = mapOf(
+            "personal" to listOf(
+                "com.whatsapp", "org.telegram.messenger", "com.instagram.android", "com.spotify.music",
+                "com.google.android.apps.maps", "com.google.android.apps.photos", "com.miui.gallery",
+                "com.google.android.gm", "com.google.android.youtube", "com.android.chrome",
+                "com.android.camera",
+            ),
+            "trabajo" to listOf(
+                "com.google.android.gm", "com.microsoft.office.outlook", "com.google.android.calendar",
+                "com.Slack", "com.microsoft.teams", "com.google.android.apps.docs", "com.google.android.keep",
+                "com.miui.notes", "com.linkedin.android", "com.google.android.dialer",
+            ),
+            "foco" to listOf(
+                "com.google.android.dialer", "com.android.contacts", "com.google.android.keep", "com.miui.notes",
+                "com.google.android.calendar", "com.google.android.deskclock", "com.android.deskclock",
+                "com.spotify.music",
+            ),
+        )
+    }
+}

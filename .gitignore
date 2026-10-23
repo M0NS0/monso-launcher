@@ -1,0 +1,14 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+captures/
+.DS_Store
+
+# Claves de firma: nunca en el repositorio
+*.jks
+*.keystore
+*.p12
+keystore.properties
