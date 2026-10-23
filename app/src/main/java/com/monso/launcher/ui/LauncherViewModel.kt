@@ -32,6 +32,7 @@ import com.monso.launcher.data.notifications.NotifItem
 import com.monso.launcher.data.notifications.NotificationsHub
 import com.monso.launcher.search.LocalSearch
 import com.monso.launcher.search.SettingShortcut
+import com.monso.launcher.system.DeviceActions
 import com.monso.launcher.system.SystemActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -318,13 +319,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val b = bucket()
         val hidden = cfg.hidden.toSet()
         val byKey = all.associateBy { it.key }
-        return cfg.launchStats.entries
+        val byHabit = cfg.launchStats.entries
             .asSequence()
             .filter { it.key !in favorites && it.key !in hidden && (it.value.getOrNull(b) ?: 0) >= 2 }
             .sortedByDescending { it.value.getOrNull(b) ?: 0 }
             .mapNotNull { byKey[it.key] }
-            .take(3)
             .toList()
+        // Con auriculares puestos, primero la música.
+        val music = if (DeviceActions.headsetConnected(app)) {
+            MUSIC_APPS.mapNotNull { pkg -> all.firstOrNull { it.packageName == pkg && !it.isWork } }
+                .filter { it.key !in favorites && it.key !in hidden }
+                .take(1)
+        } else {
+            emptyList()
+        }
+        return (music + byHabit).distinctBy { it.key }.take(3)
     }
 
     // ---------- búsqueda ----------
@@ -525,6 +534,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private companion object {
+        val MUSIC_APPS = listOf(
+            "com.spotify.music",
+            "com.google.android.apps.youtube.music",
+            "deezer.android.app",
+            "com.amazon.mp3",
+            "com.apple.android.music",
+            "com.audible.application",
+            "com.miui.player",
+        )
+
         /** Favoritas de partida, por espacio, si esas apps están instaladas. */
         val STARTER_APPS = mapOf(
             "personal" to listOf(
