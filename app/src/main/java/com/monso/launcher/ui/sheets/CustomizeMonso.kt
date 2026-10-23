@@ -368,8 +368,9 @@ fun WellbeingTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry
                     T("${usage.unlocks} desbloqueos", size = 13.sp, color = c.muted, modifier = Modifier.padding(bottom = 6.dp))
                 }
                 Spacer(Modifier.height(10.dp))
-                val top = usage.apps.take(7)
+                val top = usage.apps.filter { it.minutes > 0 }.take(7)
                 val max = (top.maxOfOrNull { maxOf(it.minutes, cfg.limits[it.packageName] ?: 0) } ?: 1).coerceAtLeast(1)
+                if (top.isEmpty()) T("Todavía no has usado ninguna app hoy.", size = 13.sp, color = c.muted)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     top.forEach { a ->
                         val limit = cfg.limits[a.packageName]
@@ -391,7 +392,9 @@ fun WellbeingTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry
                         }
                     }
                 }
-                T("En amarillo, las apps que ya han pasado su límite.", size = 12.sp, color = c.muted, modifier = Modifier.padding(top = 8.dp))
+                if (top.any { cfg.limits[it.packageName] != null }) {
+                    T("En amarillo, las apps que ya han pasado su límite.", size = 12.sp, color = c.muted, modifier = Modifier.padding(top = 8.dp))
+                }
             }
         }
     }

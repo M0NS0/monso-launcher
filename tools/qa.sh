@@ -4,10 +4,12 @@
 set -u
 OUT=qa-out
 mkdir -p "$OUT"
+exec > >(tee "$OUT/log.txt") 2>&1
 PKG=com.monso.launcher
-APK=app/build/outputs/apk/debug/app-debug.apk
+APK=${QA_APK:-app/build/outputs/apk/debug/app-debug.apk}
+echo "APK: $APK"
 
-shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
 
 # Toca el primer elemento cuyo texto contiene $1 (según el árbol de accesibilidad).
 tap_text() {
@@ -31,84 +33,103 @@ for m in re.finditer(r'<node [^>]*>', xml):
             break
 PY
 )
-  if [ -n "$xy" ]; then adb shell input tap $xy; echo "tap '$1' -> $xy"; else echo "NO ENCONTRADO: $1"; fi
+  if [ -n "$xy" ]; then adb shell input tap $xy; echo "toque '$1' -> $xy"; else echo "NO ENCONTRADO: $1"; fi
+}
+
+# Comprueba si en pantalla hay un texto.
+has_text() {
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -qi -- "$1"
 }
 
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 
+# Un emulador recién arrancado pasa un rato ocupado con los servicios de Google:
+# si se prueba enseguida, todo va a tirones y los gestos llegan mal.
+echo "Esperando a que el emulador se calme…"
+sleep 60
+
 adb install -r -g "$APK" || { echo "FALLO AL INSTALAR"; exit 0; }
 adb shell cmd notification allow_listener "$PKG/$PKG.service.MonsoNotificationListener" || true
 adb shell appops set "$PKG" GET_USAGE_STATS allow || true
-adb shell settings put secure enabled_accessibility_services "$PKG/$PKG.agent.MonsoAccessibility" || true
-adb shell settings put secure accessibility_enabled 1 || true
 adb shell cmd package set-home-activity "$PKG/.MainActivity" || true
 adb logcat -c
 
 adb shell am start -W -n "$PKG/.MainActivity"
-sleep 6
+sleep 8
+# La accesibilidad se activa con la app ya abierta: si el proceso muere después,
+# Android la da por «averiada» y no la vuelve a conectar.
+adb shell settings put secure enabled_accessibility_services "$PKG/$PKG.agent.MonsoAccessibility" || true
+adb shell settings put secure accessibility_enabled 1 || true
+sleep 3
 shot 01-bienvenida
 tap_text "Empezar"
-sleep 4
+sleep 5
 adb shell cmd notification post -S bigtext -t "Laura" "prueba1" "¿Te viene bien a las 21:00? He reservado en el italiano" > /dev/null 2>&1 || true
-sleep 3
+sleep 4
 shot 02-inicio
 
 # Abecedario: arrastrar por el borde derecho
 adb shell input swipe 1050 1500 1050 2000 900
-sleep 2
+sleep 4
 shot 03-abecedario
 adb shell input keyevent KEYCODE_BACK
-sleep 2
+sleep 3
 
 # Deslizar hacia arriba: Monso
-adb shell input swipe 540 1900 540 900 200
-sleep 3
+adb shell input swipe 540 1900 540 900 500
+sleep 5
 shot 04-monso
-adb shell input text "18%%20de%20240" 2>/dev/null || adb shell input text "18%de240"
-sleep 2
+if has_text "Busca o pide algo"; then echo "OK: Monso se abre deslizando hacia arriba"; else echo "FALLO: deslizar hacia arriba no abre Monso"; fi
+# «%s» es un espacio para «input text»: esto escribe «18% de 240».
+adb shell input text "18%%sde%s240"
+sleep 4
 shot 05-buscar
+if has_text "43,2" || has_text "43.2"; then echo "OK: calcula sin IA"; else echo "AVISO: no aparece el resultado del cálculo"; fi
 tap_text "Pedírselo a Monso"
-sleep 3
+sleep 5
 shot 06-respuesta
 adb shell input keyevent KEYCODE_BACK
 sleep 1
 adb shell input keyevent KEYCODE_BACK
-sleep 2
+sleep 3
 
 # Mantener pulsado en un hueco: Personalizar
 adb shell input swipe 540 600 540 600 1200
-sleep 3
+sleep 4
 shot 07-personalizar
 tap_text "Monso"
-sleep 2
+sleep 3
 shot 08-ajustes-monso
 tap_text "Bienestar"
-sleep 3
+sleep 4
 shot 09-bienestar
 adb shell input keyevent KEYCODE_BACK
-sleep 2
+sleep 3
 
 # Pulsación larga en la primera favorita: menú de la app
 adb shell input swipe 300 1450 300 1450 1200
-sleep 3
+sleep 4
 shot 10-menu-app
 adb shell input keyevent KEYCODE_BACK
-sleep 1
+sleep 2
 
-# Abrir el asistente como lo haría el botón de encendido
-adb shell am start -W -a android.intent.action.ASSIST
-sleep 4
+# Abrir el asistente como lo haría el botón de encendido (con Monso como asistente elegido)
+adb shell am start -W -a android.intent.action.ASSIST -n "$PKG/.assist.AssistActivity"
+sleep 5
 shot 11-asistente-encima
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 adb shell input keyevent KEYCODE_HOME
-sleep 2
+sleep 3
 shot 12-inicio-final
 
+adb shell dumpsys accessibility | grep -iE "monso|Bound services|Enabled services" > "$OUT/accesibilidad.txt" || true
+adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky|percentile" > "$OUT/fluidez.txt" || true
 adb logcat -d > "$OUT/logcat.txt"
-grep -nE "FATAL EXCEPTION|AndroidRuntime|ANR in|Process: $PKG" "$OUT/logcat.txt" -A 25 > "$OUT/crash.txt" || true
+grep -nE "FATAL EXCEPTION|AndroidRuntime: (Shutting|FATAL)|ANR in $PKG|Process: $PKG" "$OUT/logcat.txt" -A 25 > "$OUT/crash.txt" || true
 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > "$OUT/top.txt" || true
 echo "QA terminado"
 exit 0

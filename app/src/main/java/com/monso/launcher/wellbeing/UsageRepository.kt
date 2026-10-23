@@ -84,8 +84,11 @@ class UsageRepository(private val context: Context) {
         }
         for (p in since.keys.toList()) close(p, now)
 
+        // Solo cuentan las apps que se pueden abrir: instaladores, permisos y piezas del sistema no son «uso».
+        val pm = context.packageManager
         val apps = total.entries
             .filter { it.key !in ignored }
+            .filter { runCatching { pm.getLaunchIntentForPackage(it.key) != null }.getOrDefault(false) }
             .map { AppUsage(it.key, (it.value / 60_000L).toInt(), opens[it.key] ?: 0) }
             .filter { it.minutes > 0 || it.opens > 0 }
             .sortedByDescending { it.minutes }

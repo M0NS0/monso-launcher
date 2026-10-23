@@ -99,23 +99,27 @@ private fun Modifier.homeGestureInput(
             }
             return@awaitEachGesture
         }
-        if (released) return@awaitEachGesture
-
-        while (true) {
-            val event = awaitPointerEvent()
-            val pressed = event.changes.filter { it.pressed }
-            if (pressed.size >= 2) {
-                if (!multi) {
-                    multi = true
-                    multiStartX = pressed.map { it.position.x }.average().toFloat()
+        if (released) {
+            // Un deslizamiento muy rápido (o un móvil ocupado) puede llegar sin pasos intermedios:
+            // si el dedo se ha levantado lejos de donde empezó, también cuenta.
+            if ((last - start).getDistance() <= slop) return@awaitEachGesture
+        } else {
+            while (true) {
+                val event = awaitPointerEvent()
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.size >= 2) {
+                    if (!multi) {
+                        multi = true
+                        multiStartX = pressed.map { it.position.x }.average().toFloat()
+                    }
+                    multiLastX = pressed.map { it.position.x }.average().toFloat()
                 }
-                multiLastX = pressed.map { it.position.x }.average().toFloat()
+                event.changes.firstOrNull { it.id == down.id }?.let { last = it.position }
+                if (moved || multi) {
+                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                }
+                if (event.changes.none { it.pressed }) break
             }
-            event.changes.firstOrNull { it.id == down.id }?.let { last = it.position }
-            if (moved || multi) {
-                event.changes.forEach { if (it.positionChanged()) it.consume() }
-            }
-            if (event.changes.none { it.pressed }) break
         }
 
         if (multi) {

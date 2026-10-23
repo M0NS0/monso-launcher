@@ -22,10 +22,35 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Se prueba el mismo APK optimizado y firmado que se instala en el móvil (si hay secreto).
+      - name: Preparar la firma
+        env:
+          MONSO_SIGNING_PASSPHRASE: ${{ secrets.MONSO_SIGNING_PASSPHRASE }}
+        run: |
+          if [ -z "$MONSO_SIGNING_PASSPHRASE" ]; then
+            echo "QA_VARIANT=debug" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "cryptography==50.0.1"
+          PASSWORD=$("$RUNNER_TEMP/venv/bin/python" tools/derive_keystore.py "$RUNNER_TEMP/monso.p12")
+          echo "::add-mask::$PASSWORD"
+          {
+            echo "MONSO_KEYSTORE=$RUNNER_TEMP/monso.p12"
+            echo "MONSO_KEYSTORE_PASSWORD=$PASSWORD"
+            echo "QA_VARIANT=release"
+          } >> "$GITHUB_ENV"
+
       - name: Compilar APK de prueba
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug 2>&1 | tail -40
+          if [ "$QA_VARIANT" = "release" ]; then
+            ./gradlew assembleRelease 2>&1 | tail -40
+            echo "QA_APK=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+          else
+            ./gradlew assembleDebug 2>&1 | tail -40
+            echo "QA_APK=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+          fi
 
       - name: Habilitar KVM
         run: |
