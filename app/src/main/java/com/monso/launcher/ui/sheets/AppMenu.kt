@@ -50,7 +50,9 @@ import androidx.compose.ui.unit.sp
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.config.LauncherConfig
 import com.monso.launcher.ui.LauncherViewModel
+import com.monso.launcher.ui.LocalHost
 import com.monso.launcher.ui.ShortcutUi
+import com.monso.launcher.ui.WidgetChoice
 import com.monso.launcher.ui.home.AppIcon
 import com.monso.launcher.ui.theme.Glyph
 import com.monso.launcher.ui.theme.Glyphs
@@ -78,6 +80,8 @@ fun AppMenu(
     var mode by remember(app.key) { mutableStateOf("main") }
     var shortcuts by remember(app.key) { mutableStateOf<List<ShortcutUi>>(emptyList()) }
     var name by remember(app.key) { mutableStateOf(cfg.renamed[app.key] ?: app.label) }
+    var widgetChoices by remember(app.key) { mutableStateOf<List<WidgetChoice>>(emptyList()) }
+    val host = LocalHost.current
     LaunchedEffect(app.key) { shortcuts = vm.shortcutsFor(app) }
     val currentStyle = cfg.iconOverrides[app.key]
     val shownStyle = currentStyle ?: cfg.look.icons
@@ -160,6 +164,57 @@ fun AppMenu(
                         }
                     }
                 }
+                "widget" -> {
+                    Label("Widgets de ${cfg.renamed[app.key] ?: app.label}")
+                    Spacer(Modifier.height(8.dp))
+                    widgetChoices.forEach { choice ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    host?.addWidget(choice.info)
+                                    onDismiss()
+                                }
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val preview = choice.preview
+                            if (preview != null) {
+                                Image(preview, contentDescription = null, modifier = Modifier.size(width = 64.dp, height = 44.dp))
+                            } else {
+                                Glyph(Glyphs.get("layers"), c.accent, 20.dp)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                T(choice.label, size = 15.sp, maxLines = 2)
+                                T(choice.size, size = 12.sp, color = c.muted, maxLines = 1)
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+                        Pill("Volver") { mode = "main" }
+                    }
+                }
+                "limit" -> {
+                    val current = cfg.limits[app.packageName]
+                    Label("Límite diario")
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0 to "Sin límite", 15 to "15 min", 30 to "30 min", 45 to "45 min", 60 to "1 h", 90 to "1 h 30", 120 to "2 h").forEach { (minutes, text) ->
+                            Pill(text, selected = (current ?: 0) == minutes) { vm.setLimit(app.packageName, minutes) }
+                        }
+                    }
+                    T(
+                        "Al pasarlo, Monso te avisa encima de la app. Necesita el servicio de accesibilidad (Personalizar › Monso).",
+                        size = 12.sp,
+                        color = c.muted,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+                        Pill("Listo", selected = true) { mode = "main" }
+                    }
+                }
                 "icon" -> {
                     Label("Icono de esta app")
                     Spacer(Modifier.height(8.dp))
@@ -204,7 +259,7 @@ fun AppMenu(
                     }
                     val actions = listOf(
                         Triple("edit", "Renombrar") { mode = "rename" },
-                        Triple("layers", "Icono") { mode = "icon" },
+                        Triple("photo", "Icono") { mode = "icon" },
                         Triple(if (isFavorite) "minus" else "plus", if (isFavorite) "Quitar" else "Favorita") {
                             vm.toggleFavorite(app)
                             onDismiss()
@@ -214,7 +269,22 @@ fun AppMenu(
                             vm.toast("${cfg.renamed[app.key] ?: app.label} está oculta. Puedes mostrarla en Personalizar.")
                             onDismiss()
                         },
-                        Triple("info", "Información") {
+                        Triple("layers", "Widget") {
+                            val list = vm.widgetChoices(app)
+                            when {
+                                list.isEmpty() -> vm.toast("Esta app no tiene widgets")
+                                list.size == 1 -> {
+                                    host?.addWidget(list.first().info)
+                                    onDismiss()
+                                }
+                                else -> {
+                                    widgetChoices = list
+                                    mode = "widget"
+                                }
+                            }
+                        },
+                        Triple("timer", if (cfg.limits[app.packageName] != null) "${cfg.limits[app.packageName]} min" else "Límite") { mode = "limit" },
+                        Triple("info", "Info") {
                             vm.openAppInfo(app)
                             onDismiss()
                         },
@@ -223,7 +293,7 @@ fun AppMenu(
                             onDismiss()
                         },
                     )
-                    actions.chunked(3).forEach { row ->
+                    actions.chunked(4).forEach { row ->
                         Row(Modifier.fillMaxWidth()) {
                             row.forEach { (glyph, text, action) ->
                                 Column(

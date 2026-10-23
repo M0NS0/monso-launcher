@@ -103,6 +103,7 @@ object Glyphs {
             "target" to listOf(circle(12f, 12f, 8.5f), circle(12f, 12f, 4.5f), "M12 12h.01"),
             "shield" to listOf("M12 3.5l7 3v5.5c0 4.2-3 7.5-7 8.5-4-1-7-4.3-7-8.5V6.5z"),
             "home" to listOf("M4 11l8-6.5 8 6.5V20H4z", "M10 20v-5h4v5"),
+            "photo" to listOf(rect(3.5f, 5f, 17f, 14f, 1.5f), "M4 16l5-5 4 4 2.5-2.5L20 17", circle(15.5f, 9f, 1.4f)),
             "play" to listOf("M7.5 5v14l11-7z"),
             "pause" to listOf("M8.5 5.5v13M15.5 5.5v13"),
             "prev" to listOf("M18 6v12l-8.5-6zM6 6v12"),

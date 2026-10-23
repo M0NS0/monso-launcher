@@ -53,6 +53,7 @@ sealed interface Overlay {
     data object Monso : Overlay
     data object Customize : Overlay
     data class Menu(val app: AppEntry, val anchor: Rect?) : Overlay
+    data class WidgetMenu(val id: Int) : Overlay
 }
 
 private data class AlphaDrag(val letter: Char?, val fingerY: Float, val pick: String?)
@@ -79,6 +80,7 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
     var alphaTop by remember { mutableFloatStateOf(0f) }
     var drag by remember { mutableStateOf<AlphaDrag?>(null) }
     val popupBounds = remember { HashMap<String, Rect>() }
+    val widgetBounds = remember { HashMap<Int, Rect>() }
     val coordinator = remember { GestureCoordinator() }
 
     LaunchedEffect(Unit) {
@@ -175,6 +177,7 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                         if (cfg.look.haptics) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                         overlay = Overlay.Customize
                     },
+                    excluded = { p -> widgetBounds.values.any { it.contains(p) } },
                 )
                 .windowInsetsPadding(WindowInsets.systemBars)
                 .padding(horizontal = 18.dp),
@@ -219,6 +222,18 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                     onRemove = { vm.removeGoal(it.id) },
                     onAdd = { vm.addGoal(it) },
                 )
+            }
+            val widgetIds = space?.widgets.orEmpty()
+            if (widgetIds.isNotEmpty() && !focusActive) {
+                WidgetsBlock(
+                    ids = widgetIds,
+                    heights = cfg.widgetHeights,
+                    repo = vm.widgets,
+                    onMenu = { id -> overlay = Overlay.WidgetMenu(id) },
+                    bounds = widgetBounds,
+                )
+            } else {
+                widgetBounds.clear()
             }
             Spacer(Modifier.height(14.dp))
             Column(
@@ -376,6 +391,17 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                 onDismiss = { overlay = Overlay.None },
             )
             Overlay.Customize -> CustomizeSheet(vm = vm, cfg = cfg, apps = apps, onDismiss = { overlay = Overlay.None })
+            is Overlay.WidgetMenu -> WidgetMenu(
+                id = currentOverlay.id,
+                height = cfg.widgetHeights[currentOverlay.id],
+                onHeight = { vm.setWidgetHeight(currentOverlay.id, it) },
+                onMove = { vm.moveWidget(currentOverlay.id, it) },
+                onRemove = {
+                    vm.removeWidget(currentOverlay.id)
+                    overlay = Overlay.None
+                },
+                onDismiss = { overlay = Overlay.None },
+            )
             is Overlay.Menu -> AppMenu(
                 app = currentOverlay.app,
                 anchor = currentOverlay.anchor,

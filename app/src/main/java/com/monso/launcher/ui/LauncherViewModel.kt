@@ -2,6 +2,7 @@ package com.monso.launcher.ui
 
 import android.app.ActivityOptions
 import android.app.Application
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.graphics.Rect
@@ -48,6 +49,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 data class ShortcutUi(val info: ShortcutInfo, val label: String, val icon: ImageBitmap?)
+
+data class WidgetChoice(val info: AppWidgetProviderInfo, val label: String, val size: String, val preview: ImageBitmap?)
 
 data class SearchResults(
     val query: String,
@@ -456,6 +459,56 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun rescheduleReminders() = Scheduler.scheduleDaily(app, config.value)
+
+    // ---------- widgets ----------
+
+    val widgets = graph.widgets
+
+    fun widgetChoices(entry: AppEntry): List<WidgetChoice> {
+        val density = app.resources.displayMetrics.density
+        val dpi = app.resources.displayMetrics.densityDpi
+        return graph.widgets.providersFor(entry.packageName, entry.user).map { info ->
+            val label = runCatching { info.loadLabel(app.packageManager) }.getOrNull()?.toString()?.trim().orEmpty().ifEmpty { entry.label }
+            val w = (info.minWidth / density).toInt()
+            val h = (info.minHeight / density).toInt()
+            val preview = runCatching { info.loadPreviewImage(app, dpi)?.toBitmap(192, 132)?.asImageBitmap() }.getOrNull()
+            WidgetChoice(info, label, "${w} × ${h} dp", preview)
+        }
+    }
+
+    fun addWidgetToSpace(id: Int) = update { c ->
+        val index = c.activeSpace.coerceIn(0, (c.spaces.size - 1).coerceAtLeast(0))
+        c.copy(spaces = c.spaces.mapIndexed { i, s -> if (i == index) s.copy(widgets = s.widgets + id) else s })
+    }
+
+    fun removeWidget(id: Int) {
+        graph.widgets.delete(id)
+        update { c ->
+            c.copy(
+                spaces = c.spaces.map { s -> s.copy(widgets = s.widgets - id) },
+                widgetHeights = c.widgetHeights - id,
+            )
+        }
+    }
+
+    fun setWidgetHeight(id: Int, dp: Int) = update { c -> c.copy(widgetHeights = c.widgetHeights + (id to dp)) }
+
+    fun moveWidget(id: Int, delta: Int) = update { c ->
+        c.copy(
+            spaces = c.spaces.map { s ->
+                val list = s.widgets.toMutableList()
+                val from = list.indexOf(id)
+                if (from < 0) {
+                    s
+                } else {
+                    val to = (from + delta).coerceIn(0, list.lastIndex)
+                    list.removeAt(from)
+                    list.add(to, id)
+                    s.copy(widgets = list)
+                }
+            },
+        )
+    }
 
     private companion object {
         /** Favoritas de partida, por espacio, si esas apps están instaladas. */

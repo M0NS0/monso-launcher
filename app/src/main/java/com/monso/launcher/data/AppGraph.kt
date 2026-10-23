@@ -16,6 +16,7 @@ import com.monso.launcher.data.weather.WeatherRepository
 import com.monso.launcher.search.LocalSearch
 import com.monso.launcher.wellbeing.FocusController
 import com.monso.launcher.wellbeing.WellbeingEngine
+import com.monso.launcher.widgets.WidgetRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +33,7 @@ class AppGraph(private val app: Application) {
     val weather = WeatherRepository(app)
     val contacts = ContactsRepository(app)
     val focus = FocusController(app, config)
+    val widgets = WidgetRepository(app)
     val wellbeing = WellbeingEngine(app, this)
     val agent = ScreenAgent(this)
     val assistant = Assistant(app, this)

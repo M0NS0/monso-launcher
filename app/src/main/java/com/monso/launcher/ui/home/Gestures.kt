@@ -27,10 +27,13 @@ fun Modifier.homeGestures(
     onSwipe: (SwipeDir) -> Unit,
     onTwoFinger: (Float) -> Unit,
     onLongPress: () -> Unit,
+    excluded: (Offset) -> Boolean = { false },
 ): Modifier = this.pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         if (!enabled()) return@awaitEachGesture
+        // Los gestos que empiezan sobre un widget son del widget.
+        if (excluded(down.position)) return@awaitEachGesture
         coordinator.childLongPressed = false
         val slop = viewConfiguration.touchSlop
         val start = down.position

@@ -1,22 +1,44 @@
 # Monso Launcher
 
 Launcher para Android, minimalista e inteligente, hecho a medida para un POCO X7 Pro (HyperOS).
+Negro y amarillo, pensado para ver lo importante de un vistazo y usar menos el móvil.
 
-- Pantalla de inicio con favoritas, abecedario en el borde y avisos bajo cada app.
-- Cabecera con hora, agenda, tiempo y objetivos del día.
-- Espacios (Personal, Trabajo, Concentración), cada uno con sus apps y sus avisos.
-- Buscador universal: apps, contactos, ajustes, cálculos y conversiones.
+## Qué hace
+
+- **Inicio**: hora, fecha, tiempo, próximo evento, música que suena y objetivos del día.
+  Favoritas con su último aviso debajo (leer, responder y descartar sin abrir la app).
+- **Abecedario** en el borde con efecto ola; al soltar sobre una app, se abre.
+- **Espacios** (Personal, Trabajo, Concentración), cada uno con sus favoritas, sus avisos y sus widgets.
+  Se cambia deslizando con dos dedos.
+- **Monso, el asistente**: deslizando hacia arriba, con el botón de encendido o desde los ajustes rápidos.
+  Entiende texto y voz. Con IA (Claude o Gemini, con tu clave) hace casi cualquier cosa:
+  mensajes, llamadas, alarmas, eventos, recordatorios, música, ajustes… y puede usar otras apps
+  por ti tocando la pantalla. Nunca paga, no escribe contraseñas ni códigos y no toca apps de banca.
+- **Bienestar**: uso del día, límites por app con aviso encima de la app, concentración con
+  No molestar, pregunta de objetivos por la mañana, recordatorios y resumen por la noche.
+- **Personalización**: fondo, color de acento, letra, reloj, iconos, tamaño, densidad, gestos, apps ocultas
+  y renombradas, accesos directos y widgets de otras apps.
 
 ## Instalar
 
 Cada cambio en `main` se compila solo en GitHub Actions y publica una versión en
-[Releases](../../releases) con el archivo `monso-launcher.apk`. Se instala encima de la
-anterior sin perder la configuración.
+[Releases](../../releases) con el archivo `monso-launcher.apk`. Se instala encima de la anterior
+sin perder la configuración.
+
+La firma se genera en cada compilación a partir del secreto `MONSO_SIGNING_PASSPHRASE`
+(ver `tools/derive_keystore.py`): la misma frase da siempre la misma clave, y el repositorio no
+contiene ninguna. Sin ese secreto el código se compila igual, pero el APK sale sin firmar.
+
+## Primeros pasos en el móvil
+
+1. Instala el APK y abre Monso. En la bienvenida, haz que sea la pantalla de inicio.
+2. Da acceso a las notificaciones. Si Android dice que es un «ajuste restringido», abre la
+   información de Monso, toca ⋮ y «Permitir ajustes restringidos».
+3. En Personalizar › Monso: elige la IA y pega tu clave, y activa el servicio de accesibilidad.
+4. En Personalizar › Bienestar: da acceso al uso y pon tus límites.
 
 ## Desarrollo
 
-- Kotlin + Jetpack Compose, minSdk 31, targetSdk 36.
-- `./gradlew assembleRelease` genera el APK firmado con la clave de desarrollo de `app/`.
-
-La clave de firma está en el repositorio porque es una app de uso personal. Si algún día se
-publica, hay que sustituirla por una clave privada guardada en los secretos de GitHub.
+- Kotlin + Jetpack Compose, minSdk 31, targetSdk 36, compileSdk 37.
+- `./gradlew assembleRelease` genera el APK (firmado si están `MONSO_KEYSTORE` y `MONSO_KEYSTORE_PASSWORD`).
+- Prueba en emulador: sube una etiqueta `qa-N`; las capturas quedan en la rama `qa-out`.

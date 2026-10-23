@@ -1,5 +1,7 @@
 package com.monso.launcher
 
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -35,6 +37,19 @@ class MainActivity : ComponentActivity(), LauncherHost {
         vm.onPermissionsChanged()
     }
 
+    /** Widget que se está añadiendo mientras Android pide permiso o se configura. */
+    private var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
+
+    private val bindRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val (id, info) = pendingWidget ?: return@registerForActivityResult
+        if (result.resultCode == RESULT_OK) {
+            configureOrAdd(id, info)
+        } else {
+            vm.widgets.delete(id)
+            pendingWidget = null
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -66,9 +81,57 @@ class MainActivity : ComponentActivity(), LauncherHost {
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) vm.onHomePressed()
     }
 
+    override fun onStart() {
+        super.onStart()
+        vm.widgets.startListening()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        vm.widgets.stopListening()
+    }
+
     override fun onResume() {
         super.onResume()
         vm.onResume()
+    }
+
+    override fun addWidget(provider: AppWidgetProviderInfo) {
+        val id = vm.widgets.allocate()
+        pendingWidget = id to provider
+        if (vm.widgets.bindIfAllowed(id, provider)) {
+            configureOrAdd(id, provider)
+        } else {
+            val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider.provider)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, provider.profile)
+            runCatching { bindRequest.launch(intent) }.onFailure {
+                vm.widgets.delete(id)
+                pendingWidget = null
+                vm.toast("No se ha podido añadir el widget")
+            }
+        }
+    }
+
+    private fun configureOrAdd(id: Int, info: AppWidgetProviderInfo) {
+        if (vm.widgets.needsConfiguration(info) && vm.widgets.startConfiguration(this, id, REQUEST_CONFIGURE)) return
+        vm.addWidgetToSpace(id)
+        pendingWidget = null
+    }
+
+    @Deprecated("La configuración de widgets del sistema todavía usa onActivityResult")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_CONFIGURE) return
+        val (id, _) = pendingWidget ?: return
+        if (resultCode == RESULT_OK) vm.addWidgetToSpace(id) else vm.widgets.delete(id)
+        pendingWidget = null
+    }
+
+    private companion object {
+        const val REQUEST_CONFIGURE = 7301
     }
 
     override fun requestHomeRole() {

@@ -27,6 +27,8 @@ data class LauncherConfig(
     val limits: Map<String, Int> = emptyMap(),
     /** Espacio al que volver cuando termina la concentración. */
     val spaceBeforeFocus: Int = 0,
+    /** Altura elegida para cada widget, en dp. */
+    val widgetHeights: Map<Int, Int> = emptyMap(),
 )
 
 @Serializable
@@ -121,6 +123,8 @@ data class SpaceConfig(
     /** all, own o none */
     val notifications: String = "all",
     val focus: Boolean = false,
+    /** Widgets de otras apps puestos en este espacio (ids del sistema). */
+    val widgets: List<Int> = emptyList(),
 )
 
 fun defaultSpaces(): List<SpaceConfig> = listOf(
