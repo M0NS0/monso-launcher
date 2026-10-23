@@ -1,0 +1,50 @@
+name: probe
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe versions and runner
+        run: |
+          mkdir -p out
+          g() { echo "== $1"; curl -fsSL "https://dl.google.com/dl/android/maven2/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | tail -n ${2:-12} | tr '\n' ' '; echo; }
+          c() { echo "== $1"; curl -fsSL "https://repo1.maven.org/maven2/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | tail -n ${2:-12} | tr '\n' ' '; echo; }
+          {
+            g com/android/tools/build/gradle 40
+            g androidx/compose/compose-bom 15
+            g androidx/core/core-ktx
+            g androidx/activity/activity-compose
+            g androidx/lifecycle/lifecycle-runtime-compose
+            g androidx/lifecycle/lifecycle-viewmodel-compose
+            g androidx/compose/material3/material3
+            g androidx/compose/ui/ui-text-google-fonts
+            g androidx/profileinstaller/profileinstaller
+            g androidx/core/core-splashscreen
+            c org/jetbrains/kotlinx/kotlinx-serialization-json
+            c org/jetbrains/kotlinx/kotlinx-coroutines-android
+            c org/jetbrains/kotlin/kotlin-gradle-plugin 20
+            echo "== gradle current"; curl -fsSL https://services.gradle.org/versions/current | head -c 400; echo
+            echo "== gradle all (recent)"; curl -fsSL https://services.gradle.org/versions/all | grep -o '"version" : "[^"]*"' | head -25 | tr '\n' ' '; echo
+            echo "== runner"; uname -a; java -version 2>&1 | head -2
+            echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" 2>&1 | tr '\n' ' '; echo
+            ls -la /dev/kvm 2>&1
+            nproc; free -h | head -2
+          } > out/probe.txt 2>&1
+          cat out/probe.txt
+      - name: Publish probe result
+        run: |
+          git config user.name "monso-ci"
+          git config user.email "monso-ci@users.noreply.github.com"
+          cp out/probe.txt /tmp/probe.txt
+          git checkout --orphan ci-probe
+          git rm -rf --cached . > /dev/null
+          rm -rf out && cp /tmp/probe.txt probe.txt
+          git add -f probe.txt
+          git commit -m "probe ${GITHUB_SHA}"
+          git push -f origin ci-probe
