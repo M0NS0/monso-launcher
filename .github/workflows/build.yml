@@ -3,7 +3,7 @@ name: build
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**']
+    paths-ignore: ['**.md', 'docs/**', 'tools/voz/**', 'tools/qa.sh', '.github/workflows/qa.yml', '.github/workflows/voz.yml']
   workflow_dispatch:
 
 concurrency:

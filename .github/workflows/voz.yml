@@ -1,0 +1,62 @@
+name: voz
+
+# Banco de pruebas de «Oye Monso»: voces sintéticas contra el modelo de voz que usará el móvil.
+# Se lanza subiendo cambios a la rama claude/voz; el informe queda en la rama voz-out.
+on:
+  push:
+    branches: ['claude/voz']
+  workflow_dispatch:
+
+jobs:
+  frase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Preparar modelo y voces
+        run: |
+          pip install --quiet "vosk==0.3.45" "piper-tts==1.8.0" numpy scipy
+          mkdir -p /tmp/voz && cd /tmp/voz
+          curl -sSfL -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip
+          ls -la model.zip
+          sha256sum model.zip
+          unzip -q model.zip && rm model.zip
+          for v in es/es_ES/davefx/medium/es_ES-davefx-medium \
+                   es/es_ES/sharvard/medium/es_ES-sharvard-medium \
+                   es/es_ES/carlfm/x_low/es_ES-carlfm-x_low \
+                   es/es_ES/mls_10246/low/es_ES-mls_10246-low \
+                   es/es_MX/ald/medium/es_MX-ald-medium \
+                   es/es_MX/claude/high/es_MX-claude-high; do
+            n=$(basename "$v")
+            curl -sSfL -o "$n.onnx" "https://huggingface.co/rhasspy/piper-voices/resolve/main/$v.onnx" \
+              && curl -sSfL -o "$n.onnx.json" "https://huggingface.co/rhasspy/piper-voices/resolve/main/$v.onnx.json" \
+              || { echo "Voz no disponible: $n"; rm -f "$n.onnx" "$n.onnx.json"; }
+          done
+          ls -la
+
+      - name: Probar la frase
+        run: |
+          mkdir -p /tmp/out
+          python3 tools/voz/probar_frase.py /tmp/voz 2>&1 | tee /tmp/out/informe.txt
+
+      - name: Publicar el informe en la rama voz-out
+        if: always()
+        run: |
+          mkdir -p /tmp/out
+          echo "sha=${GITHUB_SHA}" > /tmp/out/status.txt
+          echo "run=${GITHUB_RUN_NUMBER}" >> /tmp/out/status.txt
+          git config user.name "monso-ci"
+          git config user.email "monso-ci@users.noreply.github.com"
+          git checkout --orphan voz-out
+          git rm -rf --cached . > /dev/null
+          cp /tmp/out/* .
+          git add -f status.txt $(ls informe.txt 2>/dev/null)
+          git commit -q -m "Voz ${GITHUB_RUN_NUMBER} (${GITHUB_SHA})"
+          git push -f origin voz-out
