@@ -2,7 +2,8 @@ name: build
 
 on:
   push:
-    branches: [main]
+    # main publica una versión; claude/compilar solo comprueba que compila.
+    branches: [main, 'claude/compilar']
     paths-ignore: ['**.md', 'docs/**', 'tools/voz/**', 'tools/qa.sh', '.github/workflows/qa.yml', '.github/workflows/voz.yml']
   workflow_dispatch:
 
@@ -82,7 +83,7 @@ jobs:
           git push -f origin ci-out
 
       - name: Publicar versión descargable
-        if: steps.build.outcome == 'success' && env.SIGNED == 'yes'
+        if: github.ref == 'refs/heads/main' && steps.build.outcome == 'success' && env.SIGNED == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

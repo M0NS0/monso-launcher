@@ -292,6 +292,20 @@ object DeviceActions {
         return SystemActions.start(context, autostart) || SystemActions.openAppDetails(context)
     }
 
+    /** El ahorro de batería no cierra Monso (necesario para «Oye Monso»). */
+    fun batteryUnrestricted(context: Context): Boolean =
+        context.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
+
+    @SuppressLint("BatteryLife")
+    fun openBatterySettings(context: Context): Boolean {
+        if (!batteryUnrestricted(context)) {
+            val ask = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
+            if (SystemActions.start(context, ask)) return true
+        }
+        return SystemActions.start(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) ||
+            SystemActions.openAppDetails(context)
+    }
+
     fun isXiaomi(): Boolean = android.os.Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
         android.os.Build.BRAND.lowercase() in setOf("xiaomi", "redmi", "poco")
 }

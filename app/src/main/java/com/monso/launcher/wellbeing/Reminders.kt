@@ -29,12 +29,18 @@ object Notifier {
     const val GOALS = "objetivos"
     const val REMINDERS = "recordatorios"
     const val ASSISTANT = "asistente"
+    const val LISTEN = "escucha"
+    const val VOICE = "voz"
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(GOALS, "Objetivos del día", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(REMINDERS, "Recordatorios", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(ASSISTANT, "Monso trabajando", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(
+            NotificationChannel(LISTEN, "Escuchando «Oye Monso»", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) },
+        )
+        nm.createNotificationChannel(NotificationChannel(VOICE, "Te he oído", NotificationManager.IMPORTANCE_HIGH))
     }
 
     fun canPost(context: Context): Boolean =

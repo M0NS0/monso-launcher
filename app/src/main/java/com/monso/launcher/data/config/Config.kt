@@ -47,6 +47,10 @@ data class AiConfig(
     val screenshots: Boolean = true,
     /** Apps que Monso nunca lee ni toca, además de los bancos y pagos que detecta solo. */
     val protectedApps: List<String> = emptyList(),
+    /** Abrir Monso diciendo «Oye Monso» (reconocimiento dentro del móvil). */
+    val wakeWord: Boolean = false,
+    /** Seguir escuchando con la pantalla apagada (gasta más batería). */
+    val wakeScreenOff: Boolean = false,
 )
 
 @Serializable

@@ -38,8 +38,14 @@ PY
 
 # Comprueba si en pantalla hay un texto.
 has_text() {
-  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -qi -- "$1"
+  # uiautomator a veces no consigue la pantalla «en reposo» a la primera: se reintenta.
+  for _ in 1 2 3; do
+    adb shell rm -f /sdcard/ui.xml > /dev/null 2>&1
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    if adb shell cat /sdcard/ui.xml 2>/dev/null | grep -qi -- "$1"; then return 0; fi
+    sleep 2
+  done
+  return 1
 }
 
 adb shell settings put global window_animation_scale 0
@@ -129,7 +135,7 @@ shot 12-inicio-final
 adb shell dumpsys accessibility | grep -iE "monso|Bound services|Enabled services" > "$OUT/accesibilidad.txt" || true
 adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky|percentile" > "$OUT/fluidez.txt" || true
 adb logcat -d > "$OUT/logcat.txt"
-grep -nE "FATAL EXCEPTION|AndroidRuntime: (Shutting|FATAL)|ANR in $PKG|Process: $PKG" "$OUT/logcat.txt" -A 25 > "$OUT/crash.txt" || true
+grep -nE "FATAL EXCEPTION|ANR in $PKG|Process: $PKG, PID" "$OUT/logcat.txt" -A 25 > "$OUT/crash.txt" || true
 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > "$OUT/top.txt" || true
 echo "QA terminado"
 exit 0

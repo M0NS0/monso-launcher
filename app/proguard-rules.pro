@@ -8,3 +8,10 @@
 }
 
 -dontwarn org.jetbrains.annotations.**
+
+# Vosk («Oye Monso») usa JNA, que enlaza las funciones nativas por nombre.
+-keep class com.sun.jna.** { *; }
+-keepclassmembers class * extends com.sun.jna.** { public *; }
+-keep class org.vosk.** { *; }
+-dontwarn java.awt.**
+-dontwarn com.sun.jna.**

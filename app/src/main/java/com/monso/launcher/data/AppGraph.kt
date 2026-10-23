@@ -14,6 +14,7 @@ import com.monso.launcher.data.config.SecretStore
 import com.monso.launcher.data.contacts.ContactsRepository
 import com.monso.launcher.data.weather.WeatherRepository
 import com.monso.launcher.search.LocalSearch
+import com.monso.launcher.voice.WakeWord
 import com.monso.launcher.wellbeing.FocusController
 import com.monso.launcher.wellbeing.WellbeingEngine
 import com.monso.launcher.widgets.WidgetRepository
@@ -37,6 +38,7 @@ class AppGraph(private val app: Application) {
     val wellbeing = WellbeingEngine(app, this)
     val agent = ScreenAgent(this)
     val assistant = Assistant(app, this)
+    val wake = WakeWord(app, this)
 
     /** Nombre visible de una app a partir de su paquete. */
     fun labelFor(pkg: String): String {

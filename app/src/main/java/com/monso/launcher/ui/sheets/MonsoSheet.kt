@@ -90,6 +90,9 @@ private val EXAMPLES = listOf(
     "¿Cuánto he usado hoy el móvil?",
 )
 
+/** Una orden que llega ya dicha; el id cambia con cada orden nueva. */
+data class AskRequest(val id: Int, val text: String)
+
 /** Monso: buscador universal y asistente, con texto o con voz. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -102,6 +105,10 @@ fun MonsoSheet(
     onLaunch: (AppEntry) -> Unit,
     onDismiss: () -> Unit,
     autoListen: Boolean = false,
+    /** Cada vez que cambia (y es mayor que 0), Monso se pone a escuchar. */
+    listenSignal: Int = 0,
+    /** Orden que llega ya dicha y se hace nada más abrir. */
+    ask: AskRequest? = null,
 ) {
     val c = LocalMonso.current
     val t = LocalMonsoType.current
@@ -170,6 +177,17 @@ fun MonsoSheet(
     LaunchedEffect(Unit) {
         delay(220)
         if (autoListen && granted(context, Manifest.permission.RECORD_AUDIO)) startVoice() else if (!autoListen) runCatching { focus.requestFocus() }
+    }
+    LaunchedEffect(listenSignal) {
+        if (listenSignal > 0 && !listening && granted(context, Manifest.permission.RECORD_AUDIO)) {
+            delay(150)
+            startVoice()
+        }
+    }
+    LaunchedEffect(ask?.id) {
+        val request = ask ?: return@LaunchedEffect
+        delay(150)
+        submit(request.text, viaVoice = true)
     }
 
     SheetScaffold(onDismiss = onDismiss) {

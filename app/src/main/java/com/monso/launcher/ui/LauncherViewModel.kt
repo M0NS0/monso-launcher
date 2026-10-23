@@ -34,6 +34,7 @@ import com.monso.launcher.search.LocalSearch
 import com.monso.launcher.search.SettingShortcut
 import com.monso.launcher.system.DeviceActions
 import com.monso.launcher.system.SystemActions
+import com.monso.launcher.voice.WakeWord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -123,6 +124,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (SystemActions.notificationAccess(app) && !NotificationsHub.connected.value) {
             SystemActions.rebindNotifications(app)
         }
+        // Con Monso a la vista es cuando Android deja empezar a escuchar «Oye Monso».
+        graph.wake.sync(app)
     }
 
     fun onPermissionsChanged() {
@@ -130,6 +133,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         refreshEvents()
         refreshWeather(force = true)
         if (SystemActions.notificationAccess(app)) SystemActions.rebindNotifications(app)
+        graph.wake.sync(app)
+    }
+
+    // ---------- «Oye Monso» ----------
+
+    val wake: WakeWord = graph.wake
+
+    /** Activa o apaga la escucha; al activarla descarga el modelo de voz si falta. */
+    fun setWakeWord(on: Boolean) {
+        graph.config.update { it.copy(ai = it.ai.copy(wakeWord = on)) }
+        if (on) graph.wake.model.ensure()
+        graph.wake.sync(app, force = true)
+    }
+
+    fun setWakeScreenOff(on: Boolean) {
+        graph.config.update { it.copy(ai = it.ai.copy(wakeScreenOff = on)) }
+    }
+
+    fun deleteVoiceModel() {
+        graph.config.update { it.copy(ai = it.ai.copy(wakeWord = false)) }
+        graph.wake.sync(app)
+        graph.wake.model.delete()
     }
 
     /** Termina la bienvenida y, si los espacios están vacíos, les pone unas favoritas de partida. */

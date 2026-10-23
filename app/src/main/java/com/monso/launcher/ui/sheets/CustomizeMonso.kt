@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -61,6 +62,9 @@ import com.monso.launcher.ui.theme.Pill
 import com.monso.launcher.ui.theme.Section
 import com.monso.launcher.ui.theme.T
 import com.monso.launcher.ui.theme.ToggleRow
+import com.monso.launcher.voice.ModelState
+import com.monso.launcher.voice.VoiceModel
+import com.monso.launcher.voice.WakeStatus
 import com.monso.launcher.wellbeing.DayUsage
 import com.monso.launcher.wellbeing.formatMinutes
 import kotlinx.coroutines.Dispatchers
@@ -225,13 +229,9 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
                     SystemActions.start(context, Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS"))
             }
         }
-        T(
-            "«Oye Monso» sin tocar el móvil llegará en una próxima versión.",
-            size = 12.sp,
-            color = c.muted,
-            modifier = Modifier.padding(top = 10.dp),
-        )
     }
+
+    WakeWordSection(vm, ai, tick, accessibility)
 
     Section("Apps protegidas") {
         T(
@@ -254,6 +254,79 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
             }
         }
         Row(Modifier.padding(top = 8.dp)) { Pill("Proteger otra app", glyph = "lock", onClick = onPickProtected) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WakeWordSection(vm: LauncherViewModel, ai: AiConfig, tick: Int, accessibility: Boolean) {
+    val c = LocalMonso.current
+    val context = LocalContext.current
+    val host = LocalHost.current
+    val modelState by vm.wake.model.states.collectAsStateWithLifecycle()
+    val status by vm.wake.status.collectAsStateWithLifecycle()
+    val mic = remember(tick) { granted(context, Manifest.permission.RECORD_AUDIO) }
+    val battery = remember(tick) { DeviceActions.batteryUnrestricted(context) }
+
+    // Cuando termina la descarga con los ajustes abiertos, se empieza a escuchar sin esperar.
+    LaunchedEffect(modelState, ai.wakeWord, mic) {
+        if (modelState == ModelState.Ready && ai.wakeWord && mic) vm.wake.sync(context, force = true)
+    }
+
+    Section("«Oye Monso»") {
+        T(
+            "Di «Oye Monso» y Monso se abre escuchándote, sin tocar el móvil. La frase se reconoce dentro del propio móvil: el audio no sale de él.",
+            size = 13.sp,
+            color = c.muted,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        ToggleRow("Activar «Oye Monso»", ai.wakeWord, "Con la pantalla encendida") { on ->
+            if (on && !mic) host?.askPermissions(arrayOf(Manifest.permission.RECORD_AUDIO))
+            vm.setWakeWord(on)
+        }
+        if (ai.wakeWord) {
+            val line = when (val m = modelState) {
+                ModelState.Missing -> "Falta el modelo de voz en español (${VoiceModel.SIZE_MB} MB)."
+                is ModelState.Downloading ->
+                    if (m.progress >= 0f) "Descargando el modelo de voz… ${(m.progress * 100).toInt()} %" else "Descargando el modelo de voz…"
+                ModelState.Unpacking -> "Preparando el modelo de voz…"
+                is ModelState.Failed -> m.message
+                ModelState.Ready -> when (val w = status) {
+                    WakeStatus.Listening -> "Escuchando. Prueba a decir «Oye Monso»."
+                    WakeStatus.Loading -> "Arrancando…"
+                    is WakeStatus.Paused -> "En pausa: ${w.reason.replaceFirstChar { it.lowercase() }}."
+                    is WakeStatus.Failed -> w.message
+                    WakeStatus.Waiting, WakeStatus.Off ->
+                        if (!mic) "Falta el permiso del micrófono." else "Empezará a escuchar en cuanto vuelvas al inicio."
+                }
+            }
+            T(line, size = 13.sp, color = c.accent, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
+            if (modelState is ModelState.Missing || modelState is ModelState.Failed) {
+                Row(Modifier.padding(bottom = 6.dp)) { Pill("Descargar el modelo", glyph = "globe", accent = true) { vm.wake.model.ensure() } }
+            }
+            if (!mic) {
+                PermissionLine("Micrófono", "Para oír la frase", false) { host?.askPermissions(arrayOf(Manifest.permission.RECORD_AUDIO)) }
+            }
+            ToggleRow("También con la pantalla apagada", ai.wakeScreenOff, "Te oye con el móvil en reposo, pero gasta bastante más batería") { vm.setWakeScreenOff(it) }
+            PermissionLine("Batería sin restricciones", "Para que el ahorro de batería no lo cierre", battery) { DeviceActions.openBatterySettings(context) }
+            if (!accessibility) {
+                T(
+                    "Para que Monso se abra encima de otras apps al oírte, activa el servicio de accesibilidad (más arriba). Sin él, te avisará con una notificación.",
+                    size = 12.sp,
+                    color = c.accent,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            T(
+                "Mientras escucha, Android muestra un aviso fijo y el punto verde del micrófono. Se pausa solo en las llamadas y con Monso abierto.",
+                size = 12.sp,
+                color = c.muted,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        if (modelState == ModelState.Ready) {
+            Row(Modifier.padding(top = 8.dp)) { Pill("Borrar el modelo de voz") { vm.deleteVoiceModel() } }
+        }
     }
 }
 

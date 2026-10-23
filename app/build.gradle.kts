@@ -11,6 +11,12 @@ val keystorePath: String? = System.getenv("MONSO_KEYSTORE")
 val keystorePassword: String? = System.getenv("MONSO_KEYSTORE_PASSWORD")
 val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
+// Librerías nativas solo para el procesador del móvil (arm64). La prueba en emulador
+// añade x86_64 con -Pmonso.abis=arm64-v8a,x86_64.
+val abis = (project.findProperty("monso.abis") as String?)
+    ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+    ?: listOf("arm64-v8a")
+
 android {
     namespace = "com.monso.launcher"
     compileSdk = 37
@@ -21,6 +27,9 @@ android {
         targetSdk = 36
         versionCode = runNumber
         versionName = "0.1.$runNumber"
+        ndk {
+            abiFilters.addAll(abis)
+        }
     }
 
     signingConfigs {
@@ -81,4 +90,8 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+
+    // «Oye Monso»: reconocimiento de voz dentro del móvil
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
 }
