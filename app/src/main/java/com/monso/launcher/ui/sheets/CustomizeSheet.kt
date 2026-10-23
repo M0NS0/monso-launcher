@@ -257,6 +257,27 @@ private fun LookTab(vm: LauncherViewModel, cfg: LauncherConfig) {
             modifier = Modifier.padding(top = 8.dp),
         )
     }
+    Section("Pack de iconos") {
+        val packs = remember { vm.iconPacks() }
+        if (packs.isEmpty()) {
+            T(
+                "No tienes ningún pack instalado. Instala uno compatible con Nova o ADW (hay muchos gratis en Play Store) y aparecerá aquí.",
+                size = 13.sp,
+                color = LocalMonso.current.muted,
+            )
+        } else {
+            Choice(listOf("" to "Ninguno") + packs.map { it.packageName to it.label }, look.iconPack) { v ->
+                set { it.copy(iconPack = v, icons = if (v.isNotBlank()) "original" else it.icons) }
+                vm.iconsChanged()
+            }
+            T(
+                "El pack se usa con el estilo de iconos «Original». Las apps que no tenga se ven con su icono de siempre.",
+                size = 12.sp,
+                color = LocalMonso.current.muted,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
     Section("Tamaño del texto") {
         Choice(listOf(0.9f to "Pequeño", 1f to "Normal", 1.1f to "Grande", 1.2f to "Muy grande"), look.textScale) { v -> set { it.copy(textScale = v) } }
     }
@@ -604,6 +625,17 @@ private fun PermissionsTab(vm: LauncherViewModel, cfg: LauncherConfig) {
             size = 14.sp,
             color = c.muted,
         )
+    }
+    Section("Copia de seguridad") {
+        T(
+            "Guarda tu configuración (espacios, favoritas, aspecto, límites…) en un archivo para restaurarla después. Las claves de la IA no se incluyen.",
+            size = 13.sp,
+            color = c.muted,
+        )
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Pill("Guardar copia", glyph = "down") { host?.exportConfig() }
+            Pill("Restaurar", glyph = "up") { host?.importConfig() }
+        }
     }
     Section("Monso") {
         T("Versión ${BuildConfig.VERSION_NAME}", size = 14.sp)

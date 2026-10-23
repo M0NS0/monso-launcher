@@ -21,19 +21,28 @@ import kotlinx.coroutines.withContext
  * una versión en gris del icono original. "original" apaga un poco los colores.
  */
 class IconCache(context: Context) {
+    val packs = IconPacks(context)
     private val density = context.resources.displayMetrics.densityDpi
     private val memory = object : LruCache<String, Bitmap>(32 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
     }
     private val dots = HashMap<String, Int>()
 
-    private fun cacheKey(app: AppEntry, style: String, size: Int, tint: Int) = "${app.key}|$style|$size|$tint"
+    private fun cacheKey(app: AppEntry, style: String, size: Int, tint: Int, pack: String) = "${app.key}|$style|$size|$tint|$pack"
 
-    fun peek(app: AppEntry, style: String, size: Int, tint: Int): Bitmap? = memory.get(cacheKey(app, style, size, tint))
+    fun peek(app: AppEntry, style: String, size: Int, tint: Int, pack: String = ""): Bitmap? = memory.get(cacheKey(app, style, size, tint, pack))
 
-    suspend fun icon(app: AppEntry, style: String, size: Int, tint: Int): Bitmap? = withContext(Dispatchers.IO) {
-        val key = cacheKey(app, style, size, tint)
-        memory.get(key) ?: runCatching { render(app, style, size, tint) }.getOrNull()?.also { memory.put(key, it) }
+    suspend fun icon(app: AppEntry, style: String, size: Int, tint: Int, pack: String = ""): Bitmap? = withContext(Dispatchers.IO) {
+        val key = cacheKey(app, style, size, tint, pack)
+        memory.get(key) ?: runCatching { renderWithPack(app, style, size, tint, pack) }.getOrNull()?.also { memory.put(key, it) }
+    }
+
+    /** Con el estilo «original», si hay un pack de iconos elegido y tiene esta app, se usa su dibujo tal cual. */
+    private fun renderWithPack(app: AppEntry, style: String, size: Int, tint: Int, pack: String): Bitmap {
+        if (style == "original" && pack.isNotBlank()) {
+            packs.drawableFor(pack, app.component)?.let { return it.toBitmap(size, size) }
+        }
+        return render(app, style, size, tint)
     }
 
     suspend fun dotColor(app: AppEntry): Int = withContext(Dispatchers.IO) {
@@ -44,6 +53,7 @@ class IconCache(context: Context) {
     }
 
     fun clear() {
+        packs.clear()
         memory.evictAll()
         synchronized(dots) { dots.clear() }
     }

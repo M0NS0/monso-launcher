@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,6 +99,10 @@ fun AlphabetStrip(
     val view = LocalView.current
     val density = LocalDensity.current
     val holder = remember { StripHolder() }
+    val startDrag by rememberUpdatedState(onStart)
+    val letterChanged by rememberUpdatedState(onLetter)
+    val moved by rememberUpdatedState(onMove)
+    val ended by rememberUpdatedState(onEnd)
     var dragY by remember { mutableFloatStateOf(-1f) }
     var active by remember { mutableStateOf<Char?>(null) }
     var height by remember { mutableIntStateOf(1) }
@@ -125,7 +130,7 @@ fun AlphabetStrip(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
-                    onStart()
+                    startDrag()
                     var last = down.position
                     fun update(p: Offset) {
                         last = p
@@ -135,11 +140,11 @@ fun AlphabetStrip(
                         if (letter != null && letter != active) {
                             active = letter
                             if (haptics) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            onLetter(letter)
+                            letterChanged(letter)
                         }
                         val outside = if (rightSide) p.x < -outsideDistance else p.x > size.width + outsideDistance
                         val root = holder.coords?.localToRoot(p) ?: p
-                        onMove(root, outside)
+                        moved(root, outside)
                     }
                     update(down.position)
                     while (true) {
@@ -156,7 +161,7 @@ fun AlphabetStrip(
                     val root = holder.coords?.localToRoot(last) ?: last
                     dragY = -1f
                     active = null
-                    onEnd(root, outside)
+                    ended(root, outside)
                 }
             },
     ) {

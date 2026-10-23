@@ -37,6 +37,20 @@ class MainActivity : ComponentActivity(), LauncherHost {
         vm.onPermissionsChanged()
     }
 
+    private val exportRequest = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ok = runCatching {
+            contentResolver.openOutputStream(uri)?.use { it.write(vm.exportConfig().toByteArray(Charsets.UTF_8)) } != null
+        }.getOrDefault(false)
+        vm.toast(if (ok) "Copia guardada" else "No se ha podido guardar la copia")
+    }
+
+    private val importRequest = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val text = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+        vm.toast(if (text != null && vm.importConfig(text)) "Configuración restaurada" else "Ese archivo no es una copia de Monso")
+    }
+
     /** Widget que se está añadiendo mientras Android pide permiso o se configura. */
     private var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
 
@@ -112,6 +126,14 @@ class MainActivity : ComponentActivity(), LauncherHost {
                 vm.toast("No se ha podido añadir el widget")
             }
         }
+    }
+
+    override fun exportConfig() {
+        runCatching { exportRequest.launch("monso-configuracion.json") }
+    }
+
+    override fun importConfig() {
+        runCatching { importRequest.launch(arrayOf("application/json", "text/plain", "*/*")) }
     }
 
     private fun configureOrAdd(id: Int, info: AppWidgetProviderInfo) {

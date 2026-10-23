@@ -86,6 +86,8 @@ data class LookConfig(
     val clock: String = "condensed",
     /** mono, original, dot o none */
     val icons: String = "mono",
+    /** Paquete del pack de iconos de terceros (solo con el estilo «original»); vacío = ninguno. */
+    val iconPack: String = "",
     val textScale: Float = 1f,
     /** compact, normal o airy */
     val density: String = "normal",

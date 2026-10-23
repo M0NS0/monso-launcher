@@ -8,6 +8,8 @@ interface LauncherHost {
     fun requestHomeRole()
     fun askPermissions(permissions: Array<String>)
     fun addWidget(provider: AppWidgetProviderInfo) = Unit
+    fun exportConfig() = Unit
+    fun importConfig() = Unit
 }
 
 val LocalHost = staticCompositionLocalOf<LauncherHost?> { null }

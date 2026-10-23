@@ -55,8 +55,9 @@ fun AppIcon(app: AppEntry, style: String, size: Dp, modifier: Modifier = Modifie
         else -> {
             val px = with(LocalDensity.current) { size.roundToPx() }
             val tint = c.paper.toArgb()
-            val bitmap by produceState<Bitmap?>(graph.icons.peek(app, style, px, tint), app.key, style, px, tint) {
-                value = graph.icons.icon(app, style, px, tint)
+            val pack = LocalMonsoType.current.iconPack
+            val bitmap by produceState<Bitmap?>(graph.icons.peek(app, style, px, tint, pack), app.key, style, px, tint, pack) {
+                value = graph.icons.icon(app, style, px, tint, pack)
             }
             val ring = if (style == "mono") Modifier.border(1.dp, c.line, CircleShape) else Modifier
             Box(modifier.size(size).then(ring), contentAlignment = Alignment.Center) {

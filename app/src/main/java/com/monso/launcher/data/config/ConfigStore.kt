@@ -44,6 +44,19 @@ class ConfigStore(context: Context, scope: CoroutineScope) {
         pending.tryEmit(Unit)
     }
 
+    /** Copia de la configuración para guardarla fuera (sin las claves de la IA, que van aparte). */
+    fun exportJson(): String = json.encodeToString(LauncherConfig.serializer(), state.value)
+
+    /** Restaura una copia. Devuelve false si el archivo no es una configuración de Monso. */
+    fun importJson(text: String): Boolean = try {
+        val restored = json.decodeFromString(LauncherConfig.serializer(), text)
+        state.value = restored
+        pending.tryEmit(Unit)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
     private fun load(): LauncherConfig = try {
         if (file.baseFile.exists()) {
             json.decodeFromString(LauncherConfig.serializer(), String(file.readFully(), Charsets.UTF_8))

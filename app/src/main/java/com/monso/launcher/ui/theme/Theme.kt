@@ -69,6 +69,7 @@ data class MonsoType(
     val stackedClock: Boolean,
     val dot: FontFamily,
     val scale: Float,
+    val iconPack: String = "",
 )
 
 val Hanken = FontFamily(
@@ -114,12 +115,13 @@ fun typeFor(look: LookConfig): MonsoType {
         else -> Hanken
     }
     val scale = look.textScale.coerceIn(0.85f, 1.25f)
+    val pack = look.iconPack
     return when (look.clock) {
-        "bold" -> MonsoType(ui, SofiaCondensed, FontWeight.Bold, 92f, false, Doto, scale)
-        "geo" -> MonsoType(ui, Sora, FontWeight.ExtraLight, 68f, false, Doto, scale)
-        "matrix" -> MonsoType(ui, Doto, FontWeight.Bold, 64f, false, Doto, scale)
-        "stacked" -> MonsoType(ui, SofiaCondensed, FontWeight.Medium, 62f, true, Doto, scale)
-        else -> MonsoType(ui, SofiaCondensed, FontWeight.Light, 92f, false, Doto, scale)
+        "bold" -> MonsoType(ui, SofiaCondensed, FontWeight.Bold, 92f, false, Doto, scale, pack)
+        "geo" -> MonsoType(ui, Sora, FontWeight.ExtraLight, 68f, false, Doto, scale, pack)
+        "matrix" -> MonsoType(ui, Doto, FontWeight.Bold, 64f, false, Doto, scale, pack)
+        "stacked" -> MonsoType(ui, SofiaCondensed, FontWeight.Medium, 62f, true, Doto, scale, pack)
+        else -> MonsoType(ui, SofiaCondensed, FontWeight.Light, 92f, false, Doto, scale, pack)
     }
 }
 
@@ -129,6 +131,6 @@ val LocalMonsoType = staticCompositionLocalOf { typeFor(LookConfig()) }
 @Composable
 fun MonsoTheme(look: LookConfig, content: @Composable () -> Unit) {
     val colors = remember(look.background, look.accent) { colorsFor(look) }
-    val type = remember(look.font, look.clock, look.textScale) { typeFor(look) }
+    val type = remember(look.font, look.clock, look.textScale, look.iconPack) { typeFor(look) }
     CompositionLocalProvider(LocalMonso provides colors, LocalMonsoType provides type, content = content)
 }

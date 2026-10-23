@@ -2,7 +2,10 @@ package com.monso.launcher.ui.home
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -28,6 +31,23 @@ fun Modifier.homeGestures(
     onTwoFinger: (Float) -> Unit,
     onLongPress: () -> Unit,
     excluded: (Offset) -> Boolean = { false },
+): Modifier = composed {
+    // Los gestos se instalan una vez; así siempre llaman a la versión más reciente de cada acción.
+    val isEnabled by rememberUpdatedState(enabled)
+    val swipe by rememberUpdatedState(onSwipe)
+    val twoFinger by rememberUpdatedState(onTwoFinger)
+    val longPress by rememberUpdatedState(onLongPress)
+    val isExcluded by rememberUpdatedState(excluded)
+    homeGestureInput(coordinator, { isEnabled() }, { swipe(it) }, { twoFinger(it) }, { longPress() }, { isExcluded(it) })
+}
+
+private fun Modifier.homeGestureInput(
+    coordinator: GestureCoordinator,
+    enabled: () -> Boolean,
+    onSwipe: (SwipeDir) -> Unit,
+    onTwoFinger: (Float) -> Unit,
+    onLongPress: () -> Unit,
+    excluded: (Offset) -> Boolean,
 ): Modifier = this.pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)

@@ -17,6 +17,7 @@ import com.monso.launcher.MonsoApp
 import com.monso.launcher.agent.MonsoAccessibility
 import com.monso.launcher.assistant.Assistant
 import com.monso.launcher.data.apps.AppEntry
+import com.monso.launcher.data.apps.IconPack
 import com.monso.launcher.data.config.SecretStore
 import com.monso.launcher.data.media.MediaHub
 import com.monso.launcher.data.media.NowPlaying
@@ -400,6 +401,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun iconsChanged() = graph.icons.clear()
+
+    fun iconPacks(): List<IconPack> = graph.icons.packs.installed()
+
+    fun exportConfig(): String = graph.config.exportJson()
+
+    fun importConfig(text: String): Boolean {
+        val ok = graph.config.importJson(text)
+        if (ok) {
+            graph.icons.clear()
+            Scheduler.rearmAll(app, config.value)
+        }
+        return ok
+    }
 
     fun moveFavorite(spaceIndex: Int, key: String, delta: Int) = update { c ->
         c.copy(
