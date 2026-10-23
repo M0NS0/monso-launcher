@@ -1,9 +1,9 @@
 name: qa
 
-# Prueba en un emulador. Se lanza subiendo una etiqueta qa-* (por ejemplo, qa-1).
+# Prueba en un emulador. Se lanza subiendo cambios a la rama claude/qa.
 on:
   push:
-    tags: ['qa-*']
+    branches: ['claude/qa']
   workflow_dispatch:
 
 jobs:

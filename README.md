@@ -41,4 +41,4 @@ contiene ninguna. Sin ese secreto el código se compila igual, pero el APK sale 
 
 - Kotlin + Jetpack Compose, minSdk 31, targetSdk 36, compileSdk 37.
 - `./gradlew assembleRelease` genera el APK (firmado si están `MONSO_KEYSTORE` y `MONSO_KEYSTORE_PASSWORD`).
-- Prueba en emulador: sube una etiqueta `qa-N`; las capturas quedan en la rama `qa-out`.
+- Prueba en emulador: sube los cambios a la rama `claude/qa`; las capturas quedan en la rama `qa-out`.
