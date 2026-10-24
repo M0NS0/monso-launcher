@@ -53,7 +53,7 @@ object LocalIntents {
         if (q.split(' ').size <= 3 && isApp(q)) return Match(true, call("abrir_app", "app" to q))
 
         // ---- claras: al momento también con el cerebro del móvil
-        strong(q)?.let { return it }
+        strong(q, raw, isApp)?.let { return it }
 
         // ---- solo sin IA
         Regex("^(?:escribele|escribe|mandale|manda|enviale|envia|dile)\\s+(?:un\\s+(?:mensaje|whatsapp|sms)\\s+)?a\\s+(\\S+(?:\\s+\\S+)?)\\s+(?:que\\s+|diciendo\\s+)(.+)$").find(q)?.let { m ->
@@ -130,11 +130,20 @@ object LocalIntents {
         }
     }
 
+    private val CLAIM = Regex(
+        "^(?:(?:vale|perfecto|de acuerdo|hecho|listo|claro)[,.!]?\\s+)?(?:ahora\\s+)?(?:pongo|he puesto|activo|he activado|desactivo|he desactivado|" +
+            "enciendo|he encendido|apago|he apagado|envio|he enviado|mando|he mandado|llamo|cambio|he cambiado|subo|he subido|" +
+            "bajo|he bajado|abro|he abierto|creo|he creado|anado|he anadido|quito|he quitado|programo|he programado)\\b",
+    )
+
+    /** «Pongo la alarma a las 8.»: la respuesta dice que hace algo (sirve para ver si lo dice sin haberlo hecho). */
+    fun claimsAction(text: String): Boolean = CLAIM.containsMatchIn(LocalSearch.normalize(text))
+
     /** Una sola orden, sin «y luego…» ni otra petición encadenada. */
-    private fun simple(q: String): Boolean =
+    fun simple(q: String): Boolean =
         !Regex("\\by (?!media\\b|cuarto\\b|\\d)|\\b(luego|despues|tambien|ademas)\\b").containsMatchIn(q)
 
-    private fun strong(said: String): Match? {
+    private fun strong(said: String, raw: String, isApp: (String) -> Boolean): Match? {
         // «Ahora pon algo de música», «vale, para la música por favor»…
         var q = said.replace(Regex("[,;:¡!¿?.]"), " ").replace(Regex("\\s+"), " ").trim().replace(Regex("\\s+por favor$"), "")
         while (true) {
@@ -169,6 +178,7 @@ object LocalIntents {
         Regex("^(sube|baja)(?: el)? volumen$").find(q)?.let { m ->
             return Match(false, call("volumen", "accion" to if (m.groupValues[1] == "sube") "subir" else "bajar"), strong = true)
         }
+        QuickCommands.match(q, raw, isApp)?.let { return Match(false, it, strong = true) }
         return null
     }
 

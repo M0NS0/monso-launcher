@@ -176,6 +176,8 @@ fun MonsoSheet(
         results = if (query.isBlank() || listening) SearchResults.EMPTY else vm.search(query, apps)
     }
     LaunchedEffect(Unit) {
+        // El cerebro del móvil se va cargando (y leyendo sus instrucciones) mientras escribes o hablas.
+        assistant.prepareBrain()
         delay(220)
         if (autoListen && granted(context, Manifest.permission.RECORD_AUDIO)) startVoice() else if (!autoListen) runCatching { focus.requestFocus() }
     }

@@ -406,6 +406,14 @@ object DeviceActions {
     }
 
     /** Batería, carga, conexión, espacio libre y sonido, en una frase. */
+    /** «Te queda un 85 % de batería y se está cargando.» */
+    fun batteryLine(context: Context): String {
+        val battery = context.getSystemService(android.os.BatteryManager::class.java)
+        val level = battery?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+            ?: return "No consigo leer la batería."
+        return "Te queda un $level % de batería" + if (battery.isCharging) " y se está cargando." else "."
+    }
+
     fun phoneStatus(context: Context): String {
         val parts = ArrayList<String>()
         val battery = context.getSystemService(android.os.BatteryManager::class.java)

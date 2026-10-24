@@ -57,7 +57,8 @@ import com.google.ai.edge.litertlm.tool as liteTool
 sealed interface BrainStatus {
     data object Off : BrainStatus
     data object Loading : BrainStatus
-    data class Ready(val gpu: Boolean) : BrainStatus
+    /** [info]: lo que tardó la última respuesta («empezó a los 0,4 s y acabó a los 1,2 s»). */
+    data class Ready(val gpu: Boolean, val info: String? = null) : BrainStatus
     data class Failed(val message: String) : BrainStatus
 }
 
@@ -80,6 +81,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
     private val prefs = context.getSharedPreferences("cerebro", Context.MODE_PRIVATE)
     @Volatile private var engine: Engine? = null
     @Volatile private var onGpu = false
+    @Volatile private var speculativeOn = false
     /** Forzar el formato de las llamadas a herramientas (se apaga si da problemas en este móvil). */
     @Volatile private var constrained = true
     /** Conversaciones vivas por instrucciones (la del asistente y la del agente que usa apps). */
@@ -108,9 +110,11 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                         val key = keyOf(system, tools)
                         val current = chats[key]
                         if (current != null && !current.dirty) return@withContext
+                        val start = System.nanoTime()
                         val e = ensureEngine()
                         current?.let { closeChat(key) }
                         newChat(e, key, system, tools, emptyList(), prefill = true)
+                        status.value = BrainStatus.Ready(onGpu, "se cargó y leyó sus instrucciones en " + seconds(System.nanoTime() - start))
                     }
                 }
             }.onFailure { Log.w(TAG, "No se ha podido preparar el cerebro", it) }
@@ -135,32 +139,40 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                         val e = ensureEngine()
                         val key = keyOf(system, tools) + (thinking?.let { "|piensa$it" } ?: "")
                         val existing = chats[key]
-                        val fits = existing != null && !existing.dirty &&
-                            messages.size == existing.sent.size + 1 && messages.subList(0, existing.sent.size) == existing.sent &&
+                        // Se sigue con la conversación viva (las instrucciones ya leídas no se releen) si lo que
+                        // tiene es el principio de lo que hay ahora; lo nuevo se le manda junto.
+                        val known = existing?.sent?.size ?: 0
+                        val extend = existing != null && !existing.dirty && messages.size > known &&
+                            messages.subList(0, known) == existing.sent &&
                             existing.conversation.getTokenCount() < MAX_TOKENS * 3 / 4
-                        val chatNow = if (fits) {
-                            existing
+                        val chatNow = if (extend) {
+                            existing!!
                         } else {
                             if (existing != null) closeChat(key)
                             newChat(e, key, system, tools, trim(messages.dropLast(1)), prefill = false, thinking = thinking)
                         }
+                        val pending = if (extend) messages.subList(known, messages.size) else listOf(messages.last())
                         try {
-                            val reply = send(chatNow, toLite(messages.last()), maxTokens)
+                            val reply = send(chatNow, if (pending.size == 1) toLite(pending[0]) else LiteMessage.user(fold(pending)), maxTokens)
                             chatNow.sent = messages + Message(Role.Assistant, reply.parts)
                             result = reply
                         } catch (failure: AiException) {
-                            // Si falla pensando, se reintenta: primero con el procesador en vez de la GPU,
-                            // y después sin forzar el formato de las llamadas a herramientas.
-                            Log.w(TAG, "Fallo pensando (intento $attempt, gpu=$onGpu, restringido=$constrained)", failure)
+                            // Si falla, se reintenta quitando lo que pueda dar problemas en este móvil: primero la
+                            // decodificación especulativa, luego el formato forzado de las llamadas y, por último, la GPU.
+                            Log.w(TAG, "Fallo pensando (intento $attempt, gpu=$onGpu, especulativa=$speculativeOn, restringido=$constrained)", failure)
                             when {
-                                attempt >= 3 -> throw failure
-                                onGpu -> {
-                                    markGpuFailed()
+                                attempt >= 4 -> throw failure
+                                speculativeOn -> {
+                                    markSpeculativeFailed()
                                     closeAll()
                                 }
                                 constrained -> {
                                     constrained = false
                                     chats.keys.toList().forEach { closeChat(it) }
+                                }
+                                onGpu -> {
+                                    markGpuFailed()
+                                    closeAll()
                                 }
                                 else -> throw failure
                             }
@@ -197,32 +209,40 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         if (!model.isReady()) throw AiException("El cerebro del móvil no está descargado: descárgalo en Personalizar › Monso.")
         status.value = BrainStatus.Loading
         model.cacheDir.mkdirs()
-        // Si la última vez el móvil se cerró mientras cargaba con la GPU, esta vez se usa el procesador.
-        if (prefs.getBoolean(KEY_GPU_LOADING, false)) {
-            prefs.edit().putBoolean(KEY_GPU_LOADING, false).commit()
-            markGpuFailed()
+        // Si la última vez el móvil se cerró mientras cargaba con la GPU, esta vez se quita la decodificación
+        // especulativa (si la llevaba) o, si no, se usa el procesador.
+        when (prefs.getInt(KEY_GPU_LOADING_MODE, 0)) {
+            LOADING_SPECULATIVE -> markSpeculativeFailed()
+            LOADING_PLAIN -> markGpuFailed()
         }
-        val speculative = SPECULATIVE && runCatching {
+        prefs.edit().putInt(KEY_GPU_LOADING_MODE, 0).commit()
+        // La decodificación especulativa (varias palabras de una vez) solo con la GPU, donde se recomienda.
+        val speculative = !speculativeFailed() && runCatching {
             ModelInfo.from(model.file.absolutePath).use { (it as? ModelInfo.Llm)?.hasSpeculativeDecodingSupport() == true }
         }.getOrDefault(false)
         var created: Engine? = null
         var gpu = false
+        var withSpeculative = false
         // En el emulador no hay GPU de verdad (sería un WebGPU por software, lentísimo).
         if (!gpuFailed() && !isEmulator()) {
-            prefs.edit().putBoolean(KEY_GPU_LOADING, true).commit()
-            try {
-                created = create(Backend.GPU(), speculative)
-                gpu = true
-            } catch (e: Throwable) {
-                Log.w(TAG, "La GPU no ha podido con el modelo; uso el procesador", e)
-                markGpuFailed()
-            } finally {
-                prefs.edit().putBoolean(KEY_GPU_LOADING, false).commit()
+            for (spec in if (speculative) listOf(true, false) else listOf(false)) {
+                prefs.edit().putInt(KEY_GPU_LOADING_MODE, if (spec) LOADING_SPECULATIVE else LOADING_PLAIN).commit()
+                try {
+                    created = create(Backend.GPU(), spec)
+                    gpu = true
+                    withSpeculative = spec
+                    break
+                } catch (e: Throwable) {
+                    Log.w(TAG, "La GPU no ha podido con el modelo (especulativa=$spec)", e)
+                    if (spec) markSpeculativeFailed() else markGpuFailed()
+                } finally {
+                    prefs.edit().putInt(KEY_GPU_LOADING_MODE, 0).commit()
+                }
             }
         }
         if (created == null) {
             created = try {
-                create(Backend.CPU(threadCount = CPU_THREADS), speculative)
+                create(Backend.CPU(threadCount = CPU_THREADS), false)
             } catch (e: Throwable) {
                 status.value = BrainStatus.Failed("No se ha podido cargar: ${e.message ?: e.javaClass.simpleName}")
                 throw AiException("El cerebro del móvil no ha podido arrancar: ${e.message ?: e.javaClass.simpleName}")
@@ -230,8 +250,9 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         }
         engine = created
         onGpu = gpu
+        speculativeOn = withSpeculative
         status.value = BrainStatus.Ready(gpu)
-        return created
+        return created!!
     }
 
     /** La GPU falló con esta versión de Monso: se usa el procesador hasta la siguiente versión. */
@@ -239,6 +260,13 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
 
     private fun markGpuFailed() {
         prefs.edit().putInt(KEY_GPU_FAILED_AT, BuildConfig.VERSION_CODE).commit()
+    }
+
+    /** La decodificación especulativa dio problemas con esta versión: se apaga hasta la siguiente. */
+    private fun speculativeFailed(): Boolean = prefs.getInt(KEY_SPECULATIVE_FAILED_AT, -1) == BuildConfig.VERSION_CODE
+
+    private fun markSpeculativeFailed() {
+        prefs.edit().putInt(KEY_SPECULATIVE_FAILED_AT, BuildConfig.VERSION_CODE).commit()
     }
 
     private fun isEmulator(): Boolean =
@@ -279,6 +307,8 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
     private suspend fun send(chat: Chat, message: LiteMessage, maxTokens: Int): Reply = suspendCancellableCoroutine { cont ->
         val text = StringBuilder()
         val calls = ArrayList<ToolCall>()
+        val start = System.nanoTime()
+        var first = 0L
         cont.invokeOnCancellation {
             chat.dirty = true
             runCatching { chat.conversation.cancelProcess() }
@@ -288,11 +318,16 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                 message,
                 object : MessageCallback {
                     override fun onMessage(message: LiteMessage) {
+                        if (first == 0L) first = System.nanoTime()
                         message.contents.contents.forEach { if (it is Content.Text) text.append(it.text) }
                         calls += message.toolCalls
                     }
 
                     override fun onDone() {
+                        val end = System.nanoTime()
+                        val info = "empezó a responder en %s y acabó en %s".format(seconds(if (first == 0L) end - start else first - start), seconds(end - start))
+                        Log.i(TAG, "Respuesta: $info (gpu=$onGpu, especulativa=$speculativeOn)")
+                        status.value = BrainStatus.Ready(onGpu, info)
                         if (cont.isActive) cont.resume(toReply(text.toString(), calls, chat.toolNames))
                     }
 
@@ -309,6 +344,39 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
             Log.w(TAG, "Error del motor", e)
             if (cont.isActive) cont.resumeWithException(AiException("El cerebro del móvil ha fallado (${short(e)})."))
         }
+    }
+
+    private fun seconds(nanos: Long): String = "%.1f s".format(java.util.Locale.forLanguageTag("es-ES"), nanos / 1e9)
+
+    /**
+     * Varios mensajes nuevos de golpe (órdenes que Monso hizo al momento, sin el modelo, o su respuesta
+     * a una herramienta): se le cuentan en uno solo, para seguir con la misma conversación sin releerla.
+     */
+    private fun fold(messages: List<Message>): String {
+        val lines = ArrayList<String>()
+        for (m in messages.dropLast(1)) {
+            for (p in m.parts) {
+                val line = when (p) {
+                    is Part.Text -> when {
+                        p.text.isBlank() -> null
+                        m.role == Role.User -> "El usuario: «${p.text.substringAfter("Petición: ").trim()}»"
+                        else -> "Tú: «${p.text.trim()}»"
+                    }
+                    is Part.Call -> "Tú: usaste ${p.name}."
+                    is Part.Result -> "Resultado: ${p.content.trim()}"
+                    is Part.Image -> null
+                }
+                if (line != null) lines.add(line)
+            }
+        }
+        val last = messages.last().parts.joinToString("\n") { p ->
+            when (p) {
+                is Part.Text -> p.text
+                is Part.Result -> "Resultado: ${p.content.trim()}"
+                else -> ""
+            }
+        }.trim()
+        return if (lines.isEmpty()) last else "Antes de esto ha pasado lo siguiente:\n" + lines.joinToString("\n") + "\n\n" + last
     }
 
     /** Lo esencial de un error del motor, sin las rutas de su código («Status Code: 4» → «código 4»). */
@@ -457,11 +525,13 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         private const val KEEP_MESSAGES = 12
         private const val MAX_CHATS = 2
         private const val CPU_THREADS = 4
-        private const val IDLE_MS = 4 * 60_000L
-        private const val KEY_GPU_LOADING = "gpu_loading"
+        /** Se queda cargado (con las instrucciones ya leídas) media hora sin uso, para responder al momento. */
+        private const val IDLE_MS = 30 * 60_000L
+        private const val KEY_GPU_LOADING_MODE = "gpu_loading_mode"
+        private const val LOADING_SPECULATIVE = 1
+        private const val LOADING_PLAIN = 2
         private const val KEY_GPU_FAILED_AT = "gpu_failed_at"
-        /** Decodificación especulativa (más rápida): apagada hasta probarla con las herramientas. */
-        private const val SPECULATIVE = false
+        private const val KEY_SPECULATIVE_FAILED_AT = "speculative_failed_at"
 
         fun isLocal(provider: AiProvider?): Boolean = provider is Provider
 

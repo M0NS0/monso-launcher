@@ -18,6 +18,7 @@ import com.monso.launcher.data.config.SecretStore
 import com.monso.launcher.data.media.MediaHub
 import com.monso.launcher.data.notifications.NotifItem
 import com.monso.launcher.data.weather.weatherLabel
+import com.monso.launcher.search.LocalSearch
 import com.monso.launcher.system.DeviceActions
 import com.monso.launcher.wellbeing.Notifier
 import kotlinx.coroutines.CancellationException
@@ -180,8 +181,11 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     private suspend fun handle(id: Long, query: String): String {
         val cfg = graph.config.current.ai
         val provider = provider(cfg)
-        val local = LocalIntents.match(query) { name -> graph.findApp(name) != null }
         val onDevice = LocalBrain.isLocal(provider)
+        // «Mejor a las 8» justo después de poner una alarma: se cambia al momento, sin pasar por el modelo.
+        val correction = if (provider == null || onDevice) tools.alarmCorrection(query) else null
+        val local = correction?.let { LocalIntents.Match(false, it, strong = true) }
+            ?: LocalIntents.match(query) { name -> graph.findApp(name) != null }
         if (local != null && (local.fastPath || provider == null || (onDevice && local.strong))) {
             // Las herramientas miran lo último dicho («mejor a las 8» cambia la alarma de antes).
             tools.userSaid = listOf(query) + tools.userSaid.take(2)
@@ -189,8 +193,19 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             // Con el cerebro del móvil queda en la conversación, para que entienda lo que venga después
             // («mejor a las 7 y media»).
             if (onDevice && local.strong) {
-                lastAsk = System.currentTimeMillis()
+                val now = System.currentTimeMillis()
+                if (now - lastAsk > 10 * 60_000L) {
+                    history.clear()
+                    lastContext = null
+                }
+                lastAsk = now
                 history += Message(Role.User, listOf(Part.Text(query)))
+                // Como si lo hubiera hecho el modelo (llamada y resultado): así, después, lo imita y llama a la
+                // herramienta en vez de decir solo «pongo la alarma».
+                local.call?.let { call ->
+                    history += Message(Role.Assistant, listOf(call))
+                    history += Message(Role.User, listOf(Part.Result(call.id, call.name, answer)))
+                }
                 history += Message(Role.Assistant, listOf(Part.Text(answer)))
             }
             return answer
@@ -237,14 +252,25 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         // La primera vez (o tras un rato sin usarlo) el cerebro del móvil tarda unos segundos en cargarse.
         val waking = local && !graph.brain.loaded
         if (waking) addStep(id, "Despierto el cerebro del móvil")
+        var nudged = false
+        // Una sola orden (sin «y…», «luego»…): en cuanto está hecha, se contesta.
+        val single = LocalIntents.simple(LocalSearch.normalize(query))
         repeat(MAX_ROUNDS) { round ->
             val system = if (local) localSystem() else withContext(Dispatchers.IO) { systemPrompt() }
             val reply = provider.complete(system, trimmedHistory(), allTools, fastModel(cfg), if (local) 320 else 1024)
             if (waking && round == 0) endStep(id, true)
             history += Message(Role.Assistant, reply.parts)
             val calls = reply.calls
-            // Si tras usar herramientas no dice nada, se cuenta lo que han hecho («Alarma puesta a las 7:00.»).
-            if (calls.isEmpty()) return reply.text.ifBlank { lastResults.joinToString(" ") { it.content }.ifBlank { "Hecho." } }
+            if (calls.isEmpty()) {
+                // Un modelo pequeño a veces dice «Pongo la alarma a las 8» sin hacerlo: se le pide una vez que lo haga.
+                if (local && !nudged && lastResults.isEmpty() && LocalIntents.claimsAction(reply.text)) {
+                    nudged = true
+                    history += Message(Role.User, listOf(Part.Text("Aún no lo has hecho: usa la herramienta que lo hace.")))
+                    return@repeat
+                }
+                // Si tras usar herramientas no dice nada, se cuenta lo que han hecho («Alarma puesta a las 7:00.»).
+                return reply.text.ifBlank { lastResults.joinToString(" ") { it.content }.ifBlank { "Hecho." } }
+            }
             val results = ArrayList<Part>()
             for (call in calls) {
                 val label = tools.describe(call)
@@ -261,6 +287,13 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             }
             history += Message(Role.User, results)
             lastResults = results.filterIsInstance<Part.Result>()
+            // Con el cerebro del móvil, una orden sencilla ya hecha se contesta al momento con lo que ha pasado,
+            // sin esperar a que el modelo lo cuente (lo leerá junto con la próxima petición).
+            if (local && single && calls.all { it.name in ToolBox.DIRECT } && lastResults.none { it.isError }) {
+                val answer = lastResults.joinToString(" ") { it.content.trim() }.ifBlank { "Hecho." }
+                history += Message(Role.Assistant, listOf(Part.Text(answer)))
+                return answer
+            }
         }
         return "Lo dejo aquí: me estaba costando terminarlo en pocos pasos."
     }

@@ -297,9 +297,11 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
         is BrainFile.Checking -> "Comprobando que el archivo está bien… ${(f.progress * 100).toInt()} %"
         is BrainFile.Failed -> f.message
         BrainFile.Ready -> when (val st = status) {
-            BrainStatus.Off -> "Listo. Se carga al hablarle y deja libre la memoria al rato de no usarlo."
+            BrainStatus.Off -> "Listo. Se carga al abrir Monso y se queda en la memoria media hora sin usarlo."
             BrainStatus.Loading -> "Cargándolo en la memoria…"
-            is BrainStatus.Ready -> if (st.gpu) "Cargado y pensando con la GPU." else "Cargado (con el procesador: la GPU no ha podido)."
+            is BrainStatus.Ready ->
+                (if (st.gpu) "Cargado y pensando con la GPU." else "Cargado con el procesador (la GPU no ha podido), así que irá más lento.") +
+                    (st.info?.let { " La última vez $it." } ?: "")
             is BrainStatus.Failed -> st.message
         }
     }
@@ -308,7 +310,10 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
         when (file) {
             BrainFile.Missing, is BrainFile.Failed -> Pill("Descargar", glyph = "globe", accent = true) { vm.downloadBrain() }
             is BrainFile.Waiting, is BrainFile.Downloading -> Pill("Cancelar la descarga") { vm.cancelBrainDownload() }
-            BrainFile.Ready -> Pill("Borrar el cerebro") { vm.deleteBrain() }
+            BrainFile.Ready -> {
+                if (status == BrainStatus.Off) Pill("Cargarlo ahora", accent = true) { vm.assistant.prepareBrain() }
+                Pill("Borrar el cerebro") { vm.deleteBrain() }
+            }
             is BrainFile.Checking -> Unit
         }
     }

@@ -159,7 +159,7 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
                 "inicio" -> "Vuelvo al inicio"
                 else -> "Vuelvo atrás"
             }
-            "estado_movil" -> "Miro cómo está el móvil"
+            "estado_movil" -> if (a.argString("solo") == "bateria") "Miro la batería" else "Miro cómo está el móvil"
             "leer_pantalla" -> "Leo la pantalla"
             "controlar_pantalla" -> "Uso las apps por ti"
             else -> call.name
@@ -168,7 +168,27 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
 
     // ------------------------------------------------------------ ejecución
 
+    /** La última herramienta que se ha usado, para saber a qué se refiere una corrección. */
+    @Volatile var lastTool: String? = null
+        private set
+
+    /**
+     * «Mejor a las 8» (o «no, a las 8») justo después de poner una alarma: la orden para cambiarla, sin
+     * pasar por el modelo. null si no es eso.
+     */
+    fun alarmCorrection(query: String): Part.Call? {
+        val (_, _, at) = lastAlarm ?: return null
+        if (lastTool != "poner_alarma" || System.currentTimeMillis() - at > 30 * 60_000L || !isCorrection(query)) return null
+        val (h, m) = SpanishWhen.timeOfDay(LocalSearch.normalize(query)) ?: return null
+        return Part.Call(
+            id = "local_" + System.nanoTime(),
+            name = "poner_alarma",
+            args = JsonObject(mapOf("hora" to JsonPrimitive(h), "minutos" to JsonPrimitive(m))),
+        )
+    }
+
     suspend fun execute(call: Part.Call): ToolOutput {
+        lastTool = call.name
         val a = call.args
         return when (call.name) {
             "abrir_app" -> {
@@ -307,7 +327,7 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             "brillo" -> DeviceActions.brightness(context, a.argString("accion") ?: "nivel", a.argInt("nivel")).let { (ok, text) -> ToolOutput(text, !ok) }
             "interruptor" -> toggle(a.argString("funcion").orEmpty(), a.argBool("encender") ?: true)
             "accion_sistema" -> systemAction(a.argString("accion").orEmpty())
-            "estado_movil" -> ToolOutput(DeviceActions.phoneStatus(context))
+            "estado_movil" -> ToolOutput(if (a.argString("solo") == "bateria") DeviceActions.batteryLine(context) else DeviceActions.phoneStatus(context))
             "leer_pantalla" -> readScreen()
             else -> ToolOutput("No conozco esa herramienta.", true)
         }
@@ -534,6 +554,17 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
 
         /** «mejor a las 8», «no, a las 8», «cámbiala a las 8»: corrige lo que se acaba de pedir. */
         fun isCorrection(text: String?): Boolean = text != null && CORRECTION.containsMatchIn(LocalSearch.normalize(text))
+
+        /**
+         * Órdenes cuyo resultado ya es la respuesta («Alarma puesta a las 7:00.»): con el cerebro del móvil no
+         * hace falta esperar a que el modelo lo cuente. Las de consultar (el tiempo, la agenda…) sí lo esperan.
+         */
+        val DIRECT = setOf(
+            "abrir_app", "llamar", "enviar_mensaje", "responder_aviso", "descartar_avisos", "poner_alarma", "poner_temporizador",
+            "crear_evento", "crear_recordatorio", "buscar_en_internet", "navegar", "linterna", "volumen", "modo_sonido", "no_molestar",
+            "brillo", "interruptor", "accion_sistema", "musica", "objetivos", "cambiar_espacio", "concentracion", "limite_app",
+            "abrir_ajuste", SCREEN_TOOL,
+        )
 
         /** Herramientas que solo funcionan con el servicio de accesibilidad de Monso activo. */
         val NEEDS_ACCESSIBILITY = setOf(SCREEN_TOOL, "leer_pantalla", "accion_sistema")

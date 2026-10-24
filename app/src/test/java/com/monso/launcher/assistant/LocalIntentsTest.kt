@@ -29,6 +29,16 @@ class LocalIntentsTest {
     }
 
     @Test
+    fun diceQueLoHace() {
+        for (t in listOf("Pongo la alarma a las 8.", "Vale, apago el wifi.", "He enviado el mensaje a Laura.", "Perfecto, he puesto la alarma.")) {
+            assertTrue(t, LocalIntents.claimsAction(t))
+        }
+        for (t in listOf("¿A qué hora pongo la alarma?", "Son las 12:30.", "La batería está al 100 %.", "No puedo hacer pagos.")) {
+            assertTrue(t, !LocalIntents.claimsAction(t))
+        }
+    }
+
+    @Test
     fun horaYFecha() {
         val now = java.time.LocalDateTime.of(2026, 10, 24, 13, 5)
         assertEquals("Son las 13:05.", LocalIntents.clock("¿que hora es", now))
