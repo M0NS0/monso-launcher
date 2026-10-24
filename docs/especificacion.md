@@ -1,6 +1,6 @@
 # Monso Launcher — Especificación y estado
 
-*Actualizado: 24 de octubre de 2026 · Estado: versión 0.1.29 publicada, más rápida (órdenes al momento y el cerebro siempre listo); pendiente de probarla en el POCO*
+*Actualizado: 24 de octubre de 2026 · Estado: versión 0.1.32 publicada, más rápida (órdenes al momento y el cerebro siempre listo); pendiente de probarla en el POCO*
 
 ## 1. Visión
 Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a medida para el POCO X7 Pro del cliente. Pantalla de inicio limpia en negro y amarillo, información útil de un vistazo y el asistente «Monso»: entiende voz y texto, controla el móvil, resume las notificaciones y ayuda a cumplir los objetivos del día y a usar menos el móvil.
@@ -15,7 +15,7 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
 
 ## 3. Estado
 
-### Hecho (0.1.29, probado en emulador con el APK optimizado y firmado; el cerebro, en el emulador con el procesador)
+### Hecho (0.1.32, probado en emulador con el APK optimizado y firmado; el cerebro, en el emulador con el procesador)
 - **Inicio:** hora y fecha, el tiempo (Open-Meteo, por ubicación o ciudad), próximo evento y música con controles. Objetivos del día en la cabecera, widgets del espacio, resumen de avisos (con IA si está activada), sugerencias por hora del día (con auriculares, primero la app de música) y favoritas con su aviso debajo (responder, descartar y abrir).
 - **Abecedario** en el borde con efecto ola y vibración. Ventana con las apps de la letra y cajón con todas las apps.
 - **Espacios** Personal, Trabajo y Concentración, cada uno con sus favoritas, su filtro de avisos y sus widgets. Se cambia con dos dedos o tocando el nombre del espacio.
@@ -41,6 +41,8 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
   - Se carga al abrir Monso o al empezar a hablarle (lee sus instrucciones, lo más largo, mientras escribes o hablas) y se queda en la memoria con ellas ya leídas hasta media hora sin uso o hasta que Android pida memoria. En Personalizar › Monso se ve si va con la GPU, cuánto tardó en cargarse y cuánto tardó la última respuesta, y hay un botón para cargarlo ya.
   - Mantiene viva la conversación para no releer lo ya dicho (y otra para el agente que usa apps): lo que haya pasado mientras tanto (órdenes hechas al momento, respuestas ya dichas) se le cuenta junto con la petición siguiente, en vez de empezar de nuevo. El contexto del momento (fecha y hora, espacio, próximo evento, tiempo, música, app delante y avisos) va delante de la petición, solo cuando ha cambiado.
   - Una orden sencilla que ha hecho el modelo se contesta en cuanto está hecha, con su resultado, sin esperar a que el modelo lo cuente. Si dice que hace algo sin hacerlo («pongo la alarma»), se le pide una vez que lo haga.
+  - Solo busca en internet si se le pide («busca…») o si es algo de actualidad (resultados, noticias, precios, horarios); lo demás lo contesta él.
+  - Al cambiar una alarma, el Reloj de Google se abre al quitar la anterior: Monso lo cierra solo en cuanto aparece.
   - Solo puede pedir herramientas y datos que existen (decodificación restringida), y respuestas de una o dos frases. Si escribe la llamada a una herramienta como texto, Monso la rescata.
   - Las órdenes claras del día a día se hacen al momento, sin pasar por el modelo (y quedan en la conversación): alarmas con hora y sus cambios («mejor a las 8»), temporizadores, música, volumen y brillo (también «al 50 %»), wifi, bluetooth, datos, modo avión, ubicación, rotación, ahorro de batería, punto de acceso, modo oscuro, No molestar, silencio y vibración, capturas, bloquear, notificaciones, ajustes rápidos, la batería, el tiempo, la agenda, leer los avisos, llamar, mensajes («dile a Laura que…»), rutas, búsquedas, concentración, objetivos, espacios, ajustes, la hora, la fecha, la linterna y abrir apps. «Pon una alarma» sin hora pregunta la hora. Si la frase dice varias cosas («y luego…»), la entiende el modelo.
   - Hablando, las órdenes que no suelen continuar («apaga el wifi», «sube el volumen») se hacen en cuanto se oyen, sin esperar a que acabe el reconocimiento de voz.
