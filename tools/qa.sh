@@ -186,14 +186,19 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
   ask_monso() {  # $1 texto para «input text» (%s = espacio), $2 texto esperado en la respuesta, $3 nombre de la captura
     adb shell input swipe 540 1900 540 900 500
     sleep 5
-    adb shell input text "$1"
-    # El emulador escribe muy despacio (unas pocas letras por segundo) y leer la pantalla mientras escribe
-    # corta la frase: primero se espera según lo larga que es y después se comprueba que está entera.
+    # El teclado del emulador pierde letras si le llega una frase entera de golpe: se escribe palabra a
+    # palabra, con su espacio, y después se comprueba que la frase está entera.
+    local palabra primera=1
+    for palabra in ${1//%s/ }; do
+      if [ $primera = 0 ]; then adb shell input keyevent 62; sleep 0.4; fi
+      adb shell input text "$palabra"
+      sleep 1.2
+      primera=0
+    done
     local ultima="${1##*%s}"
-    sleep $(( ${#1} / 2 + 4 ))
     for _ in 1 2 3; do
+      sleep 3
       if has_text "${ultima}»"; then break; fi
-      sleep 6
     done
     tap_text "Pedírselo a Monso"
     local ok=no t0=$SECONDS

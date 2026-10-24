@@ -203,7 +203,7 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
                 val (h, m) = alarmTime(a) ?: return ToolOutput("No entiendo a qué hora; dímela como «a las 7 y media».", true)
                 // «Pon una alarma a las 7» → «mejor a las 8»: se cambia la que acaba de poner, no se añade otra.
                 val previous = lastAlarm?.takeIf { (ph, pm, at) ->
-                    (ph != h || pm != m) && System.currentTimeMillis() - at < 15 * 60_000L && isCorrection(userSaid.firstOrNull())
+                    (ph != h || pm != m) && System.currentTimeMillis() - at < 30 * 60_000L && isCorrection(userSaid.firstOrNull())
                 }
                 val removed = previous?.let { (ph, pm, _) -> DeviceActions.dismissAlarm(context, ph, pm).also { ok -> if (ok) Thread.sleep(500) } }
                 if (!DeviceActions.setAlarm(context, h, m, a.argString("etiqueta"))) return ToolOutput("La app de reloj no ha aceptado la alarma.", true)
