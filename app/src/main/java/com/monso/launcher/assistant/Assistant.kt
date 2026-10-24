@@ -410,7 +410,11 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         runsState.update { list -> list.map { if (it.id == id) transform(it) else it } }
     }
 
-    private fun addStep(id: Long, text: String) = updateRun(id) { it.copy(steps = it.steps + RunStep(text, StepState.Doing)) }
+    private fun addStep(id: Long, text: String) {
+        updateRun(id) { it.copy(steps = it.steps + RunStep(text, StepState.Doing)) }
+        // En la burbuja de la conversación se ve qué está haciendo («Miro el tiempo»).
+        if (graph.talk.busy) graph.talk.refreshBubble()
+    }
 
     private fun endStep(id: Long, ok: Boolean) = updateRun(id) { run ->
         val steps = run.steps.toMutableList()

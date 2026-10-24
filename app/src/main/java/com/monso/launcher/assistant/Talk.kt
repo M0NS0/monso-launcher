@@ -189,7 +189,9 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         }
         val text = when (s.phase) {
             TalkPhase.Listening -> s.partial.ifBlank { "Te escucho…" }
-            TalkPhase.Thinking -> "Pensando…"
+            TalkPhase.Thinking -> graph.assistant.runs.value
+                .firstOrNull { it.status == RunStatus.Running && it.viaVoice }
+                ?.steps?.lastOrNull()?.text?.let { "$it…" } ?: "Pensando…"
             TalkPhase.Speaking -> s.partial
             TalkPhase.Idle -> ""
         }
