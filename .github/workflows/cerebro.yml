@@ -2,21 +2,25 @@ name: cerebro
 
 # Banco de pruebas del cerebro local de Monso: Gemma 4 E2B (el mismo archivo que descarga el móvil)
 # con las instrucciones y herramientas de la app. Se lanza subiendo cambios a la rama claude/cerebro;
-# el informe queda en la rama cerebro-out. Opciones del banco en el archivo tools/cerebro/opciones.txt.
+# el informe queda en la rama cerebro-out. Se reparte en tres máquinas a la vez para tardar menos.
+# Opciones extra del banco (p. ej. --pensar) en tools/cerebro/opciones.txt.
 on:
   push:
     branches: ['claude/cerebro']
   workflow_dispatch:
 
+env:
+  MODELO_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm
+  MODELO_SHA: 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+
 jobs:
   banco:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
-    permissions:
-      contents: write
-    env:
-      MODELO_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm
-      MODELO_SHA: 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ['--parte 1/2 --sin-pantallas', '--parte 2/2 --sin-pantallas', '--sin-casos']
     steps:
       - uses: actions/checkout@v4
 
@@ -39,21 +43,41 @@ jobs:
           echo "$MODELO_SHA  $HOME/modelos/gemma.litertlm" | sha256sum -c
 
       - name: Preparar LiteRT-LM
-        run: |
-          pip install --quiet "litert-lm-api==0.18.1"
-          nproc; free -g; ls -la ~/modelos
+        run: pip install --quiet "litert-lm-api==0.18.1"
 
       - name: Probar el cerebro
         run: |
           mkdir -p /tmp/out
           OPCIONES=$(cat tools/cerebro/opciones.txt 2>/dev/null || true)
-          python3 tools/cerebro/banco.py --modelo ~/modelos/gemma.litertlm --salida /tmp/out $OPCIONES 2>&1 | tee /tmp/out/registro.txt
+          python3 tools/cerebro/banco.py --modelo ~/modelos/gemma.litertlm --salida /tmp/out ${{ matrix.parte }} $OPCIONES 2>&1 | tee /tmp/out/registro.txt
+          rm -rf /tmp/out/.cache
 
-      - name: Publicar el informe en la rama cerebro-out
+      - name: Guardar la parte
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parte-${{ strategy.job-index }}
+          path: /tmp/out
+          retention-days: 3
+
+  informe:
+    needs: banco
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/partes
+
+      - name: Juntar y publicar en la rama cerebro-out
         run: |
           mkdir -p /tmp/out
-          rm -rf /tmp/out/.cache
+          python3 tools/cerebro/banco.py --juntar /tmp/partes --salida /tmp/out
+          for d in /tmp/partes/*/; do n=$(basename "$d"); cp "$d/registro.txt" "/tmp/out/registro-$n.txt" 2>/dev/null || true; done
           echo "sha=${GITHUB_SHA}" > /tmp/out/status.txt
           echo "run=${GITHUB_RUN_NUMBER}" >> /tmp/out/status.txt
           git config user.name "monso-ci"
@@ -61,6 +85,6 @@ jobs:
           git checkout --orphan cerebro-out
           git rm -rf --cached . > /dev/null
           cp /tmp/out/* .
-          git add -f status.txt $(ls informe.md registro.txt resultados-casos.json resultados-pantallas.json 2>/dev/null)
+          git add -f status.txt informe.md $(ls registro-*.txt resultados-casos.json resultados-pantallas.json 2>/dev/null)
           git commit -q -m "Cerebro ${GITHUB_RUN_NUMBER} (${GITHUB_SHA})"
           git push -f origin cerebro-out

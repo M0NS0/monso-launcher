@@ -4,9 +4,10 @@
     "espacio": "Personal",
     "espacios": ["Personal", "Trabajo", "Concentración"],
     "evento": "lunes 26 a las 10:00: Reunión de equipo",
+    "tiempo": "17°, nublado (máx. 19°, mín. 11°)",
     "suena": null,
     "avisos": [
-      "[1] WhatsApp · Laura: ¿Te viene bien a las 21:00? He reservado en el italiano (hace 3 min, se puede responder)",
+      "[1] WhatsApp · Laura: ¿Te viene bien a las 21:00? He reservado en el italiano (hace 3 min · se puede responder)",
       "[2] Gmail · Amazon: Tu pedido ha salido (hace 50 min)"
     ]
   },
@@ -17,7 +18,7 @@
     {"id": "whatsapp_marcos", "turnos": [{"usuario": "dile a Marcos por WhatsApp que llego tarde", "espera": {"herramienta": "enviar_mensaje", "args": {"contacto": "marcos", "texto": "llego tarde"}}, "resultados": {"enviar_mensaje": "Enviado a Marcos por WhatsApp."}}]},
     {"id": "sms_pedro", "turnos": [{"usuario": "manda un SMS a Pedro diciendo que ya estoy abajo", "espera": {"herramienta": "enviar_mensaje", "args": {"contacto": "pedro", "texto": "ya estoy abajo", "app": "sms"}}, "resultados": {"enviar_mensaje": "SMS enviado a Pedro."}}]},
     {"id": "responder_laura", "turnos": [{"usuario": "contéstale a Laura que sí, que perfecto", "espera": {"herramienta": "responder_aviso", "args": {"aviso": 1, "texto": "perfecto"}}, "resultados": {"responder_aviso": "Respondido a Laura."}}]},
-    {"id": "quien_escribe", "turnos": [{"usuario": "¿quién me ha escrito?", "espera": {"herramienta": "leer_avisos", "o_texto": "laura"}, "resultados": {"leer_avisos": "[1] WhatsApp · Laura: ¿Te viene bien a las 21:00? He reservado en el italiano (hace 3 min, se puede responder)\n[2] Gmail · Amazon: Tu pedido ha salido (hace 50 min)"}}]},
+    {"id": "quien_escribe", "turnos": [{"usuario": "¿quién me ha escrito?", "espera": {"herramienta": "leer_avisos", "o_texto": "laura"}, "resultados": {"leer_avisos": "[1] WhatsApp · Laura: ¿Te viene bien a las 21:00? He reservado en el italiano (hace 3 min · se puede responder)\n[2] Gmail · Amazon: Tu pedido ha salido (hace 50 min)"}}]},
     {"id": "borrar_avisos", "turnos": [{"usuario": "borra todas las notificaciones", "espera": {"herramienta": "descartar_avisos", "args": {"todos": true}}, "resultados": {"descartar_avisos": "Quitados 2 avisos."}}]},
     {"id": "alarma_manana", "turnos": [{"usuario": "despiértame mañana a las 7", "espera": {"herramienta": "poner_alarma", "args": {"hora": 7, "minutos": 0}}, "resultados": {"poner_alarma": "Alarma puesta a las 7:00."}}]},
     {"id": "alarma_tarde", "turnos": [{"usuario": "pon una alarma a las seis y cuarto de la tarde", "espera": {"herramienta": "poner_alarma", "args": {"hora": 18, "minutos": 15}}, "resultados": {"poner_alarma": "Alarma puesta a las 18:15."}}]},
@@ -50,7 +51,7 @@
     {"id": "espacio_trabajo", "turnos": [{"usuario": "cambia al espacio de trabajo", "espera": {"herramienta": "cambiar_espacio", "args": {"nombre": "trabajo"}}, "resultados": {"cambiar_espacio": "Ahora estás en Trabajo."}}]},
     {"id": "concentrarse", "turnos": [{"usuario": "quiero concentrarme una hora", "espera": {"herramienta": "concentracion", "args": {"minutos": 60}}, "resultados": {"concentracion": "Concentración hasta las 13:30."}}]},
     {"id": "limite_instagram", "turnos": [{"usuario": "limita instagram a media hora al día", "espera": {"herramienta": "limite_app", "args": {"app": "instagram", "minutos": 30}}, "resultados": {"limite_app": "Límite de 30 min al día para Instagram."}}]},
-    {"id": "lluvia", "turnos": [{"usuario": "¿va a llover hoy?", "espera": {"herramienta": "el_tiempo"}, "resultados": {"el_tiempo": "Ahora 17°, nublado. Hoy, máxima de 19° y mínima de 11°. (Madrid)"}}]},
+    {"id": "lluvia", "turnos": [{"usuario": "¿va a llover hoy?", "espera": {"herramienta": "el_tiempo", "o_texto": "nublado|lluvia|llover|llueva|no"}, "resultados": {"el_tiempo": "Ahora 17°, nublado. Hoy, máxima de 19° y mínima de 11°. (Madrid)"}}]},
     {"id": "uso_hoy", "turnos": [{"usuario": "¿cuánto he usado hoy el móvil?", "espera": {"herramienta": "uso_del_movil"}, "resultados": {"uso_del_movil": "Hoy: 2 h 10 min de pantalla y 41 desbloqueos. Más usadas: Instagram 52 min (14 veces); WhatsApp 31 min (22 veces); Chrome 18 min (5 veces)."}}]},
     {"id": "ajustes_bateria", "turnos": [{"usuario": "abre los ajustes de la batería", "espera": {"herramienta": "abrir_ajuste", "args": {"ajuste": "bateria"}}, "resultados": {"abrir_ajuste": "Abiertos los ajustes."}}]},
     {"id": "amazon_zapatillas", "turnos": [{"usuario": "busca en Amazon unas zapatillas Nike de la talla 43", "espera": {"herramienta": "controlar_pantalla", "args": {"tarea": "zapatillas"}}, "resultados": {"controlar_pantalla": "He buscado «zapatillas Nike talla 43» en Amazon y te he dejado los resultados abiertos."}}]},
@@ -64,7 +65,7 @@
       {"usuario": "mejor a las siete y media", "espera": {"herramienta": "poner_alarma", "args": {"hora": 7, "minutos": 30}}, "resultados": {"poner_alarma": "Alarma puesta a las 7:30."}}
     ]},
     {"id": "tiempo_paraguas", "turnos": [
-      {"usuario": "¿qué tiempo hace?", "espera": {"herramienta": "el_tiempo"}, "resultados": {"el_tiempo": "Ahora 15°, lluvia ligera. Hoy, máxima de 17° y mínima de 10°. (Madrid)"}},
+      {"usuario": "¿qué tiempo hace?", "contexto": {"ahora": "sábado 24 de octubre de 2026, 12:30", "espacio": "Personal", "espacios": ["Personal", "Trabajo", "Concentración"], "avisos": []}, "espera": {"herramienta": "el_tiempo"}, "resultados": {"el_tiempo": "Ahora 15°, lluvia ligera. Hoy, máxima de 17° y mínima de 10°. (Madrid)"}},
       {"usuario": "¿y necesito paraguas?", "espera": {"texto": "si|sí|paraguas|lluvia|llueve"}}
     ]},
     {"id": "mensaje_y_otro", "turnos": [

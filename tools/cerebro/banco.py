@@ -8,9 +8,10 @@ el siguiente paso.
 
 Uso:
   python3 tools/cerebro/banco.py --modelo gemma-4-E2B-it.litertlm --salida cerebro-out
-  [--solo id1,id2] [--sin-restringir] [--pensar] [--sin-pantallas] [--sin-casos]
+  [--solo id1,id2] [--parte 1/2] [--sin-restringir] [--pensar] [--sin-pantallas] [--sin-casos]
+  python3 tools/cerebro/banco.py --juntar dir1 dir2 … --salida cerebro-out   (une partes hechas en paralelo)
 
-Escribe <salida>/informe.md (para leer) y <salida>/resultados.json (todo el detalle).
+Escribe <salida>/informe.md (para leer) y <salida>/resultados-*.json (todo el detalle).
 """
 import argparse
 import json
@@ -54,8 +55,12 @@ def bloque_contexto(ctx) -> str:
         lineas.append(f"Espacio de inicio: {ctx['espacio']}" + (f" (hay también {', '.join(otros)})" if otros else "") + ".")
     if ctx.get("evento"):
         lineas.append(f"Próximo evento: {ctx['evento']}.")
+    if ctx.get("tiempo"):
+        lineas.append(f"Tiempo: {ctx['tiempo']}.")
     if ctx.get("suena"):
         lineas.append(f"Suena: {ctx['suena']}.")
+    if ctx.get("app"):
+        lineas.append(f"App delante: {ctx['app']}.")
     avisos = ctx.get("avisos") or []
     if avisos:
         lineas.append("Avisos:")
@@ -63,6 +68,11 @@ def bloque_contexto(ctx) -> str:
     else:
         lineas.append("Avisos: ninguno.")
     return "Contexto:\n" + "\n".join(lineas)
+
+
+def fichas(conv) -> int:
+    t = conv.token_count
+    return t() if callable(t) else t
 
 
 def peticion(texto: str, ctx) -> str:
@@ -205,8 +215,10 @@ def probar_casos(engine, args, salida):
     herramientas = json.loads((ACTIVOS / "herramientas.json").read_text(encoding="utf-8"))
     ctx_base = datos["contexto"]
     resultados = []
-    for caso in datos["casos"]:
+    for i, caso in enumerate(datos["casos"]):
         if args.solo and caso["id"] not in args.solo:
+            continue
+        if args.parte and i % args.parte[1] != args.parte[0] - 1:
             continue
         print(f"· {caso['id']}", flush=True)
         r = {"id": caso["id"], "turnos": []}
@@ -218,12 +230,12 @@ def probar_casos(engine, args, salida):
                     mensaje = peticion(turno["usuario"], ctx)
                     llamadas, texto, tiempos = enviar(conv, mensaje, turno.get("resultados", {}))
                     ok, por_que = evaluar_turno(turno["espera"], llamadas, texto)
+                    print(f"    {'OK ' if ok else 'MAL'} {turno['usuario']!r} → {llamadas} «{texto[:90]}» {por_que} {tiempos}", flush=True)
                     r["turnos"].append({
                         "usuario": turno["usuario"], "ok": ok, "por_que": por_que,
                         "llamadas": llamadas, "texto": texto, "tiempos": tiempos,
-                        "fichas": conv.token_count(),
+                        "fichas": fichas(conv),
                     })
-                    print(f"    {'OK ' if ok else 'MAL'} {turno['usuario']!r} → {llamadas} «{texto[:90]}» {por_que} {tiempos}", flush=True)
             r["segundos"] = round(time.time() - t0, 1)
         except Exception as e:  # noqa: BLE001 — un caso roto no para el banco
             r["error"] = f"{type(e).__name__}: {e}"
@@ -256,7 +268,7 @@ def probar_pantallas(engine, args, salida):
                 r["segundos"] = round(time.time() - t0, 2)
                 llamadas = [{"herramienta": c.name, "args": dict(c.arguments or {})} for c in (resp.tool_calls or [])]
                 texto = "".join(str(c) for c in resp.contents) if resp.contents else ""
-                r["llamadas"], r["texto"], r["fichas"] = llamadas, texto.strip(), conv.token_count()
+                r["llamadas"], r["texto"], r["fichas"] = llamadas, texto.strip(), fichas(conv)
                 if not llamadas:
                     r["ok"], r["por_que"] = False, "no elige ninguna acción"
                 else:
@@ -274,7 +286,7 @@ def probar_pantallas(engine, args, salida):
 
 # ------------------------------------------------------------------ informe
 
-def informe(args, carga, casos, pantallas, salida):
+def informe(meta, carga, casos, pantallas, salida):
     turnos = [t for c in casos for t in c.get("turnos", [])]
     bien = sum(1 for t in turnos if t["ok"])
     primeros = [t["tiempos"][0] for t in turnos if t.get("tiempos")]
@@ -283,7 +295,7 @@ def informe(args, carga, casos, pantallas, salida):
     lineas = [
         "# Banco del cerebro local de Monso",
         "",
-        f"Modelo: `{Path(args.modelo).name}` · CPU {args.hilos} hilos · decodificación restringida: {'sí' if args.restringir else 'no'} · pensar: {'sí' if args.pensar else 'no'}",
+        f"Modelo: `{meta['modelo']}` · CPU {meta['hilos']} hilos · decodificación restringida: {'sí' if meta['restringir'] else 'no'} · pensar: {'sí' if meta['pensar'] else 'no'}",
         f"Carga del motor: {carga:.1f} s",
         "",
     ]
@@ -325,9 +337,31 @@ def informe(args, carga, casos, pantallas, salida):
     print("\n".join(lineas))
 
 
+def juntar(dirs, salida):
+    casos, pantallas, meta, cargas = [], [], None, []
+    for d in map(Path, dirs):
+        for f in sorted(d.rglob("resultados-casos.json")):
+            casos += json.loads(f.read_text(encoding="utf-8"))
+        for f in sorted(d.rglob("resultados-pantallas.json")):
+            pantallas += json.loads(f.read_text(encoding="utf-8"))
+        for f in sorted(d.rglob("meta.json")):
+            m = json.loads(f.read_text(encoding="utf-8"))
+            meta = meta or m
+            cargas.append(m["carga"])
+    datos = json.loads((AQUI / "casos.json").read_text(encoding="utf-8"))
+    orden = {c["id"]: i for i, c in enumerate(datos["casos"])}
+    casos.sort(key=lambda c: orden.get(c["id"], 999))
+    salida.mkdir(parents=True, exist_ok=True)
+    (salida / "resultados-casos.json").write_text(json.dumps(casos, ensure_ascii=False, indent=1), encoding="utf-8")
+    (salida / "resultados-pantallas.json").write_text(json.dumps(pantallas, ensure_ascii=False, indent=1), encoding="utf-8")
+    informe(meta or {"modelo": "?", "hilos": "?", "restringir": True, "pensar": False}, max(cargas or [0]), casos, pantallas, salida)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--modelo", required=True)
+    p.add_argument("--juntar", nargs="*")
+    p.add_argument("--parte", default="", help="N/M: solo uno de cada M casos, empezando por el N")
+    p.add_argument("--modelo")
     p.add_argument("--salida", default="cerebro-out")
     p.add_argument("--solo", default="")
     p.add_argument("--hilos", type=int, default=4)
@@ -340,6 +374,12 @@ def main():
     args.solo = set(filter(None, args.solo.split(",")))
     salida = Path(args.salida)
     salida.mkdir(parents=True, exist_ok=True)
+    if args.juntar is not None:
+        juntar(args.juntar, salida)
+        return 0
+    if not args.modelo:
+        p.error("falta --modelo")
+    args.parte = tuple(map(int, args.parte.split("/"))) if args.parte else None
 
     litert_lm.set_min_log_severity(litert_lm.LogSeverity.ERROR)
     cache = salida / ".cache"
@@ -353,12 +393,14 @@ def main():
     )
     carga = time.time() - t0
     print(f"Motor listo en {carga:.1f} s", flush=True)
+    meta = {"modelo": Path(args.modelo).name, "hilos": args.hilos, "restringir": args.restringir, "pensar": args.pensar, "carga": round(carga, 1)}
+    (salida / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     try:
         casos = probar_casos(engine, args, salida) if args.casos else []
         pantallas = probar_pantallas(engine, args, salida) if args.pantallas else []
     finally:
         engine.close()
-    informe(args, carga, casos, pantallas, salida)
+    informe(meta, carga, casos, pantallas, salida)
     return 0
 
 
