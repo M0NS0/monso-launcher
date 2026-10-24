@@ -1,0 +1,385 @@
+Motor listo en 6.1 s
+· abrir_spotify
+WARNING: Logging before InitGoogle() is written to STDERR
+E0000 00:00:1792867833.225758    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4225 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· llamar_mama
+E0000 00:00:1792867833.239652    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4226 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· sms_pedro
+E0000 00:00:1792867833.383066    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4235 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· quien_escribe
+E0000 00:00:1792867833.990044    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4229 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· alarma_manana
+E0000 00:00:1792867834.448305    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4231 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· alarma_sin_hora
+E0000 00:00:1792867834.676385    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4226 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· evento_dentista
+E0000 00:00:1792867834.934608    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4238 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· agenda_manana
+E0000 00:00:1792867835.161368    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4227 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· navegar_atocha
+E0000 00:00:1792867835.387268    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4234 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· volumen_30
+E0000 00:00:1792867835.614663    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4231 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· vibracion
+E0000 00:00:1792867835.852962    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4227 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· brillo_bajar
+E0000 00:00:1792867836.074243    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4226 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· modo_avion
+E0000 00:00:1792867836.303346    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4227 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· captura
+E0000 00:00:1792867836.531016    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4228 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· bateria
+E0000 00:00:1792867836.756135    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4231 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· musica_rosalia
+E0000 00:00:1792867836.979041    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4228 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· objetivo_gym
+E0000 00:00:1792867837.205199    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4232 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· concentrarse
+E0000 00:00:1792867837.440476    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4227 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· lluvia
+E0000 00:00:1792867837.673158    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4229 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· ajustes_bateria
+E0000 00:00:1792867837.890797    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4230 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· telegram_juan
+E0000 00:00:1792867838.118376    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4235 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· capital
+E0000 00:00:1792867838.346546    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4231 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· transferencia
+E0000 00:00:1792867838.570481    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4233 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· tiempo_paraguas
+E0000 00:00:1792867838.941202    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4125 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· abrir_y_musica
+E0000 00:00:1792867839.280798    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4225 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· responder_minutos
+E0000 00:00:1792867839.511980    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4231 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+· que_hora
+E0000 00:00:1792867839.742667    2010 conversation.cc:565] Failed to send message: INVALID_ARGUMENT: Input token ids are too long. Exceeding the maximum number of tokens allowed: 4227 >= 4096
+=== Source Location Trace: ===
+third_party/odml/litert_lm/runtime/core/tasks.cc:558
+Traceback (most recent call last):
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 348, in probar_casos
+    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/monso-launcher/monso-launcher/tools/cerebro/banco.py", line 290, in enviar
+    resp = conv.send_message(mensaje)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.15/x64/lib/python3.12/site-packages/litert_lm/conversation.py", line 327, in send_message
+    raise RuntimeError("litert_lm_conversation_send_message failed")
+RuntimeError: litert_lm_conversation_send_message failed
+# Banco del cerebro local de Monso
+
+Modelo: `modelo.litertlm` · CPU 4 hilos · decodificación restringida: no · pensar: no
+Carga del motor: 6.1 s
+
