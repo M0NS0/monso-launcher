@@ -342,12 +342,14 @@ def main():
     salida.mkdir(parents=True, exist_ok=True)
 
     litert_lm.set_min_log_severity(litert_lm.LogSeverity.ERROR)
+    cache = salida / ".cache"
+    cache.mkdir(exist_ok=True)  # LiteRT-LM exige que exista
     t0 = time.time()
     engine = litert_lm.Engine(
         args.modelo,
         litert_lm.Backend.CPU(thread_count=args.hilos),
         max_num_tokens=args.fichas,
-        cache_dir=str(salida / ".cache"),
+        cache_dir=str(cache),
     )
     carga = time.time() - t0
     print(f"Motor listo en {carga:.1f} s", flush=True)
