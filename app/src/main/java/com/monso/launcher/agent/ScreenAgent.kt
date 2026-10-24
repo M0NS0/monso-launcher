@@ -117,6 +117,8 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
         var repeats = 0
         var failures = 0
         var permissions = 0
+        var struggling = false
+        var lastScreen = 0
         service.watchContent(true)
         try {
             for (step in 1..MAX_LOCAL_STEPS) {
@@ -152,9 +154,16 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
                     taskHint(task, screen, done)?.let { append('\n').append(it) }
                 }
                 val ask = listOf(Message(Role.User, listOf(Part.Text(message))))
-                // Piensa antes de cada paso (acierta bastante más); si se le acaba el margen pensando, decide sin pensar.
-                var reply = provider.complete(system, ask, tools, LocalBrain.THINK + AGENT_THINKING, AGENT_TOKENS)
-                if (reply.calls.isEmpty()) reply = provider.complete(system, ask, tools, "", 160)
+                // Para ir rápido, decide sin pensar; piensa (más lento, pero acierta más) solo si el paso anterior no
+                // funcionó o la pantalla no ha cambiado. Si no sale ninguna acción, lo intenta de la otra forma.
+                val screenKey = screen.description.hashCode()
+                val think = struggling || screenKey == lastScreen
+                lastScreen = screenKey
+                val thinking = LocalBrain.THINK + AGENT_THINKING
+                var reply = if (think) provider.complete(system, ask, tools, thinking, AGENT_TOKENS) else provider.complete(system, ask, tools, "", QUICK_TOKENS)
+                if (reply.calls.isEmpty()) {
+                    reply = if (think) provider.complete(system, ask, tools, "", QUICK_TOKENS) else provider.complete(system, ask, tools, thinking, AGENT_TOKENS)
+                }
                 val raw = reply.calls.firstOrNull()
                     ?: return Outcome(false, reply.text.ifBlank { "No he sabido cómo seguir en esta pantalla." })
                 // Las herramientas del cerebro llaman «elemento» al número; el resto del agente usa «id».
@@ -171,6 +180,7 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
                 val result = execute(service, call, screen)
                 if (result.stop != null) return result.stop
                 if (!result.ok) failures++ else failures = 0
+                struggling = !result.ok
                 if (failures >= 3) return Outcome(false, "No consigo avanzar: ${result.message}")
                 done += label + if (!result.ok) " (no ha funcionado: ${result.message})" else ""
                 service.waitForIdle()
@@ -375,10 +385,12 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
 
         private const val MAX_STEPS = 25
         private const val MAX_LOCAL_STEPS = 16
-        /** Con el cerebro del móvil piensa cada paso sin límite propio (en el banco: 9 de 13 pasos bien, frente a 6 sin pensar)… */
+        /** Cuando piensa, sin límite propio (en el banco: 11 de 15 pasos bien pensando, 9 sin pensar)… */
         private const val AGENT_THINKING = -1
         /** …pero con un máximo de fichas por paso, pensamiento incluido. */
         private const val AGENT_TOKENS = 600
+        /** Sin pensar, una acción ocupa muy poco. */
+        private const val QUICK_TOKENS = 160
         private const val PAY_STOP = "He llegado hasta el pago y me he parado: los pagos los confirmas tú."
         private val PAY = Regex(
             "\\b(pagar|pago|comprar|compra ahora|confirmar (el )?pedido|realizar (el )?pedido|tramitar (el )?pedido|finalizar (la )?compra|" +
