@@ -79,147 +79,156 @@ if has_text "Hoy no, gracias"; then
 fi
 shot 02-inicio
 
-# Abecedario: arrastrar por el borde derecho
-adb shell input swipe 1050 1500 1050 2000 900
-sleep 4
-shot 03-abecedario
-adb shell input keyevent KEYCODE_BACK
-sleep 3
-
-# Deslizar hacia arriba: Monso
-adb shell input swipe 540 1900 540 900 500
-sleep 5
-shot 04-monso
-# Al abrirse, Monso pone el cursor en el buscador y sale el teclado (el cursor parpadeando
-# impide a uiautomator leer la pantalla, así que se mira el teclado).
-if adb shell dumpsys input_method | grep -qE "mInputShown=true|isInputViewShown=true|mIsInputViewShown=true"; then
-  echo "OK: Monso se abre deslizando hacia arriba"
-else
-  echo "FALLO: deslizar hacia arriba no abre Monso"
-fi
-# «%s» es un espacio para «input text»: esto escribe «18% de 240».
-adb shell input text "18%%sde%s240"
-sleep 4
-shot 05-buscar
-if has_text "43,2" || has_text "43.2"; then echo "OK: calcula sin IA"; else echo "AVISO: no aparece el resultado del cálculo"; fi
-tap_text "Pedírselo a Monso"
-sleep 5
-shot 06-respuesta
-adb shell input keyevent KEYCODE_BACK
-sleep 1
-adb shell input keyevent KEYCODE_BACK
-sleep 3
-
-# Mantener pulsado en un hueco: Personalizar
-adb shell input swipe 540 600 540 600 1200
-sleep 4
-shot 07-personalizar
-tap_text "Monso"
-sleep 3
-shot 08-ajustes-monso
-tap_text "Bienestar"
-sleep 4
-shot 09-bienestar
-adb shell input keyevent KEYCODE_BACK
-sleep 3
-
-# Pulsación larga en la primera favorita: menú de la app
-adb shell input swipe 300 1450 300 1450 1200
-sleep 4
-shot 10-menu-app
-adb shell input keyevent KEYCODE_BACK
-sleep 2
-
-# Abrir el asistente como lo haría el botón de encendido (con Monso como asistente elegido)
-adb shell am start -W -a android.intent.action.ASSIST -n "$PKG/.assist.AssistActivity"
-sleep 5
-shot 11-asistente-encima
-adb shell input keyevent KEYCODE_BACK
-sleep 2
-adb shell input keyevent KEYCODE_HOME
-sleep 3
-shot 12-inicio-final
-
-# «Oye Monso»: activarlo descarga el modelo de voz, lo prepara y arranca la escucha.
-adb shell input swipe 540 600 540 600 1200
-sleep 4
-tap_text "Monso"
-sleep 3
-for _ in 1 2 3 4 5 6 7 8; do
-  if has_text "Activar «Oye Monso»"; then break; fi
-  # Despacio, para que la lista no siga deslizándose sola después.
-  adb shell input swipe 540 1900 540 1000 1500
-  sleep 2
-done
-sleep 3
-tap_text "Activar «Oye Monso»"
-sleep 3
-shot 13a-oye-monso-activado
-for _ in $(seq 1 45); do
+# QA_PARTE=base prueba las pantallas y «Oye Monso»; QA_PARTE=cerebro, el cerebro del móvil (en otra máquina).
+if [ "${QA_PARTE:-base}" = "base" ]; then
+  # Abecedario: arrastrar por el borde derecho
+  adb shell input swipe 1050 1500 1050 2000 900
   sleep 4
-  if has_text "Escuchando"; then echo "OK: «Oye Monso» escuchando"; break; fi
-done
-shot 13-oye-monso
-adb shell dumpsys activity services "$PKG" | grep -iE "WakeWordService|isForeground|foregroundServiceType|types=" > "$OUT/servicio-voz.txt" || true
-adb shell input keyevent KEYCODE_BACK
-sleep 2
-adb shell input keyevent KEYCODE_HOME
-sleep 3
-shot 14-inicio-escuchando
+  shot 03-abecedario
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
 
-# ---------- Cerebro del móvil (Gemma 4 con LiteRT-LM) ----------
-# El modelo no se descarga en el emulador: se copia el mismo archivo (comprobado) y se le marca como listo.
-ask_monso() {  # $1 texto para «input text» (%s = espacio), $2 texto esperado en la respuesta, $3 nombre de la captura
+  # Deslizar hacia arriba: Monso
   adb shell input swipe 540 1900 540 900 500
   sleep 5
-  adb shell input text "$1"
-  sleep 3
+  shot 04-monso
+  # Al abrirse, Monso pone el cursor en el buscador y sale el teclado (el cursor parpadeando
+  # impide a uiautomator leer la pantalla, así que se mira el teclado).
+  if adb shell dumpsys input_method | grep -qE "mInputShown=true|isInputViewShown=true|mIsInputViewShown=true"; then
+    echo "OK: Monso se abre deslizando hacia arriba"
+  else
+    echo "FALLO: deslizar hacia arriba no abre Monso"
+  fi
+  # «%s» es un espacio para «input text»: esto escribe «18% de 240».
+  adb shell input text "18%%sde%s240"
+  sleep 4
+  shot 05-buscar
+  if has_text "43,2" || has_text "43.2"; then echo "OK: calcula sin IA"; else echo "AVISO: no aparece el resultado del cálculo"; fi
   tap_text "Pedírselo a Monso"
-  local ok=no
-  for _ in $(seq 1 60); do
-    sleep 5
-    if has_text "$2"; then ok=yes; break; fi
-  done
-  shot "$3"
-  if [ "$ok" = yes ]; then echo "OK: cerebro responde ($3)"; else echo "FALLO: el cerebro no responde «$2» ($3)"; fi
+  sleep 5
+  shot 06-respuesta
   adb shell input keyevent KEYCODE_BACK
   sleep 1
   adb shell input keyevent KEYCODE_BACK
-  sleep 2
-}
-if [ -n "${QA_MODELO:-}" ] && [ -f "${QA_MODELO}" ]; then
-  echo "Cerebro: copiando el modelo al emulador…"
-  DIR=/sdcard/Android/data/$PKG/files/cerebro
-  adb shell mkdir -p "$DIR"
-  adb push "$QA_MODELO" "$DIR/gemma-4-E2B-it.litertlm" > /dev/null 2>&1 && echo "modelo copiado"
-  adb shell "printf %s 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c > $DIR/gemma-4-E2B-it.litertlm.ok"
-  adb shell ls -la "$DIR" > "$OUT/cerebro-archivos.txt" 2>&1
-  adb shell input keyevent KEYCODE_HOME
   sleep 3
+
+  # Mantener pulsado en un hueco: Personalizar
   adb shell input swipe 540 600 540 600 1200
   sleep 4
+  shot 07-personalizar
   tap_text "Monso"
   sleep 3
-  tap_text "=En el móvil"
+  shot 08-ajustes-monso
+  tap_text "Bienestar"
+  sleep 4
+  shot 09-bienestar
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+
+  # Pulsación larga en la primera favorita: menú de la app
+  adb shell input swipe 300 1450 300 1450 1200
+  sleep 4
+  shot 10-menu-app
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+
+  # Abrir el asistente como lo haría el botón de encendido (con Monso como asistente elegido)
+  adb shell am start -W -a android.intent.action.ASSIST -n "$PKG/.assist.AssistActivity"
   sleep 5
-  shot 15-cerebro-ajustes
-  if has_text "Listo"; then echo "OK: cerebro listo en los ajustes"; else echo "AVISO: el cerebro no aparece listo"; fi
+  shot 11-asistente-encima
   adb shell input keyevent KEYCODE_BACK
   sleep 2
   adb shell input keyevent KEYCODE_HOME
   sleep 3
-  ask_monso "pon%suna%salarma%sa%slas%s7%sy%smedia" "7:30" 16-cerebro-alarma
-  ask_monso "cuanta%sbateria%sme%squeda" "100" 17-cerebro-bateria
-  ask_monso "anade%sa%smis%sobjetivos%scomprar%span" "adido\|apuntad" 18-cerebro-objetivo
-  if has_text "comprar pan"; then echo "OK: el objetivo aparece en el inicio"; else echo "AVISO: el objetivo no aparece en el inicio"; fi
+  shot 12-inicio-final
+
+  # «Oye Monso»: activarlo descarga el modelo de voz, lo prepara y arranca la escucha.
   adb shell input swipe 540 600 540 600 1200
   sleep 4
   tap_text "Monso"
-  sleep 4
-  shot 19-cerebro-estado
+  sleep 3
+  for _ in 1 2 3 4 5 6 7 8; do
+    if has_text "Activar «Oye Monso»"; then break; fi
+    # Despacio, para que la lista no siga deslizándose sola después.
+    adb shell input swipe 540 1900 540 1000 1500
+    sleep 2
+  done
+  sleep 3
+  tap_text "Activar «Oye Monso»"
+  sleep 3
+  shot 13a-oye-monso-activado
+  for _ in $(seq 1 45); do
+    sleep 4
+    if has_text "Escuchando"; then echo "OK: «Oye Monso» escuchando"; break; fi
+  done
+  shot 13-oye-monso
+  adb shell dumpsys activity services "$PKG" | grep -iE "WakeWordService|isForeground|foregroundServiceType|types=" > "$OUT/servicio-voz.txt" || true
   adb shell input keyevent KEYCODE_BACK
   sleep 2
-  adb logcat -d | grep -iE "MonsoCerebro|litert|tflite|liblitertlm|UnsatisfiedLink" | tail -200 > "$OUT/cerebro-logcat.txt" || true
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+  shot 14-inicio-escuchando
+
+fi
+
+# ---------- Cerebro del móvil (Gemma 4 con LiteRT-LM) ----------
+if [ "${QA_PARTE:-base}" = "cerebro" ]; then
+  adb shell df -h /data > "$OUT/cerebro-disco-emulador.txt" 2>&1 || true
+  adb shell cat /proc/meminfo | head -5 >> "$OUT/cerebro-disco-emulador.txt" 2>&1 || true
+  # El modelo no se descarga en el emulador: se copia el mismo archivo (comprobado) y se le marca como listo.
+  ask_monso() {  # $1 texto para «input text» (%s = espacio), $2 texto esperado en la respuesta, $3 nombre de la captura
+    adb shell input swipe 540 1900 540 900 500
+    sleep 5
+    adb shell input text "$1"
+    sleep 3
+    tap_text "Pedírselo a Monso"
+    local ok=no
+    for _ in $(seq 1 60); do
+      sleep 5
+      if has_text "$2"; then ok=yes; break; fi
+    done
+    shot "$3"
+    if [ "$ok" = yes ]; then echo "OK: cerebro responde ($3)"; else echo "FALLO: el cerebro no responde «$2» ($3)"; fi
+    adb shell input keyevent KEYCODE_BACK
+    sleep 1
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+  }
+  if [ -n "${QA_MODELO:-}" ] && [ -f "${QA_MODELO}" ]; then
+    echo "Cerebro: copiando el modelo al emulador…"
+    DIR=/sdcard/Android/data/$PKG/files/cerebro
+    adb shell mkdir -p "$DIR"
+    adb push "$QA_MODELO" "$DIR/gemma-4-E2B-it.litertlm" > /dev/null 2>&1 && echo "modelo copiado"
+    adb shell "printf %s 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c > $DIR/gemma-4-E2B-it.litertlm.ok"
+    adb shell ls -la "$DIR" > "$OUT/cerebro-archivos.txt" 2>&1
+    adb shell input keyevent KEYCODE_HOME
+    sleep 3
+    adb shell input swipe 540 600 540 600 1200
+    sleep 4
+    tap_text "Monso"
+    sleep 3
+    tap_text "=En el móvil"
+    sleep 5
+    shot 15-cerebro-ajustes
+    if has_text "Listo"; then echo "OK: cerebro listo en los ajustes"; else echo "AVISO: el cerebro no aparece listo"; fi
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+    adb shell input keyevent KEYCODE_HOME
+    sleep 3
+    ask_monso "pon%suna%salarma%sa%slas%s7%sy%smedia" "7:30" 16-cerebro-alarma
+    ask_monso "cuanta%sbateria%sme%squeda" "100" 17-cerebro-bateria
+    ask_monso "anade%sa%smis%sobjetivos%scomprar%span" "adido\|apuntad" 18-cerebro-objetivo
+    if has_text "comprar pan"; then echo "OK: el objetivo aparece en el inicio"; else echo "AVISO: el objetivo no aparece en el inicio"; fi
+    adb shell input swipe 540 600 540 600 1200
+    sleep 4
+    tap_text "Monso"
+    sleep 4
+    shot 19-cerebro-estado
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+    adb logcat -d | grep -iE "MonsoCerebro|litert|tflite|liblitertlm|UnsatisfiedLink" | tail -200 > "$OUT/cerebro-logcat.txt" || true
+  fi
+
 fi
 
 adb shell dumpsys accessibility | grep -iE "monso|Bound services|Enabled services" > "$OUT/accesibilidad.txt" || true

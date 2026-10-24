@@ -6,12 +6,21 @@ on:
     branches: ['claude/qa']
   workflow_dispatch:
 
+# Dos máquinas a la vez: «base» (pantallas y «Oye Monso», informe en qa-out) y «cerebro» (el cerebro
+# del móvil con el modelo copiado al emulador, informe en qa-cerebro-out). Si una falla, la otra sigue.
 jobs:
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [base, cerebro]
+    env:
+      QA_PARTE: ${{ matrix.parte }}
+      QA_RAMA: ${{ matrix.parte == 'base' && 'qa-out' || 'qa-cerebro-out' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -60,6 +69,8 @@ jobs:
             ./gradlew -Pmonso.abis=arm64-v8a,x86_64 assembleDebug 2>&1 | tail -40
             echo "QA_APK=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
           fi
+          # La memoria hace falta para el emulador.
+          ./gradlew --stop > /dev/null 2>&1 || true
 
       - name: Librerías del APK
         run: |
@@ -69,6 +80,7 @@ jobs:
 
       # El cerebro del móvil: el mismo modelo que descarga la app, guardado entre ejecuciones.
       - name: Modelo guardado
+        if: matrix.parte == 'cerebro'
         id: cache
         uses: actions/cache@v4
         with:
@@ -76,15 +88,20 @@ jobs:
           key: qa-gemma-4-E2B-it-181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
 
       - name: Descargar el modelo
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: matrix.parte == 'cerebro' && steps.cache.outputs.cache-hit != 'true'
         run: |
           curl -sSfL --retry 3 -o /mnt/modelos/gemma.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm
           echo "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c  /mnt/modelos/gemma.litertlm" | sha256sum -c
           echo "QA_MODELO=/mnt/modelos/gemma.litertlm" >> "$GITHUB_ENV"
 
       - name: Usar el modelo guardado
-        if: steps.cache.outputs.cache-hit == 'true'
+        if: matrix.parte == 'cerebro' && steps.cache.outputs.cache-hit == 'true'
         run: echo "QA_MODELO=/mnt/modelos/gemma.litertlm" >> "$GITHUB_ENV"
+
+      - name: Memoria y disco antes del emulador
+        run: |
+          mkdir -p qa-out
+          { free -m; echo; df -h; } > qa-out/maquina.txt
 
       - name: Habilitar KVM
         run: |
@@ -117,9 +134,9 @@ jobs:
           echo "run=${GITHUB_RUN_NUMBER}" >> /tmp/qa/status.txt
           git config user.name "monso-ci"
           git config user.email "monso-ci@users.noreply.github.com"
-          git checkout --orphan qa-out
+          git checkout --orphan "$QA_RAMA"
           git rm -rf --cached . > /dev/null
           rm -rf qa-out && cp -r /tmp/qa/. .
           git add -f status.txt $(ls *.png *.txt 2>/dev/null)
-          git commit -q -m "QA ${GITHUB_RUN_NUMBER} (${GITHUB_SHA})"
-          git push -f origin qa-out
+          git commit -q -m "QA ${QA_PARTE} ${GITHUB_RUN_NUMBER} (${GITHUB_SHA})"
+          git push -f origin "$QA_RAMA"
