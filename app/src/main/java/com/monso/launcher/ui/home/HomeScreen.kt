@@ -181,6 +181,14 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                         overlay = Overlay.Customize
                     },
                     excluded = { p -> widgetBounds.values.any { it.contains(p) } },
+                    onDoubleTap = {
+                        when (cfg.gestures.doubleTap) {
+                            "lock" -> if (MonsoAccessibility.instance?.lockScreen() != true) {
+                                vm.toast("Para bloquear con doble toque, activa el servicio de accesibilidad en Personalizar › Monso")
+                            }
+                            "monso" -> overlay = Overlay.Monso
+                        }
+                    },
                 )
                 .windowInsetsPadding(WindowInsets.systemBars)
                 .padding(horizontal = 18.dp),

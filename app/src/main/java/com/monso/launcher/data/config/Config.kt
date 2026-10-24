@@ -121,6 +121,8 @@ data class GestureConfig(
     /** camera, dialer, monso, none o app:<clave> */
     val swipeLeft: String = "camera",
     val swipeRight: String = "dialer",
+    /** Doble toque en un hueco del inicio: lock (bloquear pantalla), monso o none */
+    val doubleTap: String = "none",
 )
 
 @Serializable

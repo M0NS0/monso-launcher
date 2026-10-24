@@ -11,30 +11,24 @@ echo "APK: $APK"
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
 
-# Toca el primer elemento cuyo texto contiene $1 (según el árbol de accesibilidad).
-tap_text() {
+# Centro del primer elemento cuyo texto contiene $1 (según el árbol de accesibilidad).
+find_text() {
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
   adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null 2>&1
-  local xy
-  xy=$(python3 - "$1" "$OUT/ui.xml" <<'PY'
-import re, sys
-text, path = sys.argv[1], sys.argv[2]
-xml = open(path, encoding="utf-8", errors="ignore").read()
-for m in re.finditer(r'<node [^>]*>', xml):
-    node = m.group(0)
-    t = re.search(r' text="([^"]*)"', node)
-    d = re.search(r' content-desc="([^"]*)"', node)
-    label = (t.group(1) if t else "") + " " + (d.group(1) if d else "")
-    if text.lower() in label.lower():
-        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-        if b:
-            x1, y1, x2, y2 = map(int, b.groups())
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-            sys.stderr.write("nodo: " + label.strip()[:80] + " " + b.group(0) + "\n")
-            break
-PY
-)
   cp "$OUT/ui.xml" "$OUT/ui-ultimo.txt" 2>/dev/null || true
+  python3 tools/qa_find.py "$1" "$OUT/ui.xml"
+}
+
+# Toca ese elemento. En el emulador las listas siguen deslizándose un buen rato tras soltar
+# (dibuja muy despacio), así que se espera a que su posición no cambie entre dos lecturas.
+tap_text() {
+  local xy prev=""
+  for _ in 1 2 3 4 5 6 7 8; do
+    xy=$(find_text "$1")
+    if [ -n "$xy" ] && [ "$xy" = "$prev" ]; then break; fi
+    prev="$xy"
+    sleep 2
+  done
   if [ -n "$xy" ]; then adb shell input tap $xy; echo "toque '$1' -> $xy"; else echo "NO ENCONTRADO: $1"; fi
 }
 

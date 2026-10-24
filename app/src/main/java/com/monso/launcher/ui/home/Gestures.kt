@@ -31,6 +31,7 @@ fun Modifier.homeGestures(
     onTwoFinger: (Float) -> Unit,
     onLongPress: () -> Unit,
     excluded: (Offset) -> Boolean = { false },
+    onDoubleTap: () -> Unit = {},
 ): Modifier = composed {
     // Los gestos se instalan una vez; así siempre llaman a la versión más reciente de cada acción.
     val isEnabled by rememberUpdatedState(enabled)
@@ -38,7 +39,8 @@ fun Modifier.homeGestures(
     val twoFinger by rememberUpdatedState(onTwoFinger)
     val longPress by rememberUpdatedState(onLongPress)
     val isExcluded by rememberUpdatedState(excluded)
-    homeGestureInput(coordinator, { isEnabled() }, { swipe(it) }, { twoFinger(it) }, { longPress() }, { isExcluded(it) })
+    val doubleTap by rememberUpdatedState(onDoubleTap)
+    homeGestureInput(coordinator, { isEnabled() }, { swipe(it) }, { twoFinger(it) }, { longPress() }, { isExcluded(it) }, { doubleTap() })
 }
 
 private fun Modifier.homeGestureInput(
@@ -48,7 +50,11 @@ private fun Modifier.homeGestureInput(
     onTwoFinger: (Float) -> Unit,
     onLongPress: () -> Unit,
     excluded: (Offset) -> Boolean,
+    onDoubleTap: () -> Unit,
 ): Modifier = this.pointerInput(Unit) {
+    // Último toque suelto en un hueco, para reconocer el doble toque.
+    var lastTapAt = 0L
+    var lastTapPos = Offset.Zero
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         if (!enabled()) return@awaitEachGesture
@@ -77,7 +83,22 @@ private fun Modifier.homeGestureInput(
                 val change = event.changes.firstOrNull { it.id == down.id }
                 if (change == null || !change.pressed) {
                     released = true
-                    if (change != null) last = change.position
+                    if (change != null) {
+                        last = change.position
+                        // Un toque que no ha atendido nada de debajo (un hueco): ¿es el segundo?
+                        if (!change.isConsumed && (last - start).getDistance() <= slop) {
+                            val now = change.uptimeMillis
+                            if (lastTapAt > 0 && now - lastTapAt <= viewConfiguration.doubleTapTimeoutMillis &&
+                                (last - lastTapPos).getDistance() < 48.dp.toPx()
+                            ) {
+                                lastTapAt = 0L
+                                onDoubleTap()
+                            } else {
+                                lastTapAt = now
+                                lastTapPos = last
+                            }
+                        }
+                    }
                     break
                 }
                 last = change.position

@@ -426,6 +426,19 @@ private fun GesturesTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<A
             }
         }
     }
+    Section("Doble toque en un hueco") {
+        Choice(listOf("none" to "Nada", "lock" to "Bloquear pantalla", "monso" to "Monso"), g.doubleTap) { v ->
+            vm.update { it.copy(gestures = it.gestures.copy(doubleTap = v)) }
+        }
+        if (g.doubleTap == "lock") {
+            T(
+                "Bloquea como el botón de encendido (y se desbloquea con la huella). Necesita el servicio de accesibilidad.",
+                size = 12.sp,
+                color = c.muted,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
     Section("Siempre disponibles") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             GestureLine("two", "Dos dedos a los lados: cambiar de espacio")
