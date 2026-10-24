@@ -188,6 +188,9 @@ class VoiceInput(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            // Que dé la frase por acabada tras un segundo callado (algunos reconocedores esperan bastante más).
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 800L)
         recognizer = r
         runCatching { r.startListening(intent) }.onFailure {
             onFailure("No he podido usar el micrófono.", false)

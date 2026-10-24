@@ -51,6 +51,7 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     val state: StateFlow<TalkState> = stateFlow.asStateFlow()
     private var input: VoiceInput? = null
     private var generation = 0
+    private var early: Runnable? = null
 
     val busy: Boolean get() = stateFlow.value.phase != TalkPhase.Idle
 
@@ -102,7 +103,13 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         val id = ++generation
         input = VoiceInput(
             context = app,
-            onPartial = { text -> if (id == generation) stateFlow.update { it.copy(partial = text) }.also { refreshBubble() } },
+            onPartial = { text ->
+                if (id == generation) {
+                    stateFlow.update { it.copy(partial = text) }
+                    refreshBubble()
+                    considerEarly(id, text)
+                }
+            },
             onFinal = { text -> if (id == generation) heard(text) },
             onFailure = { message, silent -> if (id == generation) missed(message, silent) },
             onListening = { },
@@ -110,7 +117,29 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         ).also { it.start() }
     }
 
+    /**
+     * Si lo que se va oyendo ya es una orden clara de las que se hacen al momento («apaga el wifi») y no
+     * cambia en un instante, se hace sin esperar a que el reconocimiento termine (gana casi un segundo).
+     */
+    private fun considerEarly(id: Int, text: String) {
+        early?.let { main.removeCallbacks(it) }
+        early = null
+        if (!graph.assistant.isInstant(text)) return
+        val run = Runnable {
+            if (id == generation && stateFlow.value.phase == TalkPhase.Listening) {
+                stopInput()
+                heard(text)
+            }
+        }
+        early = run
+        main.postDelayed(run, EARLY_MS)
+    }
+
     private fun heard(text: String) {
+        early?.let { main.removeCallbacks(it) }
+        early = null
+        // Si ya se hizo antes de acabar de oírlo (o se paró), lo que llegue después no cuenta.
+        if (stateFlow.value.phase != TalkPhase.Listening) return
         input = null
         val s = stateFlow.value
         if (s.turns > 0 && isGoodbye(text)) {
@@ -123,6 +152,7 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     }
 
     private fun missed(message: String, silent: Boolean) {
+        if (stateFlow.value.phase != TalkPhase.Listening) return
         input = null
         // En mitad de una conversación, el silencio la termina sin más.
         if (silent && stateFlow.value.turns > 0) {
@@ -209,6 +239,8 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     }
 
     companion object {
+        /** Cuánto tiene que quedarse igual una orden clara mientras la oye para hacerla ya. */
+        private const val EARLY_MS = 700L
         private val GOODBYES = Regex(
             "^(muchas )?gracias( monso)?$|^(vale |ok |perfecto )?gracias$|^nada( mas)?( gracias)?$|^ya esta( gracias)?$|^eso es todo$|" +
                 "^adios$|^hasta luego$|^hasta manana$|^para$|^dejalo$|^nada mas$|^listo gracias$|^no gracias$|^no nada$",

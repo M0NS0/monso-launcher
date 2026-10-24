@@ -219,6 +219,22 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         return runAi(id, query, provider, cfg)
     }
 
+    /**
+     * Si una frase (aún a medio reconocer) ya es una orden clara de las que se hacen al momento y que no
+     * suelen seguir («apaga el wifi», «sube el volumen»): así la conversación no espera al final del reconocimiento.
+     * Las que pueden continuar («a las 7…», «dile a Laura que…») esperan.
+     */
+    fun isInstant(text: String): Boolean {
+        val q = LocalSearch.normalize(text).trim().trimEnd('.', '!', '?')
+        if (q.isEmpty() || q.last().isDigit() || !LocalIntents.simple(q) || Talk.isGoodbye(text)) return false
+        val match = LocalIntents.match(text) { name -> graph.findApp(name) != null } ?: return false
+        if (!match.fastPath && !match.strong) return false
+        val call = match.call ?: return false
+        // «Pon algo de…» puede seguir con el nombre de un artista.
+        if (call.name == "musica" && call.args.argString("accion") == "buscar") return false
+        return call.name in INSTANT
+    }
+
     private suspend fun runLocalCall(id: Long, call: Part.Call): String {
         addStep(id, tools.describe(call))
         val out = withContext(Dispatchers.IO) { tools.execute(call) }
@@ -540,8 +556,13 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     }
 
     private companion object {
+        /** Órdenes que se hacen sin esperar a que acabe el reconocimiento de voz (ver [isInstant]). */
+        val INSTANT = setOf(
+            "interruptor", "no_molestar", "modo_sonido", "accion_sistema", "linterna", "musica", "estado_movil", "el_tiempo",
+            "leer_avisos", "abrir_app", "brillo", "volumen",
+        )
         const val MAX_ROUNDS = 8
-        const val MAX_HISTORY = 24
+        const val MAX_HISTORY = 36
         val SUMMARY_SYSTEM = """
             Resumes los avisos del móvil del usuario para mostrarlos en su pantalla de inicio.
             Responde en español de España, en una o dos frases y como mucho 180 caracteres, sin saludos, sin comillas y sin markdown.
