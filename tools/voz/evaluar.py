@@ -31,9 +31,9 @@ def detector(llamada: str, nombre: str, max_palabras: int = 2, conf_min: float =
         for i, w in enumerate(f):
             if not llamada_re.fullmatch(w):
                 continue
-            for k in range(1, max_palabras + 1):
+            for k in range(max_palabras, 0, -1):
                 if i + 1 + k > len(f):
-                    break
+                    continue
                 junto = "".join(f[i + 1:i + 1 + k])
                 if nombre_re.fullmatch(junto):
                     if confs is not None and conf_min > 0:

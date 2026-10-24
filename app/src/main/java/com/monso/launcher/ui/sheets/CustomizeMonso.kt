@@ -63,6 +63,7 @@ import com.monso.launcher.ui.theme.Section
 import com.monso.launcher.ui.theme.T
 import com.monso.launcher.ui.theme.ToggleRow
 import com.monso.launcher.voice.ModelState
+import com.monso.launcher.voice.Training
 import com.monso.launcher.voice.VoiceModel
 import com.monso.launcher.voice.WakeStatus
 import com.monso.launcher.wellbeing.DayUsage
@@ -265,6 +266,8 @@ private fun WakeWordSection(vm: LauncherViewModel, ai: AiConfig, tick: Int, acce
     val host = LocalHost.current
     val modelState by vm.wake.model.states.collectAsStateWithLifecycle()
     val status by vm.wake.status.collectAsStateWithLifecycle()
+    val training by vm.wake.training.collectAsStateWithLifecycle()
+    val lastHeard by vm.wake.lastHeard.collectAsStateWithLifecycle()
     val mic = remember(tick) { granted(context, Manifest.permission.RECORD_AUDIO) }
     val battery = remember(tick) { DeviceActions.batteryUnrestricted(context) }
 
@@ -303,6 +306,42 @@ private fun WakeWordSection(vm: LauncherViewModel, ai: AiConfig, tick: Int, acce
             T(line, size = 13.sp, color = c.accent, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
             if (modelState is ModelState.Missing || modelState is ModelState.Failed) {
                 Row(Modifier.padding(bottom = 6.dp)) { Pill("Descargar el modelo", glyph = "globe", accent = true) { vm.wake.model.ensure() } }
+            }
+            // Enseñarle cómo lo dices: cada voz suena distinta y el modelo no conoce «Monso».
+            val t = training
+            if (modelState == ModelState.Ready && (status == WakeStatus.Listening || t != null)) {
+                when {
+                    t == null -> {
+                        if (ai.wakeLearned.isNotEmpty()) {
+                            T("Ya conoce cómo lo dices tú.", size = 12.sp, color = c.muted, modifier = Modifier.padding(bottom = 4.dp))
+                        }
+                        FlowRow(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Pill(if (ai.wakeLearned.isEmpty()) "Enséñale cómo lo dices" else "Volver a enseñárselo", glyph = "mic", accent = ai.wakeLearned.isEmpty()) {
+                                vm.wake.startTraining()
+                            }
+                            if (ai.wakeLearned.isNotEmpty()) Pill("Olvidar mi voz") { vm.wake.forgetVoice() }
+                        }
+                    }
+                    !t.done -> {
+                        T(
+                            "Di «Oye Monso» con naturalidad y haz una pausa (${t.heard.size + 1} de ${Training.SAMPLES})",
+                            size = 15.sp,
+                            color = c.accent,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                        lastHeard?.let { T("He oído: «$it»", size = 13.sp, color = c.muted) }
+                        Row(Modifier.padding(vertical = 6.dp)) { Pill("Cancelar") { vm.wake.stopTraining() } }
+                    }
+                    else -> {
+                        T(
+                            "Listo. Así te entiende: " + t.heard.joinToString(", ") { "«$it»" } + ".",
+                            size = 13.sp,
+                            color = c.accent,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                        Row(Modifier.padding(vertical = 6.dp)) { Pill("Hecho", selected = true) { vm.wake.stopTraining() } }
+                    }
+                }
             }
             if (!mic) {
                 PermissionLine("Micrófono", "Para oír la frase", false) { host?.askPermissions(arrayOf(Manifest.permission.RECORD_AUDIO)) }

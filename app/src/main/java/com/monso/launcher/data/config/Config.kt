@@ -51,6 +51,8 @@ data class AiConfig(
     val wakeWord: Boolean = false,
     /** Seguir escuchando con la pantalla apagada (gasta más batería). */
     val wakeScreenOff: Boolean = false,
+    /** Cómo suena «Oye Monso» con tu voz, aprendido al enseñárselo (huellas fonéticas). */
+    val wakeLearned: List<String> = emptyList(),
 )
 
 @Serializable

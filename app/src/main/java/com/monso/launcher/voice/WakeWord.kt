@@ -10,6 +10,13 @@ import com.monso.launcher.data.AppGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/** Enseñarle a Monso cómo dices la frase: tres veces seguidas. */
+data class Training(val heard: List<String>, val done: Boolean = false) {
+    companion object {
+        const val SAMPLES = 3
+    }
+}
+
 sealed interface WakeStatus {
     data object Off : WakeStatus
     /** Activado, pero Android solo deja empezar a escuchar con Monso a la vista. */
@@ -52,6 +59,48 @@ class WakeWord(private val app: Application, private val graph: AppGraph) {
 
     /** Lo usa el servicio para saber si debe dejar de escuchar un rato. */
     internal fun assistantVisible(): Boolean = graph.assistant.visibleUis > 0
+
+    private val lastHeardState = MutableStateFlow<String?>(null)
+    /** Lo último que ha entendido (solo en memoria, para el entrenamiento). */
+    val lastHeard: StateFlow<String?> = lastHeardState
+
+    private val trainingState = MutableStateFlow<Training?>(null)
+    val training: StateFlow<Training?> = trainingState
+
+    fun startTraining() {
+        lastHeardState.value = null
+        trainingState.value = Training(emptyList())
+    }
+
+    fun stopTraining() {
+        trainingState.value = null
+        lastHeardState.value = null
+    }
+
+    fun forgetVoice() {
+        graph.config.update { it.copy(ai = it.ai.copy(wakeLearned = emptyList())) }
+        stopTraining()
+    }
+
+    /**
+     * El servicio pasa aquí cada frase que entiende. Durante el entrenamiento se guarda como
+     * muestra (y no abre Monso): devuelve true en ese caso.
+     */
+    internal fun onUtterance(text: String): Boolean {
+        val training = trainingState.value
+        if (training == null || training.done) return false
+        lastHeardState.value = text
+        if (WakePhrase.template(text) == null) return true
+        val heard = training.heard + text
+        if (heard.size >= Training.SAMPLES) {
+            val templates = heard.mapNotNull { WakePhrase.template(it) }.distinct()
+            graph.config.update { it.copy(ai = it.ai.copy(wakeLearned = templates)) }
+            trainingState.value = Training(heard, done = true)
+        } else {
+            trainingState.value = Training(heard)
+        }
+        return true
+    }
 
     @Volatile private var pending: Pair<String, Long>? = null
 

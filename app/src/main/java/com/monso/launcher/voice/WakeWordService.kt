@@ -267,7 +267,11 @@ class WakeWordService : Service() {
     }
 
     private fun heard(json: String): Boolean {
-        val match = WakePhrase.find(json) ?: return false
+        val utterance = WakePhrase.parse(json) ?: return false
+        if (utterance.words.isEmpty()) return false
+        // Enseñándole la frase: se guarda la muestra y no se abre nada.
+        if (wake.onUtterance(utterance.text)) return false
+        val match = WakePhrase.find(utterance, graph.config.current.ai.wakeLearned) ?: return false
         val now = SystemClock.elapsedRealtime()
         if (now < cooldownUntil) return false
         cooldownUntil = now + 4_000L
@@ -412,14 +416,13 @@ internal object WakePhrase {
 
     data class Heard(val command: String)
 
-    /** En un resultado parcial ({"partial": "…"}), ¿ha sonado ya algo como «oye»? */
-    fun mayStart(json: String): Boolean {
-        val text = runCatching { JSONObject(json).optString("partial") }.getOrNull() ?: return false
-        return text.split(' ').any { it.isNotBlank() && CALL.matches(sound(it)) }
+    /** Una frase entendida: palabras y confianza de cada una. */
+    data class Utterance(val words: List<String>, val confs: List<Double>) {
+        val text: String get() = words.joinToString(" ")
     }
 
-    /** Busca la frase en un resultado del reconocedor (JSON con «result» o «text»). */
-    fun find(json: String): Heard? {
+    /** Lee un resultado del reconocedor (JSON con «result» o «text»). */
+    fun parse(json: String): Utterance? {
         val result = runCatching { JSONObject(json) }.getOrNull() ?: return null
         val words = ArrayList<String>()
         val confs = ArrayList<Double>()
@@ -436,15 +439,27 @@ internal object WakePhrase {
                 confs += 1.0
             }
         }
-        return find(words, confs)
+        return Utterance(words, confs)
+    }
+
+    /**
+     * ¿Está la frase? Vale la regla general («oye» + algo que suene a «Monso») o, si se la has
+     * enseñado, cómo la entiende con tu voz (entonces la frase tiene que ir sola).
+     */
+    fun find(utterance: Utterance, learned: Collection<String> = emptyList()): Heard? {
+        find(utterance.words, utterance.confs)?.let { return it }
+        if (learned.isEmpty() || utterance.words.isEmpty()) return null
+        val whole = template(utterance.text) ?: return null
+        return if (learned.any { it == whole || (it.length >= 8 && distance(it, whole) <= 1) }) Heard("") else null
     }
 
     fun find(words: List<String>, confs: List<Double>): Heard? {
         val sounds = words.map(::sound)
         for (i in sounds.indices) {
             if (!CALL.matches(sounds[i])) continue
-            for (k in 1..MAX_NAME_WORDS) {
-                if (i + 1 + k > sounds.size) break
+            // Primero la lectura más larga: «mons o» es «monso», no «mons» y una «o» suelta.
+            for (k in MAX_NAME_WORDS downTo 1) {
+                if (i + 1 + k > sounds.size) continue
                 val joined = sounds.subList(i + 1, i + 1 + k).joinToString("")
                 if (!NAME.matches(joined)) continue
                 if (MIN_CONF > 0 && confs.subList(i, i + 1 + k).any { it < MIN_CONF }) continue
@@ -452,6 +467,30 @@ internal object WakePhrase {
             }
         }
         return null
+    }
+
+    /** En un resultado parcial ({"partial": "…"}), ¿ha sonado ya algo como «oye»? */
+    fun mayStart(json: String): Boolean {
+        val text = runCatching { JSONObject(json).optString("partial") }.getOrNull() ?: return false
+        return text.split(' ').any { it.isNotBlank() && CALL.matches(sound(it)) }
+    }
+
+    /** Huella de una frase entera: cómo suena, todo junto. Null si es demasiado corta para fiarse. */
+    fun template(text: String): String? =
+        text.split(' ').filter { it.isNotBlank() }.joinToString("") { sound(it) }.takeIf { it.length >= 6 }
+
+    /** Distancia de edición (letras que cambiar, quitar o poner). */
+    fun distance(a: String, b: String): Int {
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            for (j in 1..b.length) {
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            }
+            prev = cur
+        }
+        return prev[b.length]
     }
 
     /** Cómo suena una palabra en español, simplificado (z y c suaves → s, v → b, sin h…). */
