@@ -240,9 +240,41 @@ def texto_de(resp) -> str:
     return ("".join(str(c) for c in resp.contents) if resp.contents else "").strip()
 
 
+def texto_visible(texto: str) -> str:
+    """Sin pensamientos ni llamadas escritas (de modelos que no son Gemma)."""
+    texto = re.sub(r"<think>.*?</think>", "", texto, flags=re.S)
+    texto = re.sub(r"<tool_call>.*?</tool_call>|<\|tool_call_start\|>.*?<\|tool_call_end\|>", "", texto, flags=re.S)
+    return texto.strip()
+
+
+def llamadas_texto(texto, nombres):
+    """Llamadas escritas como texto por modelos que no son Gemma: el formato de Qwen y Granite
+    (<tool_call>{"name": …, "arguments": …}</tool_call>) y el de LFM (<|tool_call_start|>[f(a=1)]<|tool_call_end|>)."""
+    import ast
+    llamadas = []
+    for bloque in re.findall(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", texto, re.S):
+        try:
+            o = json.loads(bloque)
+            if o.get("name") in nombres:
+                llamadas.append({"herramienta": o["name"], "args": o.get("arguments") or o.get("parameters") or {}})
+        except ValueError:
+            pass
+    for bloque in re.findall(r"<\|tool_call_start\|>(.*?)<\|tool_call_end\|>", texto, re.S):
+        try:
+            arbol = ast.parse(bloque.strip(), mode="eval").body
+            for c in (arbol.elts if isinstance(arbol, ast.List) else [arbol]):
+                if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id in nombres:
+                    llamadas.append({"herramienta": c.func.id, "args": {k.arg: ast.literal_eval(k.value) for k in c.keywords}})
+        except (SyntaxError, ValueError):
+            pass
+    return llamadas
+
+
 def llamadas_de(resp, nombres):
     """Las llamadas de la respuesta; si el modelo la escribió como texto, se rescata (como GemmaCalls.kt)."""
     llamadas = [{"herramienta": c.name, "args": dict(c.arguments or {})} for c in (resp.tool_calls or [])]
+    if not llamadas:
+        llamadas = llamadas_texto(texto_de(resp), nombres)
     if not llamadas:
         rescatada = rescatar(texto_de(resp), nombres)
         if rescatada:
@@ -269,7 +301,7 @@ def enviar(conv, mensaje, resultados, nombres, max_rondas=4):
         resp = conv.send_message({"role": "tool", "content": contenido})
         tiempos.append(round(time.time() - t0, 2))
         pedidas = llamadas_de(resp, nombres)
-    texto = texto_de(resp)
+    texto = texto_visible(texto_de(resp))
     dicho = texto if texto or not llamadas else ultimo
     return llamadas, texto, dicho, tiempos
 
@@ -281,6 +313,8 @@ def crear_conversacion(engine, sistema, herramientas, args, max_salida):
         extra["constrained_decoding_config"] = litert_lm.ConstrainedDecodingConfig(enable=True)
     if args.pensar:
         extra["thinking_config"] = litert_lm.ThinkingConfig(enable_thinking=True, thinking_token_budget=args.presupuesto)
+    elif args.sin_pensar:
+        extra["thinking_config"] = litert_lm.ThinkingConfig(enable_thinking=False)
     return engine.create_conversation(
         system_message=sistema,
         tools=[herramienta(h) for h in herramientas],
@@ -552,6 +586,7 @@ def main():
     p.add_argument("--fichas", type=int, default=4096, help="tamaño de la memoria de la conversación")
     p.add_argument("--sin-restringir", dest="restringir", action="store_false")
     p.add_argument("--pensar", action="store_true")
+    p.add_argument("--sin-pensar", dest="sin_pensar", action="store_true", help="para modelos que piensan de serie (Qwen3)")
     p.add_argument("--presupuesto", type=int, default=-1, help="fichas máximas para pensar (-1 sin límite)")
     p.add_argument("--sin-casos", dest="casos", action="store_false")
     p.add_argument("--sin-pantallas", dest="pantallas", action="store_false")

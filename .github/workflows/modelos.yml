@@ -1,0 +1,101 @@
+name: modelos
+
+# Compara otros modelos pequeños con Gemma 4 E2B en las mismas órdenes en español (la mitad de los casos
+# del banco, sin pantallas), en el procesador del servidor: aciertos y tiempos. Se lanza subiendo cambios a
+# la rama claude/modelos; el informe queda en la rama modelos-out.
+on:
+  push:
+    branches: ['claude/modelos']
+  workflow_dispatch:
+
+jobs:
+  banco:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: gemma-4-E2B
+            url: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm
+            opciones: ''
+          - nombre: qwen3-0.6B
+            url: https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm
+            opciones: '--sin-restringir --sin-pensar'
+          - nombre: lfm2.5-1.2B
+            url: https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct/resolve/main/LFM2.5-1.2B-Instruct_int8.litertlm
+            opciones: '--sin-restringir'
+          - nombre: lfm2.5-230M
+            url: https://huggingface.co/litert-community/LFM2.5-230M/resolve/main/LFM2.5-230M_int8.litertlm
+            opciones: '--sin-restringir'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Descargar el modelo
+        run: |
+          mkdir -p ~/modelos
+          curl -sSfL --retry 3 -o ~/modelos/modelo.litertlm "${{ matrix.url }}"
+          ls -la ~/modelos
+          sha256sum ~/modelos/modelo.litertlm
+
+      - name: Preparar LiteRT-LM
+        run: pip install --quiet "litert-lm-api==0.18.1"
+
+      - name: Probar
+        run: |
+          mkdir -p /tmp/out
+          python3 tools/cerebro/banco.py --modelo ~/modelos/modelo.litertlm --salida /tmp/out --parte 1/2 --sin-pantallas ${{ matrix.opciones }} 2>&1 | tee /tmp/out/registro.txt || true
+          rm -rf /tmp/out/.cache
+          echo "${{ matrix.nombre }}" > /tmp/out/nombre.txt
+
+      - name: Guardar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: modelo-${{ matrix.nombre }}
+          path: /tmp/out
+          retention-days: 3
+
+  informe:
+    needs: banco
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/partes
+
+      - name: Publicar en la rama modelos-out
+        run: |
+          mkdir -p /tmp/out
+          {
+            echo "# Otros modelos frente a Gemma 4 E2B"
+            echo
+            echo "Mitad de los casos del banco (conversación), en el procesador del servidor (4 hilos)."
+            echo
+            for d in /tmp/partes/*/; do
+              n=$(cat "$d/nombre.txt" 2>/dev/null || basename "$d")
+              echo "## $n"
+              echo
+              if [ -f "$d/informe.md" ]; then sed -n '1,12p' "$d/informe.md" | grep -vE '^# |^$'; else echo "Sin informe (mira el registro)."; tail -5 "$d/registro.txt" 2>/dev/null; fi
+              echo
+            done
+          } > /tmp/out/informe.md
+          for d in /tmp/partes/*/; do n=$(cat "$d/nombre.txt" 2>/dev/null || basename "$d"); cp "$d/informe.md" "/tmp/out/informe-$n.md" 2>/dev/null || true; cp "$d/registro.txt" "/tmp/out/registro-$n.txt" 2>/dev/null || true; done
+          echo "sha=${GITHUB_SHA}" > /tmp/out/status.txt
+          git config user.name "monso-ci"
+          git config user.email "monso-ci@users.noreply.github.com"
+          git checkout --orphan modelos-out
+          git rm -rf --cached . > /dev/null
+          cp /tmp/out/* .
+          git add -f status.txt informe*.md registro-*.txt
+          git commit -q -m "Modelos ${GITHUB_RUN_NUMBER} (${GITHUB_SHA})"
+          git push -f origin modelos-out
