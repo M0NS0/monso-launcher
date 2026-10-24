@@ -228,6 +228,7 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
                 val removed = previous?.let { (ph, pm, _) -> DeviceActions.dismissAlarm(context, ph, pm).also { ok -> if (ok) Thread.sleep(500) } }
                 if (!DeviceActions.setAlarm(context, h, m, a.argString("etiqueta"))) return ToolOutput("La app de reloj no ha aceptado la alarma.", true)
                 lastAlarm = Triple(h, m, System.currentTimeMillis())
+                if (removed == true) leaveClock()
                 val time = "%d:%02d".format(h, m)
                 val before = previous?.let { (ph, pm, _) -> "%d:%02d".format(ph, pm) }
                 when {
@@ -418,6 +419,22 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             "${start.format(day)} · $time · ${e.title}" + (e.location?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
         }
         return ToolOutput(lines.joinToString("\n"))
+    }
+
+    /**
+     * Al quitar una alarma, el Reloj se abre encima de lo que hubiera: se cierra para volver a donde estabas
+     * (necesita el servicio de accesibilidad; si no, el Reloj se queda a la vista).
+     */
+    private suspend fun leaveClock() {
+        val service = MonsoAccessibility.instance ?: return
+        repeat(8) {
+            kotlinx.coroutines.delay(250)
+            if (MonsoAccessibility.foreground.value.orEmpty().contains("clock")) {
+                kotlinx.coroutines.delay(300)
+                service.goBack()
+                return
+            }
+        }
     }
 
     /** «a las 7 y media», «18:15»… (o, por compatibilidad, hora y minutos como números). */

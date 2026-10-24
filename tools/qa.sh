@@ -248,7 +248,7 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
     ask_monso "pon%suna%salarma%sa%slas%s7%sy%smedia" "7:30" 18-cerebro-alarma
     ask_monso "mejor%sa%slas%s8" "8:00" 18b-cerebro-alarma-cambio
     # Estas sí pasan por el modelo (las de antes son órdenes claras que Monso hace al momento).
-    ask_monso "cual%ses%sla%scapital%sde%sfrancia" "Par" 18c-cerebro-pregunta
+    ask_monso "cual%ses%sla%scapital%sde%sfrancia" "París" 18c-cerebro-pregunta
     ask_monso "recuerdame%sdentro%sde%sdiez%sminutos%ssacar%sla%sropa" "recordar" 18d-cerebro-recordatorio
     if has_text "comprar pan"; then echo "OK: el objetivo aparece en el inicio"; else echo "AVISO: el objetivo no aparece en el inicio"; fi
     # En el Reloj: la de las 8:00 puesta y la de las 7:30, quitada (apagada).
