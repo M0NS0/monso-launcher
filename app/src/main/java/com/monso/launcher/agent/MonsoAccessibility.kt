@@ -293,7 +293,16 @@ class MonsoAccessibility : AccessibilityService() {
             node.getBoundsInScreen(r)
             val kind = kindOf(node)
             val parts = ArrayList<String>()
-            if (node.isPassword) {
+            if (!coords && node.isEditable) {
+                // Para el cerebro del móvil, claro y corto: si el campo está vacío o qué tiene escrito.
+                val empty = text.isEmpty() || node.isShowingHintText
+                val shownHint = hint.ifEmpty { if (node.isShowingHintText) text else "" }
+                lines += when {
+                    node.isPassword -> "[$id] campo de contraseña"
+                    empty -> "[$id] campo vacío" + if (shownHint.isNotEmpty()) " {" + shownHint.take(50) + "}" else ""
+                    else -> "[$id] campo con «" + text.take(90).replace('\n', ' ') + "»"
+                }
+            } else if (node.isPassword) {
                 parts += "contraseña"
             } else {
                 if (text.isNotEmpty()) parts += "«" + text.take(90).replace('\n', ' ') + "»"
@@ -311,7 +320,9 @@ class MonsoAccessibility : AccessibilityService() {
             val x = (r.exactCenterX() * scale).roundToInt()
             val y = (r.exactCenterY() * scale).roundToInt()
             val where = if (coords) " @$x,$y" else ""
-            lines += "[$id] $kind ${parts.joinToString(" ")} ${if (actions.isEmpty()) "" else actions.joinToString(",")}$where".replace("  ", " ").trimEnd()
+            if (coords || !node.isEditable) {
+                lines += "[$id] $kind ${parts.joinToString(" ")} ${if (actions.isEmpty()) "" else actions.joinToString(",")}$where".replace("  ", " ").trimEnd()
+            }
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue

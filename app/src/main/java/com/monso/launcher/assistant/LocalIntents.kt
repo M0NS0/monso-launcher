@@ -12,7 +12,11 @@ import java.time.LocalDateTime
  */
 object LocalIntents {
 
-    class Match(val fastPath: Boolean, val call: Part.Call?, val answer: String? = null)
+    /**
+     * [fastPath]: se hace al momento con cualquier IA. [strong]: orden clara y sencilla que, con el
+     * cerebro del móvil, también se hace al momento (más rápido y sin margen de error).
+     */
+    class Match(val fastPath: Boolean, val call: Part.Call?, val answer: String? = null, val strong: Boolean = false)
 
     private fun call(name: String, vararg args: Pair<String, Any?>): Part.Call = Part.Call(
         id = "local_" + System.nanoTime(),
@@ -46,6 +50,9 @@ object LocalIntents {
             if (isApp(name)) return Match(true, call("abrir_app", "app" to name))
         }
         if (q.split(' ').size <= 3 && isApp(q)) return Match(true, call("abrir_app", "app" to q))
+
+        // ---- claras: al momento también con el cerebro del móvil
+        strong(q)?.let { return it }
 
         // ---- solo sin IA
         Regex("^(?:escribele|escribe|mandale|manda|enviale|envia|dile)\\s+(?:un\\s+(?:mensaje|whatsapp|sms)\\s+)?a\\s+(\\S+(?:\\s+\\S+)?)\\s+(?:que\\s+|diciendo\\s+)(.+)$").find(q)?.let { m ->
@@ -103,6 +110,41 @@ object LocalIntents {
         if (q.contains("cuanto he usado") || q.contains("uso del movil") || q.contains("tiempo de pantalla")) return Match(false, call("uso_del_movil"))
         Regex("^(?:busca|buscar|googlea)\\s+(.+)$").find(q)?.let { m -> return Match(false, call("buscar_en_internet", "consulta" to m.groupValues[1])) }
         Regex("^(?:llevame|como llego|navega)\\s+(?:a|al|hasta)\\s+(.+)$").find(q)?.let { m -> return Match(false, call("navegar", "destino" to m.groupValues[1])) }
+        return null
+    }
+
+    /** Una sola orden, sin «y luego…» ni otra petición encadenada. */
+    private fun simple(q: String): Boolean =
+        !Regex("\\by (?!media\\b|cuarto\\b|\\d)|\\b(luego|despues|tambien|ademas)\\b").containsMatchIn(q)
+
+    private fun strong(q: String): Match? {
+        if (!simple(q)) return null
+        Regex("^(?:(?:pon|ponme|crea|programa|activa)\\s+)?(?:una |la |otra )?alarma(?:\\s+(.*))?$|^despiertame(?:\\s+(.*))?$").find(q)?.let { m ->
+            val rest = m.groupValues[1].ifEmpty { m.groupValues[2] }
+            if (rest.isBlank()) return Match(false, null, "¿A qué hora pongo la alarma?", strong = true)
+            val (h, min) = SpanishWhen.timeOfDay(rest) ?: return null
+            return Match(false, call("poner_alarma", "hora" to h, "minutos" to min), strong = true)
+        }
+        Regex("^(?:(?:pon|ponme|crea|activa)\\s+)?(?:un )?temporizador\\s+(?:de\\s+)?(.+)$").find(q)?.let { m ->
+            val seconds = SpanishWhen.duration(m.groupValues[1]) ?: return null
+            val label = Regex("\\bpara (?:el |la |los |las )?(.+)$").find(m.groupValues[1])?.groupValues?.get(1)
+            return Match(false, call("poner_temporizador", "segundos" to seconds, "etiqueta" to label), strong = true)
+        }
+        if (Regex("^(?:pausa|para|quita|deten|apaga)(?: la)? musica$|^pausa$|^pausala$").containsMatchIn(q)) {
+            return Match(false, call("musica", "accion" to "pausar"), strong = true)
+        }
+        if (Regex("^(?:pon |reproduce |ponme )?(?:la )?siguiente(?: cancion)?$|^pasa(?: de)? cancion$").containsMatchIn(q)) {
+            return Match(false, call("musica", "accion" to "siguiente"), strong = true)
+        }
+        if (Regex("^(?:pon |vuelve a )?(?:la )?cancion anterior$|^anterior$").containsMatchIn(q)) {
+            return Match(false, call("musica", "accion" to "anterior"), strong = true)
+        }
+        if (Regex("^(?:pon|ponme|reproduce)(?: algo de| la| un poco de)? musica$|^(?:sigue|continua) con la musica$").containsMatchIn(q)) {
+            return Match(false, call("musica", "accion" to "reproducir"), strong = true)
+        }
+        Regex("^(sube|baja)(?: el)? volumen$").find(q)?.let { m ->
+            return Match(false, call("volumen", "accion" to if (m.groupValues[1] == "sube") "subir" else "bajar"), strong = true)
+        }
         return null
     }
 

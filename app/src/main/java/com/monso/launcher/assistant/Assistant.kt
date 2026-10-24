@@ -181,10 +181,17 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         val cfg = graph.config.current.ai
         val provider = provider(cfg)
         val local = LocalIntents.match(query) { name -> graph.findApp(name) != null }
-        if (local != null && (local.fastPath || provider == null)) {
-            local.answer?.let { return it }
-            val call = local.call ?: return "No te he entendido."
-            return runLocalCall(id, call)
+        val onDevice = LocalBrain.isLocal(provider)
+        if (local != null && (local.fastPath || provider == null || (onDevice && local.strong))) {
+            val answer = local.answer ?: local.call?.let { runLocalCall(id, it) } ?: "No te he entendido."
+            // Con el cerebro del móvil queda en la conversación, para que entienda lo que venga después
+            // («mejor a las 7 y media»).
+            if (onDevice && local.strong) {
+                lastAsk = System.currentTimeMillis()
+                history += Message(Role.User, listOf(Part.Text(query)))
+                history += Message(Role.Assistant, listOf(Part.Text(answer)))
+            }
+            return answer
         }
         if (provider == null) {
             if (cfg.provider == "local") {
@@ -216,6 +223,15 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         val text = if (local) withContext(Dispatchers.IO) { withLocalContext(query) } else query
         history += Message(Role.User, listOf(Part.Text(text)))
         val allTools = availableTools()
+        // Con el cerebro del móvil, los mensajes solo se envían con palabras que ha dicho el usuario
+        // (o tras confirmarlos): un modelo pequeño a veces se los inventa.
+        tools.strictMessages = local
+        tools.userSaid = listOf(query) + history.asReversed().asSequence()
+            .filter { it.role == Role.User && it.parts.all { p -> p is Part.Text } }
+            .drop(1).take(2)
+            .map { m -> m.parts.joinToString(" ") { (it as Part.Text).text }.substringAfter("Petición: ") }
+            .toList()
+        var lastResults: List<Part.Result> = emptyList()
         // La primera vez (o tras un rato sin usarlo) el cerebro del móvil tarda unos segundos en cargarse.
         val waking = local && !graph.brain.loaded
         if (waking) addStep(id, "Despierto el cerebro del móvil")
@@ -225,7 +241,8 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             if (waking && round == 0) endStep(id, true)
             history += Message(Role.Assistant, reply.parts)
             val calls = reply.calls
-            if (calls.isEmpty()) return reply.text.ifBlank { "Hecho." }
+            // Si tras usar herramientas no dice nada, se cuenta lo que han hecho («Alarma puesta a las 7:00.»).
+            if (calls.isEmpty()) return reply.text.ifBlank { lastResults.joinToString(" ") { it.content }.ifBlank { "Hecho." } }
             val results = ArrayList<Part>()
             for (call in calls) {
                 val label = tools.describe(call)
@@ -241,6 +258,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
                 results += Part.Result(call.id, call.name, out.text, isError = out.error)
             }
             history += Message(Role.User, results)
+            lastResults = results.filterIsInstance<Part.Result>()
         }
         return "Lo dejo aquí: me estaba costando terminarlo en pocos pasos."
     }

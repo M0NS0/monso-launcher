@@ -234,23 +234,42 @@ def rescatar(texto, nombres):
 
 # ------------------------------------------------------------------ ejecución
 
-def enviar(conv, mensaje, resultados, max_rondas=4):
-    """Manda un mensaje y responde a las herramientas que pida, hasta que conteste con texto."""
-    llamadas, tiempos, rondas = [], [], 0
+def texto_de(resp) -> str:
+    return ("".join(str(c) for c in resp.contents) if resp.contents else "").strip()
+
+
+def llamadas_de(resp, nombres):
+    """Las llamadas de la respuesta; si el modelo la escribió como texto, se rescata (como GemmaCalls.kt)."""
+    llamadas = [{"herramienta": c.name, "args": dict(c.arguments or {})} for c in (resp.tool_calls or [])]
+    if not llamadas:
+        rescatada = rescatar(texto_de(resp), nombres)
+        if rescatada:
+            llamadas = [rescatada]
+    return llamadas
+
+
+def enviar(conv, mensaje, resultados, nombres, max_rondas=4):
+    """Manda un mensaje y responde a las herramientas que pida, hasta que conteste con texto.
+    Como en la app, si tras usar herramientas no dice nada, se dice el resultado de la última."""
+    llamadas, tiempos, rondas, ultimo = [], [], 0, ""
     t0 = time.time()
     resp = conv.send_message(mensaje)
     tiempos.append(round(time.time() - t0, 2))
-    while resp.tool_calls and rondas < max_rondas:
+    pedidas = llamadas_de(resp, nombres)
+    while pedidas and rondas < max_rondas:
         rondas += 1
         contenido = []
-        for c in resp.tool_calls:
-            llamadas.append({"herramienta": c.name, "args": dict(c.arguments or {})})
-            contenido.append({"type": "tool_response", "name": c.name, "response": {"resultado": resultados.get(c.name, "Hecho.")}})
+        for c in pedidas:
+            llamadas.append(c)
+            ultimo = resultados.get(c["herramienta"], "Hecho.")
+            contenido.append({"type": "tool_response", "name": c["herramienta"], "response": {"resultado": ultimo}})
         t0 = time.time()
         resp = conv.send_message({"role": "tool", "content": contenido})
         tiempos.append(round(time.time() - t0, 2))
-    texto = "".join(str(c) for c in resp.contents) if resp.contents else ""
-    return llamadas, texto.strip(), tiempos
+        pedidas = llamadas_de(resp, nombres)
+    texto = texto_de(resp)
+    dicho = texto if texto or not llamadas else ultimo
+    return llamadas, texto, dicho, tiempos
 
 
 def crear_conversacion(engine, sistema, herramientas, args, max_salida):
@@ -259,7 +278,7 @@ def crear_conversacion(engine, sistema, herramientas, args, max_salida):
     if args.restringir:
         extra["constrained_decoding_config"] = litert_lm.ConstrainedDecodingConfig(enable=True)
     if args.pensar:
-        extra["thinking_config"] = litert_lm.ThinkingConfig(enable_thinking=True)
+        extra["thinking_config"] = litert_lm.ThinkingConfig(enable_thinking=True, thinking_token_budget=args.presupuesto)
     return engine.create_conversation(
         system_message=sistema,
         tools=[herramienta(h) for h in herramientas],
@@ -274,6 +293,7 @@ def probar_casos(engine, args, salida):
     datos = json.loads((AQUI / "casos.json").read_text(encoding="utf-8"))
     sistema = (ACTIVOS / "sistema.txt").read_text(encoding="utf-8").strip()
     herramientas = json.loads((ACTIVOS / "herramientas.json").read_text(encoding="utf-8"))
+    nombres = {h["name"] for h in herramientas}
     ctx_base = datos["contexto"]
     resultados = []
     for i, caso in enumerate(datos["casos"]):
@@ -289,12 +309,14 @@ def probar_casos(engine, args, salida):
                 for n, turno in enumerate(caso["turnos"]):
                     ctx = turno.get("contexto", ctx_base if n == 0 else None)
                     mensaje = peticion(turno["usuario"], ctx)
-                    llamadas, texto, tiempos = enviar(conv, mensaje, turno.get("resultados", {}))
-                    ok, por_que = evaluar_turno(turno["espera"], llamadas, texto)
+                    llamadas, texto, dicho, tiempos = enviar(conv, mensaje, turno.get("resultados", {}), nombres)
+                    ok, por_que = evaluar_turno(turno["espera"], llamadas, dicho)
+                    if ok and llamadas and not texto:
+                        por_que = "(dice el resultado de la herramienta)"
                     print(f"    {'OK ' if ok else 'MAL'} {turno['usuario']!r} → {llamadas} «{texto[:90]}» {por_que} {tiempos}", flush=True)
                     r["turnos"].append({
                         "usuario": turno["usuario"], "ok": ok, "por_que": por_que,
-                        "llamadas": llamadas, "texto": texto, "tiempos": tiempos,
+                        "llamadas": llamadas, "texto": texto or dicho, "tiempos": tiempos,
                         "fichas": fichas(conv),
                     })
             r["segundos"] = round(time.time() - t0, 1)
@@ -346,7 +368,7 @@ def probar_pantallas(engine, args, salida):
     herramientas = json.loads((ACTIVOS / "pantalla_herramientas.json").read_text(encoding="utf-8"))
     nombres = {h["name"] for h in herramientas}
     modo_json = args.pantalla_modo == "json"
-    variante = ("JSON" if modo_json else "herramientas") + (" + pensar" if args.pensar else "")
+    variante = ("JSON" if modo_json else "herramientas") + (f" + pensar ({args.presupuesto})" if args.pensar else "")
     resultados = []
     for caso in datos["casos"]:
         if args.solo and caso["id"] not in args.solo:
@@ -493,6 +515,7 @@ def main():
     p.add_argument("--fichas", type=int, default=4096, help="tamaño de la memoria de la conversación")
     p.add_argument("--sin-restringir", dest="restringir", action="store_false")
     p.add_argument("--pensar", action="store_true")
+    p.add_argument("--presupuesto", type=int, default=-1, help="fichas máximas para pensar (-1 sin límite)")
     p.add_argument("--sin-casos", dest="casos", action="store_false")
     p.add_argument("--sin-pantallas", dest="pantallas", action="store_false")
     p.add_argument("--pantalla-modo", choices=["herramientas", "json"], default="herramientas")

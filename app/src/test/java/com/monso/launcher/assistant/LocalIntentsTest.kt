@@ -33,4 +33,41 @@ class LocalIntentsTest {
         val m = match("pon una alarma a las 6 y cuarto de la tarde")!!
         assertEquals("poner_alarma", m.call!!.name)
     }
+
+    private fun JsonObjectArgs(m: LocalIntents.Match) = m.call!!.args
+
+    @Test
+    fun ordenesClaras() {
+        val alarma = match("pon una alarma a las seis y cuarto de la tarde")!!
+        assertTrue(alarma.strong)
+        assertEquals("poner_alarma", alarma.call!!.name)
+        assertEquals("18", JsonObjectArgs(alarma)["hora"].toString())
+        assertEquals("15", JsonObjectArgs(alarma)["minutos"].toString())
+
+        val despierta = match("despiértame mañana a las 7")!!
+        assertTrue(despierta.strong)
+        assertEquals("7", JsonObjectArgs(despierta)["hora"].toString())
+
+        val sinHora = match("pon una alarma")!!
+        assertTrue(sinHora.strong)
+        assertNull(sinHora.call)
+        assertTrue(sinHora.answer!!.contains("hora"))
+
+        val temporizador = match("pon un temporizador de diez minutos para la pasta")!!
+        assertTrue(temporizador.strong)
+        assertEquals("600", JsonObjectArgs(temporizador)["segundos"].toString())
+        assertEquals("\"pasta\"", JsonObjectArgs(temporizador)["etiqueta"].toString())
+
+        assertEquals("\"pausar\"", JsonObjectArgs(match("para la música")!!)["accion"].toString())
+        assertEquals("\"reproducir\"", JsonObjectArgs(match("pon algo de música")!!)["accion"].toString())
+        assertEquals("\"siguiente\"", JsonObjectArgs(match("siguiente canción")!!)["accion"].toString())
+    }
+
+    @Test
+    fun loCompuestoNoEsClaro() {
+        val m = match("pon una alarma a las 7 y llama a mamá")
+        assertTrue(m == null || !m.strong)
+        val relativa = match("pon una alarma dentro de 20 minutos")
+        assertTrue(relativa == null || !relativa.strong)
+    }
 }

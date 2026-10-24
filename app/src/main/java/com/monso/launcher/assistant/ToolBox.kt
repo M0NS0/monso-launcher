@@ -38,6 +38,37 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
     /** Números de aviso que ve la IA → clave real de la notificación. */
     private val notifIds = HashMap<Int, String>()
 
+    /** Con el cerebro del móvil: los mensajes tienen que salir de lo que ha dicho el usuario. */
+    @Volatile var strictMessages = false
+
+    /** Lo último que ha dicho el usuario (lo de ahora primero), para comprobar los mensajes. */
+    @Volatile var userSaid: List<String> = emptyList()
+
+    /** Mensaje pendiente de confirmar («¿le digo «…»?»). */
+    private var pendingText: String? = null
+
+    /**
+     * null si se puede enviar; si no, la pregunta para confirmarlo. Si el usuario acaba de decir «sí»
+     * a ese mismo texto, se envía.
+     */
+    private fun checkMessage(to: String, text: String): String? {
+        if (!strictMessages) return null
+        val wanted = contentWords(text)
+        if (wanted.isEmpty()) return null
+        val said = contentWords(userSaid.joinToString(" "))
+        if (wanted.count { it in said } * 2 >= wanted.size) return null
+        val now = LocalSearch.normalize(userSaid.firstOrNull().orEmpty())
+        if (pendingText == LocalSearch.normalize(text) && Regex("^(si|vale|venga|dale|claro|envialo|mandalo|ok|de acuerdo|perfecto|correcto|eso)\\b").containsMatchIn(now)) {
+            pendingText = null
+            return null
+        }
+        pendingText = LocalSearch.normalize(text)
+        return "No lo he enviado: el usuario no ha dicho ese texto. Pregúntale si quiere que le diga a $to «$text»."
+    }
+
+    private fun contentWords(text: String): Set<String> =
+        LocalSearch.normalize(text).split(Regex("[^a-z0-9ñ]+")).filter { it.length >= 3 && it !in STOPWORDS }.toSet()
+
     /** Las herramientas, compartidas con el banco de pruebas del cerebro (assets/cerebro/herramientas.json). */
     val definitions: List<Tool> by lazy { BrainAssets.tools(context, BrainAssets.TOOLS) }
 
@@ -150,6 +181,7 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             "responder_aviso" -> {
                 val item = notifByNumber(a.argInt("aviso")) ?: return ToolOutput("Ese aviso ya no está.", true)
                 val text = a.argString("texto") ?: return ToolOutput("Falta el texto.", true)
+                checkMessage(item.title, text)?.let { return ToolOutput(it, true) }
                 if (item.reply == null) return ToolOutput("Ese aviso no deja responder desde fuera de la app.", true)
                 if (NotificationsHub.reply(context, item, text)) ToolOutput("Respondido a ${item.title}.") else ToolOutput("La app no ha aceptado la respuesta.", true)
             }
@@ -285,6 +317,7 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
 
     private suspend fun sendMessage(who: String, text: String, app: String): ToolOutput {
         if (who.isBlank() || text.isBlank()) return ToolOutput("Faltan el contacto o el texto.", true)
+        checkMessage(who, text)?.let { return ToolOutput(it, true) }
         val q = LocalSearch.normalize(who)
         // Si esa persona tiene un aviso al que se puede responder, es lo más rápido y no abre nada.
         if (app != "sms") {
@@ -472,6 +505,12 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
 
     companion object {
         const val SCREEN_TOOL = "controlar_pantalla"
+
+        private val STOPWORDS = setOf(
+            "que", "los", "las", "una", "uno", "unos", "unas", "del", "por", "para", "con", "sin", "pero", "como", "muy",
+            "hola", "dile", "decirle", "mandale", "escribele", "enviale", "contestale", "respondele", "mensaje", "whatsapp", "sms",
+            "ella", "ellos", "este", "esta", "eso", "esto", "ese", "esa", "mas", "les", "nos", "tus", "sus", "mis",
+        )
 
         /** Herramientas que solo funcionan con el servicio de accesibilidad de Monso activo. */
         val NEEDS_ACCESSIBILITY = setOf(SCREEN_TOOL, "leer_pantalla", "accion_sistema")

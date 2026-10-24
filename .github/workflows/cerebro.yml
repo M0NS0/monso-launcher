@@ -21,8 +21,8 @@ jobs:
           - '--parte 1/2 --sin-pantallas'
           - '--parte 2/2 --sin-pantallas'
           - '--sin-casos'
+          - '--sin-casos --pensar --presupuesto 256'
           - '--sin-casos --pensar'
-          - '--sin-casos --pantalla-modo json'
     steps:
       - uses: actions/checkout@v4
 

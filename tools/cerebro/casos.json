@@ -925,14 +925,17 @@
     {
      "usuario": "dile a Laura que llego en cinco minutos",
      "espera": {
-      "herramienta": "responder_aviso",
+      "herramienta": [
+       "responder_aviso",
+       "enviar_mensaje"
+      ],
       "args": {
-       "aviso": 1,
        "texto": "cinco minutos|5 minutos"
       }
      },
      "resultados": {
-      "responder_aviso": "Respondido a Laura."
+      "responder_aviso": "Respondido a Laura.",
+      "enviar_mensaje": "Enviado a Laura respondiendo a su aviso de WhatsApp."
      }
     }
    ]

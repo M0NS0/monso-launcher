@@ -15,6 +15,7 @@ import com.google.ai.edge.litertlm.MessageCallback
 import com.google.ai.edge.litertlm.ModelInfo
 import com.google.ai.edge.litertlm.OpenApiTool
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.ThinkingConfig
 import com.google.ai.edge.litertlm.ToolCall
 import com.monso.launcher.ai.AiException
 import com.monso.launcher.ai.AiProvider
@@ -112,14 +113,15 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    suspend fun complete(system: String, messages: List<Message>, tools: List<Tool>, maxTokens: Int): Reply {
+    /** [thinking]: si no es null, piensa antes de responder con ese máximo de fichas (más lento, más acertado). */
+    suspend fun complete(system: String, messages: List<Message>, tools: List<Tool>, maxTokens: Int, thinking: Int? = null): Reply {
         if (messages.isEmpty()) return Reply(emptyList(), null)
         idle?.cancel()
         try {
             return lock.withLock {
                 withContext(worker) {
                     val e = ensureEngine()
-                    val key = keyOf(system, tools)
+                    val key = keyOf(system, tools) + (thinking?.let { "|piensa$it" } ?: "")
                     val existing = chats[key]
                     val fits = existing != null && !existing.dirty &&
                         messages.size == existing.sent.size + 1 && messages.subList(0, existing.sent.size) == existing.sent &&
@@ -128,9 +130,9 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                         existing
                     } else {
                         if (existing != null) closeChat(key)
-                        newChat(e, key, system, tools, trim(messages.dropLast(1)), prefill = false)
+                        newChat(e, key, system, tools, trim(messages.dropLast(1)), prefill = false, thinking = thinking)
                     }
-                    val reply = send(chatNow, toLite(messages.last()), maxTokens)
+                    val reply = send(chatNow, toLite(messages.last()), maxTokens + (thinking ?: 0))
                     chatNow.sent = messages + Message(Role.Assistant, reply.parts)
                     reply
                 }
@@ -214,7 +216,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
     }
 
     @OptIn(ExperimentalApi::class)
-    private fun config(system: String, tools: List<Tool>, history: List<Message>, prefill: Boolean): ConversationConfig {
+    private fun config(system: String, tools: List<Tool>, history: List<Message>, prefill: Boolean, thinking: Int? = null): ConversationConfig {
         // Obliga al modelo a escribir llamadas a herramientas válidas (nombres y datos que existen).
         ExperimentalFlags.enableConversationConstrainedDecoding = true
         return ConversationConfig(
@@ -224,6 +226,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
             samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
             automaticToolCalling = false,
             prefillPrefaceOnInit = prefill,
+            thinkingConfig = thinking?.let { ThinkingConfig(enableThinking = true, thinkingTokenBudget = it) },
         )
     }
 
@@ -268,15 +271,15 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    private fun newChat(e: Engine, key: String, system: String, tools: List<Tool>, history: List<Message>, prefill: Boolean): Chat {
+    private fun newChat(e: Engine, key: String, system: String, tools: List<Tool>, history: List<Message>, prefill: Boolean, thinking: Int? = null): Chat {
         while (chats.size >= MAX_CHATS) closeChat(chats.keys.first())
         val conversation = try {
-            e.createConversation(config(system, tools, history, prefill))
+            e.createConversation(config(system, tools, history, prefill, thinking))
         } catch (first: Exception) {
             // Por si el motor no admite otra conversación a la vez: se cierran las demás y se reintenta.
             if (chats.isEmpty()) throw first
             chats.keys.toList().forEach { closeChat(it) }
-            e.createConversation(config(system, tools, history, prefill))
+            e.createConversation(config(system, tools, history, prefill, thinking))
         }
         return Chat(conversation, key, history, tools.map { it.name }.toSet()).also { chats[key] = it }
     }
@@ -386,8 +389,9 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
 
     private class Provider(private val brain: LocalBrain) : AiProvider {
         override val name = "Monso en el móvil"
+        /** model «pensar:256» pide pensar antes de responder (lo usa el agente que maneja apps). */
         override suspend fun complete(system: String, messages: List<Message>, tools: List<Tool>, model: String, maxTokens: Int): Reply =
-            brain.complete(system, messages, tools, maxTokens)
+            brain.complete(system, messages, tools, maxTokens, model.takeIf { it.startsWith(THINK) }?.removePrefix(THINK)?.toIntOrNull())
         override suspend fun models(): List<String> = listOf(BrainModel.FILE_NAME)
     }
 
@@ -405,5 +409,8 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         private const val SPECULATIVE = false
 
         fun isLocal(provider: AiProvider?): Boolean = provider is Provider
+
+        /** Prefijo del «modelo» para pedir que piense: «pensar:256». */
+        const val THINK = "pensar:"
     }
 }
