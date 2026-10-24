@@ -167,6 +167,60 @@ adb shell input keyevent KEYCODE_HOME
 sleep 3
 shot 14-inicio-escuchando
 
+# ---------- Cerebro del móvil (Gemma 4 con LiteRT-LM) ----------
+# El modelo no se descarga en el emulador: se copia el mismo archivo (comprobado) y se le marca como listo.
+ask_monso() {  # $1 texto para «input text» (%s = espacio), $2 texto esperado en la respuesta, $3 nombre de la captura
+  adb shell input swipe 540 1900 540 900 500
+  sleep 5
+  adb shell input text "$1"
+  sleep 3
+  tap_text "Pedírselo a Monso"
+  local ok=no
+  for _ in $(seq 1 60); do
+    sleep 5
+    if has_text "$2"; then ok=yes; break; fi
+  done
+  shot "$3"
+  if [ "$ok" = yes ]; then echo "OK: cerebro responde ($3)"; else echo "FALLO: el cerebro no responde «$2» ($3)"; fi
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+}
+if [ -n "${QA_MODELO:-}" ] && [ -f "${QA_MODELO}" ]; then
+  echo "Cerebro: copiando el modelo al emulador…"
+  DIR=/sdcard/Android/data/$PKG/files/cerebro
+  adb shell mkdir -p "$DIR"
+  adb push "$QA_MODELO" "$DIR/gemma-4-E2B-it.litertlm" > /dev/null 2>&1 && echo "modelo copiado"
+  adb shell "printf %s 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c > $DIR/gemma-4-E2B-it.litertlm.ok"
+  adb shell ls -la "$DIR" > "$OUT/cerebro-archivos.txt" 2>&1
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+  adb shell input swipe 540 600 540 600 1200
+  sleep 4
+  tap_text "Monso"
+  sleep 3
+  tap_text "En el móvil"
+  sleep 5
+  shot 15-cerebro-ajustes
+  if has_text "Listo"; then echo "OK: cerebro listo en los ajustes"; else echo "AVISO: el cerebro no aparece listo"; fi
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+  ask_monso "pon%suna%salarma%sa%slas%s7%sy%smedia" "7:30" 16-cerebro-alarma
+  ask_monso "cuanta%sbateria%sme%squeda" "bater" 17-cerebro-bateria
+  ask_monso "anade%sa%smis%sobjetivos%scomprar%span" "pan" 18-cerebro-objetivo
+  adb shell input swipe 540 600 540 600 1200
+  sleep 4
+  tap_text "Monso"
+  sleep 4
+  shot 19-cerebro-estado
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+  adb logcat -d | grep -iE "MonsoCerebro|litert|tflite|liblitertlm|UnsatisfiedLink" | tail -200 > "$OUT/cerebro-logcat.txt" || true
+fi
+
 adb shell dumpsys accessibility | grep -iE "monso|Bound services|Enabled services" > "$OUT/accesibilidad.txt" || true
 adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky|percentile" > "$OUT/fluidez.txt" || true
 adb logcat -d > "$OUT/logcat.txt"

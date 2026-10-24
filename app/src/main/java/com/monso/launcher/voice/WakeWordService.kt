@@ -1,6 +1,7 @@
 package com.monso.launcher.voice
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -295,6 +296,12 @@ class WakeWordService : Service() {
             getSystemService(VibratorManager::class.java)?.defaultVibrator
                 ?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
         }
+        // Encima de otra app y con el móvil desbloqueado, la conversación empieza en una burbuja,
+        // sin tapar lo que estás usando (este servicio mantiene el micrófono disponible).
+        if (bubbleAllowed()) {
+            if (command != null) graph.talk.ask(command) else graph.talk.listen()
+            return
+        }
         val intent = Intent(this, AssistActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(AssistActivity.EXTRA_VOICE, command == null)
@@ -320,6 +327,14 @@ class WakeWordService : Service() {
                 .build()
             runCatching { NotificationManagerCompat.from(this).notify(TAP_NOTIFICATION_ID, n) }
         }
+    }
+
+    private fun bubbleAllowed(): Boolean {
+        if (!graph.config.current.ai.wakeBubble || !MonsoAccessibility.running.value || !screenOn) return false
+        if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return false
+        val front = MonsoAccessibility.foreground.value ?: return false
+        // En la pantalla de inicio de Monso se abre Monso entero.
+        return front != packageName
     }
 
     @SuppressLint("MissingPermission")

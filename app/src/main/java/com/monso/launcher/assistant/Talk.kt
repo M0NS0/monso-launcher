@@ -132,6 +132,8 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         stateFlow.value = TalkState(error = message)
         TalkService.stop(app)
         refreshBubble()
+        // Si fallaba escuchando desde la burbuja (sin Monso a la vista), se abre Monso para intentarlo ahí.
+        if (!silent && graph.assistant.visibleUis == 0) openMonso(voice = true)
     }
 
     /** El asistente ha terminado algo que se le pidió por voz: lo dice y, si toca, vuelve a escuchar. */
@@ -194,9 +196,13 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         service.showTalk(text, listening = s.phase == TalkPhase.Listening, onOpen = { openMonso() }, onStop = { stop() })
     }
 
-    private fun openMonso() {
+    private fun openMonso(voice: Boolean = false) {
         runCatching {
-            app.startActivity(Intent(app, AssistActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            app.startActivity(
+                Intent(app, AssistActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(AssistActivity.EXTRA_VOICE, voice),
+            )
         }
     }
 

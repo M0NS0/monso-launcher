@@ -53,6 +53,8 @@ data class AiConfig(
     val wakeScreenOff: Boolean = false,
     /** Cómo suena «Oye Monso» con tu voz, aprendido al enseñárselo (huellas fonéticas). */
     val wakeLearned: List<String> = emptyList(),
+    /** Al oír «Oye Monso» encima de otra app, contestar en una burbuja sin taparla (en vez de abrir Monso). */
+    val wakeBubble: Boolean = true,
     /** Conversación seguida: tras contestar por voz, vuelve a escuchar hasta que le das las gracias o callas. */
     val conversation: Boolean = true,
     /** Descargar el cerebro del móvil también con datos móviles (si no, solo con wifi). */

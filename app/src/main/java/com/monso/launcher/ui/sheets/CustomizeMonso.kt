@@ -406,6 +406,11 @@ private fun WakeWordSection(vm: LauncherViewModel, ai: AiConfig, tick: Int, acce
                 PermissionLine("Micrófono", "Para oír la frase", false) { host?.askPermissions(arrayOf(Manifest.permission.RECORD_AUDIO)) }
             }
             ToggleRow("También con la pantalla apagada", ai.wakeScreenOff, "Te oye con el móvil en reposo, pero gasta bastante más batería") { vm.setWakeScreenOff(it) }
+            ToggleRow(
+                "En otras apps, contestar en una burbuja",
+                ai.wakeBubble,
+                "Sin tapar lo que estás usando (necesita el servicio de accesibilidad). Si lo apagas, se abre Monso entero.",
+            ) { v -> vm.update { it.copy(ai = it.ai.copy(wakeBubble = v)) } }
             PermissionLine("Batería sin restricciones", "Para que el ahorro de batería no lo cierre", battery) { DeviceActions.openBatterySettings(context) }
             if (!accessibility) {
                 T(

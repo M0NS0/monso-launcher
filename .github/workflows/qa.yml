@@ -9,11 +9,17 @@ on:
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+
+      # El emulador lleva dentro el modelo del cerebro (2,6 GB): se quita software que no se usa.
+      - name: Hacer sitio en el disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
 
       - uses: actions/setup-java@v4
         with:
@@ -52,6 +58,32 @@ jobs:
             echo "QA_APK=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
           fi
 
+      - name: Librerías del APK
+        run: |
+          mkdir -p qa-out
+          unzip -l "$QA_APK" | grep -E "lib/|assets/cerebro" > qa-out/apk-libs.txt || true
+          ls -la "$QA_APK" >> qa-out/apk-libs.txt
+
+      # El cerebro del móvil: el mismo modelo que descarga la app, guardado entre ejecuciones.
+      - name: Modelo guardado
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/modelos
+          key: gemma-4-E2B-it-181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+
+      - name: Descargar el modelo
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/modelos
+          curl -sSfL --retry 3 -o ~/modelos/gemma.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm
+          echo "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c  $HOME/modelos/gemma.litertlm" | sha256sum -c
+          echo "QA_MODELO=$HOME/modelos/gemma.litertlm" >> "$GITHUB_ENV"
+
+      - name: Usar el modelo guardado
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: echo "QA_MODELO=$HOME/modelos/gemma.litertlm" >> "$GITHUB_ENV"
+
       - name: Habilitar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -65,6 +97,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          ram-size: 6144M
+          disk-size: 12G
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash tools/qa.sh

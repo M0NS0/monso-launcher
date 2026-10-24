@@ -119,7 +119,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                         messages.size == existing.sent.size + 1 && messages.subList(0, existing.sent.size) == existing.sent &&
                         existing.conversation.getTokenCount() < MAX_TOKENS * 3 / 4
                     val chatNow = if (fits) {
-                        existing!!
+                        existing
                     } else {
                         if (existing != null) closeChat(key)
                         newChat(e, key, system, tools, trim(messages.dropLast(1)), prefill = false)
