@@ -1,0 +1,34 @@
+name: modelo
+
+# Huella del modelo de voz que descarga la app, para comprobarlo en el móvil antes de usarlo.
+on:
+  push:
+    branches: ['claude/modelo']
+  workflow_dispatch:
+
+jobs:
+  huella:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar y medir
+        run: |
+          mkdir -p /tmp/out
+          curl -sSfL -o /tmp/modelo.zip https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip
+          sha256sum /tmp/modelo.zip | cut -d' ' -f1 > /tmp/out/sha256.txt
+          stat -c %s /tmp/modelo.zip > /tmp/out/bytes.txt
+          unzip -l /tmp/modelo.zip > /tmp/out/contenido.txt
+          echo "sha=${GITHUB_SHA}" > /tmp/out/status.txt
+      - name: Publicar en la rama modelo-out
+        run: |
+          git config user.name "monso-ci"
+          git config user.email "monso-ci@users.noreply.github.com"
+          git checkout --orphan modelo-out
+          git rm -rf --cached . > /dev/null
+          cp /tmp/out/* .
+          git add -f status.txt sha256.txt bytes.txt contenido.txt
+          git commit -q -m "Huella del modelo (${GITHUB_SHA})"
+          git push -f origin modelo-out
