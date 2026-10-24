@@ -163,6 +163,8 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
         PermissionLine("Micrófono", "Para hablarle a Monso", mic) { host?.askPermissions(arrayOf(Manifest.permission.RECORD_AUDIO)) }
     }
 
+    WakeWordSection(vm, ai, tick, accessibility)
+
     Section("Resumen de avisos") {
         ToggleRow("Resumir mis avisos con IA", ai.summary, "Arriba, en una o dos frases. Nunca incluye apps protegidas.") { v -> set { it.copy(summary = v) } }
     }
@@ -231,8 +233,6 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
             }
         }
     }
-
-    WakeWordSection(vm, ai, tick, accessibility)
 
     Section("Apps protegidas") {
         T(
