@@ -22,8 +22,6 @@ import traceback
 import unicodedata
 from pathlib import Path
 
-import litert_lm
-
 RAIZ = Path(__file__).resolve().parents[2]
 ACTIVOS = RAIZ / "app/src/main/assets/cerebro"
 AQUI = Path(__file__).resolve().parent
@@ -34,17 +32,22 @@ def normalizar(texto) -> str:
     return "".join(c for c in t if unicodedata.category(c) != "Mn")
 
 
-class Herramienta(litert_lm.Tool):
+def lrt():
+    """LiteRT-LM solo hace falta para probar; para juntar informes no."""
+    import litert_lm
+    return litert_lm
+
+
+def herramienta(spec):
     """Una herramienta de la app: el modelo la ve, pero el banco la «ejecuta» con respuestas fijas."""
+    class Herramienta(lrt().Tool):
+        def get_tool_description(self):
+            return {"type": "function", "function": spec}
 
-    def __init__(self, spec):
-        self.spec = spec
+        def execute(self, param):
+            raise RuntimeError("En el banco las herramientas se responden a mano.")
 
-    def get_tool_description(self):
-        return {"type": "function", "function": self.spec}
-
-    def execute(self, param):
-        raise RuntimeError("En el banco las herramientas se responden a mano.")
+    return Herramienta()
 
 
 def bloque_contexto(ctx) -> str:
@@ -194,6 +197,7 @@ def enviar(conv, mensaje, resultados, max_rondas=4):
 
 
 def crear_conversacion(engine, sistema, herramientas, args, max_salida):
+    litert_lm = lrt()
     extra = {}
     if args.restringir:
         extra["constrained_decoding_config"] = litert_lm.ConstrainedDecodingConfig(enable=True)
@@ -201,7 +205,7 @@ def crear_conversacion(engine, sistema, herramientas, args, max_salida):
         extra["thinking_config"] = litert_lm.ThinkingConfig(enable_thinking=True)
     return engine.create_conversation(
         system_message=sistema,
-        tools=[Herramienta(h) for h in herramientas],
+        tools=[herramienta(h) for h in herramientas],
         automatic_tool_calling=False,
         sampler_config=litert_lm.SamplerConfig(top_k=1, top_p=1.0, temperature=0.0),
         max_output_tokens=max_salida,
@@ -381,6 +385,7 @@ def main():
         p.error("falta --modelo")
     args.parte = tuple(map(int, args.parte.split("/"))) if args.parte else None
 
+    litert_lm = lrt()
     litert_lm.set_min_log_severity(litert_lm.LogSeverity.ERROR)
     cache = salida / ".cache"
     cache.mkdir(exist_ok=True)  # LiteRT-LM exige que exista
