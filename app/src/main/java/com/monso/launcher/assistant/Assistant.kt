@@ -183,6 +183,8 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         val local = LocalIntents.match(query) { name -> graph.findApp(name) != null }
         val onDevice = LocalBrain.isLocal(provider)
         if (local != null && (local.fastPath || provider == null || (onDevice && local.strong))) {
+            // Las herramientas miran lo último dicho («mejor a las 8» cambia la alarma de antes).
+            tools.userSaid = listOf(query) + tools.userSaid.take(2)
             val answer = local.answer ?: local.call?.let { runLocalCall(id, it) } ?: "No te he entendido."
             // Con el cerebro del móvil queda en la conversación, para que entienda lo que venga después
             // («mejor a las 7 y media»).
@@ -307,7 +309,13 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             appendLine("Actúas con las herramientas directamente, sin pedir confirmación, porque el usuario te ha dado libertad total salvo para pagar.")
             appendLine()
             appendLine("Ahora: $date (zona ${ZoneId.systemDefault().id}).")
-            weather?.let { appendLine("Tiempo: ${it.temp}°, ${weatherLabel(it.code).lowercase()}; máx ${it.max}°, mín ${it.min}°" + (it.place?.let { p -> " en $p" } ?: "") + ".") }
+            weather?.let {
+                appendLine(
+                    "Tiempo: ${it.temp}°, ${weatherLabel(it.code).lowercase()}; máx ${it.max}°, mín ${it.min}°" +
+                        (it.rain?.let { r -> ", $r % de probabilidad de lluvia hoy" } ?: "") + (it.place?.let { p -> " en $p" } ?: "") + ".",
+                )
+                it.tomorrow?.let { t -> appendLine("Mañana: ${weatherLabel(t.code).lowercase().ifBlank { "sin datos" }}, de ${t.min}° a ${t.max}°" + (t.rain?.let { r -> ", $r % de lluvia" } ?: "") + ".") }
+            }
             if (space != null) appendLine("Espacio activo: ${space.name}" + if (graph.focus.isActive()) " (concentración en marcha)." else ".")
             appendLine("Espacios: ${c.spaces.joinToString { it.name }}.")
             if (goals.isEmpty()) appendLine("Objetivos de hoy: ninguno.") else appendLine("Objetivos de hoy: " + goals.joinToString("; ") { (if (it.done) "hecho: " else "pendiente: ") + it.text } + ".")
@@ -377,7 +385,10 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             val t = LocalDateTime.ofInstant(Instant.ofEpochMilli(e.begin), ZoneId.systemDefault())
             lines += "Próximo evento: " + t.format(DateTimeFormatter.ofPattern("EEEE d 'a las' HH:mm", spanish)) + ": ${e.title}."
         }
-        graph.weather.weather.value?.let { w -> lines += "Tiempo: ${w.temp}°, ${weatherLabel(w.code).lowercase()} (máx. ${w.max}°, mín. ${w.min}°)." }
+        graph.weather.weather.value?.let { w ->
+            lines += "Tiempo: ${w.temp}°, ${weatherLabel(w.code).lowercase()} (máx. ${w.max}°, mín. ${w.min}°" +
+                (w.rain?.let { ", $it % de lluvia" } ?: "") + ")."
+        }
         MediaHub.now.value?.let { m ->
             lines += "Suena: «${m.title}»" + (if (m.artist.isNotBlank()) " de ${m.artist}" else "") + (if (m.playing) "" else " (en pausa)") + "."
         }

@@ -543,7 +543,7 @@
   },
   {
     "name": "el_tiempo",
-    "description": "Dice el tiempo que hace ahora y la previsión de hoy.",
+    "description": "Dice el tiempo que hace ahora y la previsión de hoy y de mañana, con la probabilidad de lluvia y si conviene paraguas.",
     "parameters": {
       "type": "object",
       "properties": {}

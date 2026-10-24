@@ -12,3 +12,7 @@ captures/
 *.keystore
 *.p12
 keystore.properties
+
+# Python
+__pycache__/
+*.pyc

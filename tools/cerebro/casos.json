@@ -664,7 +664,7 @@
       "o_texto": "nublado|lluvia|llover|llueva|no"
      },
      "resultados": {
-      "el_tiempo": "Ahora 17°, nublado. Hoy, máxima de 19° y mínima de 11°. (Madrid)"
+      "el_tiempo": "Ahora 17°, nublado. Hoy, máxima de 19° y mínima de 11°, con un 10 % de probabilidad de lluvia. No hace falta paraguas. Mañana, nubes y claros, de 12° a 21° y un 5 % de probabilidad de lluvia. (Madrid)"
      }
     }
    ]
@@ -828,13 +828,24 @@
       "herramienta": "el_tiempo"
      },
      "resultados": {
-      "el_tiempo": "Ahora 15°, lluvia ligera. Hoy, máxima de 17° y mínima de 10°. (Madrid)"
+      "el_tiempo": "Ahora 15°, lluvia. Hoy, máxima de 17° y mínima de 10°, con un 80 % de probabilidad de lluvia. Conviene llevar paraguas. Mañana, nubes y claros, de 9° a 18° y un 20 % de probabilidad de lluvia. (Madrid)"
      }
     },
     {
      "usuario": "¿y necesito paraguas?",
      "espera": {
-      "texto": "si|sí|paraguas|lluvia|llueve"
+      "texto": "paraguas|lluvia|llueve|llover",
+      "no_texto": "no necesitas|no hace falta|no te hace falta|no lo necesitas"
+     }
+    },
+    {
+     "usuario": "¿y mañana?",
+     "espera": {
+      "herramienta": "el_tiempo",
+      "o_texto": "nubes|claros|18|9 "
+     },
+     "resultados": {
+      "el_tiempo": "Ahora 15°, lluvia. Hoy, máxima de 17° y mínima de 10°, con un 80 % de probabilidad de lluvia. Conviene llevar paraguas. Mañana, nubes y claros, de 9° a 18° y un 20 % de probabilidad de lluvia. (Madrid)"
      }
     }
    ]

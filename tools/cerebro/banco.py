@@ -151,6 +151,8 @@ def evaluar_turno(espera, llamadas, texto) -> tuple[bool, str]:
             return False, "no pregunta lo que falta"
         if isinstance(espera.get("texto"), str) and not valor_ok(espera["texto"], texto):
             return False, f"no menciona {espera['texto']}"
+        if isinstance(espera.get("no_texto"), str) and valor_ok(espera["no_texto"], texto):
+            return False, f"dice lo contrario ({espera['no_texto']})"
         return True, ""
     esperadas = espera if isinstance(espera, list) else [espera]
     if not llamadas:

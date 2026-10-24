@@ -42,6 +42,20 @@ object DeviceActions {
         return SystemActions.start(context, intent)
     }
 
+    /**
+     * Quita (apaga) la alarma de esa hora. Depende de la app de reloj: el Reloj de Google lo hace solo;
+     * si no lo admite, devuelve false.
+     */
+    fun dismissAlarm(context: Context, hour: Int, minute: Int): Boolean {
+        // Sin EXTRA_IS_PM: la hora va de 0 a 23 y, con «PM» y una hora de más de 12, el Reloj lo rechaza.
+        val intent = Intent(AlarmClock.ACTION_DISMISS_ALARM)
+            .putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
+            .putExtra(AlarmClock.EXTRA_HOUR, hour.coerceIn(0, 23))
+            .putExtra(AlarmClock.EXTRA_MINUTES, minute.coerceIn(0, 59))
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        return SystemActions.start(context, intent)
+    }
+
     fun setTimer(context: Context, seconds: Int, label: String?): Boolean {
         val intent = Intent(AlarmClock.ACTION_SET_TIMER)
             .putExtra(AlarmClock.EXTRA_LENGTH, seconds.coerceIn(1, 86_399))

@@ -37,19 +37,20 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
 - **Cerebro en el móvil** (Personalizar › Monso › «En el móvil»):
   - Gemma 4 E2B de Google (licencia Apache 2.0) con LiteRT-LM 0.18.1, funcionando dentro del móvil: gratis, privado y sin conexión.
   - El archivo (2,6 GB) lo descarga el gestor de descargas de Android: sigue aunque se cierre Monso, se reanuda si se corta, espera al wifi salvo que se permitan los datos móviles, y se comprueba su huella SHA-256 antes de usarlo.
-  - Usa la GPU (OpenCL) y, si no puede, el procesador. Si el móvil se cerrase mientras carga con la GPU, la siguiente vez usa el procesador.
+  - Usa la GPU (OpenCL) y, si no puede, el procesador. Si el móvil se cerrase mientras carga con la GPU, o si falla pensando con ella, usa el procesador hasta la siguiente versión de Monso; si aun así falla, lo repite sin forzar el formato de las llamadas. En el emulador va siempre con el procesador.
   - Se carga al empezar a hablarle (lee las instrucciones mientras hablas) y deja libre la memoria a los 4 minutos sin uso o cuando Android la pide. La primera petición enseña «Despierto el cerebro del móvil».
   - Mantiene viva la conversación para no releer lo ya dicho (y otra para el agente que usa apps). El contexto del momento (fecha y hora, espacio, próximo evento, tiempo, música, app delante y avisos) va delante de la petición, solo cuando ha cambiado.
   - Solo puede pedir herramientas y datos que existen (decodificación restringida), y respuestas de una o dos frases. Si escribe la llamada a una herramienta como texto, Monso la rescata.
   - Las órdenes claras y sencillas se hacen al momento, sin pasar por el modelo (y quedan en la conversación): alarmas con hora, temporizadores, pausar, poner o pasar la música, subir o bajar el volumen, la linterna y abrir apps. «Pon una alarma» sin hora pregunta la hora.
   - Copia horas, fechas y duraciones tal como se dicen y Monso las convierte («a las 6 y cuarto de la tarde», «dentro de 20 minutos», «media hora», «el viernes»).
+  - El tiempo incluye la previsión de mañana, la probabilidad de lluvia y si conviene paraguas (lo decide Monso con los datos, no el modelo).
   - Si tras usar una herramienta no dice nada, Monso dice el resultado («Alarma puesta a las 7:00»).
   - Los mensajes solo se envían con lo que ha dicho el usuario: si el modelo se inventa el texto, Monso pregunta antes («¿le digo a Laura…?») y lo envía si dices que sí.
   - Pagos, Bizum y transferencias se rechazan siempre, antes de llegar al modelo.
   - Para usar otras apps ve una versión breve de la pantalla (hasta 70 elementos, sin coordenadas, con los campos «vacíos» o «con» su texto), la tarea y los pasos hechos, y piensa antes de cada paso; si se le acaba el margen pensando, decide sin pensar. Se para si repite lo mismo o falla tres veces seguidas.
   - El resumen de avisos con IA queda para Claude y Gemini (con el cerebro del móvil gastaría batería con cada aviso).
 - **Conversación por voz** (Personalizar › Monso › Voz › «Conversación seguida», encendida de serie):
-  - Tras contestar en voz alta, Monso vuelve a escuchar; recuerda lo dicho («pon una alarma a las 7» → «mejor a las 7 y media»).
+  - Tras contestar en voz alta, Monso vuelve a escuchar; recuerda lo dicho («pon una alarma a las 7» → «mejor a las 7 y media» cambia esa alarma en vez de poner otra; si la app de reloj no deja quitar la anterior, lo dice).
   - Termina al darle las gracias («gracias», «nada más», «ya está», «adiós»…), si te quedas callado, con «Terminar» en el aviso fijo o cerrando Monso a mano.
   - Mientras habla, baja el volumen de la música.
   - Si el móvil puede reconocer la voz por sí mismo, se usa ese reconocedor (sin internet); si no, el de Google.
@@ -100,7 +101,7 @@ Negro cálido #0B0B0A y superficies #141412 / #201F1C. Bordes #3A3832, texto #EF
   - `claude/voz` es el banco de pruebas de la frase: voces sintéticas en español (Piper) a varias velocidades y con ruido contra el mismo modelo; `tools/voz/evaluar.py` mide aciertos y falsas alarmas del detector.
   - Resultado del banco con la regla de la app: detecta el 85 % de los «Oye Monso» de las voces buenas, con un 3,3 % de falsas alarmas en frases hechas para confundirlo («Oye, Montse», «Oye, mozo», «Hoy en Monzón…»).
   - `claude/cerebro` es el banco del cerebro: Gemma 4 con LiteRT-LM en el procesador del servidor, con las mismas instrucciones y herramientas de la app, contra órdenes en español (`tools/cerebro/casos.json`, también conversaciones de varios turnos) y pantallas de apps (`tools/cerebro/pantallas.json`). Se reparte en tres máquinas a la vez y deja el informe en `cerebro-out`.
-  - La prueba en emulador va en dos máquinas: una con las pantallas y «Oye Monso» (`qa-out`) y otra que copia el modelo al emulador, elige «En el móvil» y le pide tres cosas por escrito: alarma, batería y un objetivo (`qa-cerebro-out`).
+  - La prueba en emulador va en dos máquinas: una con las pantallas y «Oye Monso» (`qa-out`) y otra que copia el modelo al emulador, elige «En el móvil» y le pide por escrito la batería, un objetivo, una alarma y después cambiarla («mejor a las 8»), y mira el Reloj (`qa-cerebro-out`). En el emulador el modelo va con el procesador y tarda unos dos minutos por petición; en el móvil, con la GPU, son segundos.
   - Resultado del banco (24 de octubre, Gemma 4 E2B): 54 de 59 turnos de conversación bien (92 %; los fallos que quedan, como «para la música» o «pon una alarma» sin hora, los resuelven las órdenes claras de la app). Usando otras apps, 9 de 13 pasos bien pensando antes de cada paso (6 de 13 sin pensar); los pasos de pago los para siempre la app.
 
 ## 6. Limitaciones conocidas

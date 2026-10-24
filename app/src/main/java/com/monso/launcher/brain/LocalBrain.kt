@@ -298,15 +298,24 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
 
                     override fun onError(throwable: Throwable) {
                         chat.dirty = true
-                        if (cont.isActive) cont.resumeWithException(AiException("El cerebro del móvil ha fallado: ${throwable.message ?: throwable.javaClass.simpleName}"))
+                        Log.w(TAG, "Error del motor", throwable)
+                        if (cont.isActive) cont.resumeWithException(AiException("El cerebro del móvil ha fallado (${short(throwable)})."))
                     }
                 },
                 maxOutputToken = maxTokens.coerceIn(32, MAX_OUTPUT),
             )
         } catch (e: Exception) {
             chat.dirty = true
-            if (cont.isActive) cont.resumeWithException(AiException("El cerebro del móvil ha fallado: ${e.message ?: e.javaClass.simpleName}"))
+            Log.w(TAG, "Error del motor", e)
+            if (cont.isActive) cont.resumeWithException(AiException("El cerebro del móvil ha fallado (${short(e)})."))
         }
+    }
+
+    /** Lo esencial de un error del motor, sin las rutas de su código («Status Code: 4» → «código 4»). */
+    private fun short(e: Throwable): String {
+        val text = e.message.orEmpty()
+        Regex("Status Code: (\\d+)").find(text)?.let { return "código " + it.groupValues[1] }
+        return text.lineSequence().firstOrNull()?.take(80)?.ifBlank { null } ?: e.javaClass.simpleName
     }
 
     private fun scheduleIdle() {

@@ -187,7 +187,12 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
     adb shell input swipe 540 1900 540 900 500
     sleep 5
     adb shell input text "$1"
-    sleep 3
+    # El emulador escribe despacio: se espera a que el campo tenga la frase entera.
+    local ultima="${1##*%s}"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      sleep 2
+      if has_text "${ultima}»"; then break; fi
+    done
     tap_text "Pedírselo a Monso"
     local ok=no t0=$SECONDS
     # Los errores de antes siguen en la lista: solo cuenta uno nuevo.
@@ -236,6 +241,29 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
     ask_monso "pon%suna%salarma%sa%slas%s7%sy%smedia" "7:30" 18-cerebro-alarma
     ask_monso "mejor%sa%slas%s8" "8:00" 18b-cerebro-alarma-cambio
     if has_text "comprar pan"; then echo "OK: el objetivo aparece en el inicio"; else echo "AVISO: el objetivo no aparece en el inicio"; fi
+    # En el Reloj: la de las 8:00 puesta y la de las 7:30, quitada (apagada).
+    adb shell am start -a android.intent.action.SHOW_ALARMS > /dev/null 2>&1
+    sleep 6
+    shot 20-reloj-alarmas
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    adb pull /sdcard/ui.xml "$OUT/reloj.xml" > /dev/null 2>&1
+    python3 - "$OUT/reloj.xml" <<'PY' || true
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+nodes = re.findall(r'<node [^>]*>', xml)
+def estado(hora):
+    # La hora y, después, el primer interruptor que la sigue en el árbol.
+    for i, n in enumerate(nodes):
+        if re.search(r'(text|content-desc)="%s' % re.escape(hora), n):
+            for m in nodes[i + 1:i + 25]:
+                if 'Switch' in m or 'checkable="true"' in m:
+                    return "encendida" if 'checked="true"' in m else "apagada"
+            return "sin interruptor"
+    return "no está"
+print("Reloj: 7:30 %s, 8:00 %s" % (estado("7:30"), estado("8:00")))
+PY
+    adb shell input keyevent KEYCODE_HOME
+    sleep 3
     adb shell input swipe 540 600 540 600 1200
     sleep 4
     tap_text "Monso"

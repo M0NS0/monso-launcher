@@ -14,7 +14,7 @@ import com.monso.launcher.data.AppGraph
 import com.monso.launcher.data.media.MediaHub
 import com.monso.launcher.data.notifications.NotifItem
 import com.monso.launcher.data.notifications.NotificationsHub
-import com.monso.launcher.data.weather.weatherLabel
+import com.monso.launcher.data.weather.weatherReport
 import com.monso.launcher.search.LocalSearch
 import com.monso.launcher.system.DeviceActions
 import com.monso.launcher.system.SystemActions
@@ -46,6 +46,9 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
 
     /** Mensaje pendiente de confirmar («¿le digo «…»?»). */
     private var pendingText: String? = null
+
+    /** La última alarma que ha puesto Monso (hora, minutos y cuándo la puso), por si el usuario la corrige. */
+    @Volatile private var lastAlarm: Triple<Int, Int, Long>? = null
 
     /**
      * null si se puede enviar; si no, la pregunta para confirmarlo. Si el usuario acaba de decir «sí»
@@ -198,7 +201,20 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             }
             "poner_alarma" -> {
                 val (h, m) = alarmTime(a) ?: return ToolOutput("No entiendo a qué hora; dímela como «a las 7 y media».", true)
-                if (DeviceActions.setAlarm(context, h, m, a.argString("etiqueta"))) ToolOutput("Alarma puesta a las %d:%02d.".format(h, m)) else ToolOutput("La app de reloj no ha aceptado la alarma.", true)
+                // «Pon una alarma a las 7» → «mejor a las 8»: se cambia la que acaba de poner, no se añade otra.
+                val previous = lastAlarm?.takeIf { (ph, pm, at) ->
+                    (ph != h || pm != m) && System.currentTimeMillis() - at < 15 * 60_000L && isCorrection(userSaid.firstOrNull())
+                }
+                val removed = previous?.let { (ph, pm, _) -> DeviceActions.dismissAlarm(context, ph, pm).also { ok -> if (ok) Thread.sleep(500) } }
+                if (!DeviceActions.setAlarm(context, h, m, a.argString("etiqueta"))) return ToolOutput("La app de reloj no ha aceptado la alarma.", true)
+                lastAlarm = Triple(h, m, System.currentTimeMillis())
+                val time = "%d:%02d".format(h, m)
+                val before = previous?.let { (ph, pm, _) -> "%d:%02d".format(ph, pm) }
+                when {
+                    before == null -> ToolOutput("Alarma puesta a las $time.")
+                    removed == true -> ToolOutput("Cambiada: la alarma de las $before pasa a las $time.")
+                    else -> ToolOutput("Alarma puesta a las $time. La de las $before sigue puesta: quítala en el Reloj si ya no la quieres.")
+                }
             }
             "poner_temporizador" -> {
                 val seconds = timerSeconds(a) ?: 0
@@ -280,7 +296,7 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             "el_tiempo" -> {
                 graph.weather.refresh(graph.config.current.weather)
                 val w = graph.weather.weather.value ?: return ToolOutput("No sé el tiempo ahora: revisa la ubicación en Personalizar › Inicio.", true)
-                ToolOutput("Ahora ${w.temp}°, ${weatherLabel(w.code).lowercase()}. Hoy, máxima de ${w.max}° y mínima de ${w.min}°." + (w.place?.let { " ($it)" } ?: ""))
+                ToolOutput(weatherReport(w))
             }
             "uso_del_movil" -> usage()
             "abrir_ajuste" -> {
@@ -511,6 +527,13 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             "hola", "dile", "decirle", "mandale", "escribele", "enviale", "contestale", "respondele", "mensaje", "whatsapp", "sms",
             "ella", "ellos", "este", "esta", "eso", "esto", "ese", "esa", "mas", "les", "nos", "tus", "sus", "mis",
         )
+
+        private val CORRECTION = Regex(
+            "\\b(mejor|cambia\\w*|cambiar\\w*|en vez de|en lugar de|mueve\\w*|mover\\w*|retrasa\\w*|adelanta\\w*|corrige\\w*|que sea)\\b|^no\\b",
+        )
+
+        /** «mejor a las 8», «no, a las 8», «cámbiala a las 8»: corrige lo que se acaba de pedir. */
+        fun isCorrection(text: String?): Boolean = text != null && CORRECTION.containsMatchIn(LocalSearch.normalize(text))
 
         /** Herramientas que solo funcionan con el servicio de accesibilidad de Monso activo. */
         val NEEDS_ACCESSIBILITY = setOf(SCREEN_TOOL, "leer_pantalla", "accion_sistema")
