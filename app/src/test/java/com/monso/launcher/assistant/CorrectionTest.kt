@@ -18,4 +18,14 @@ class CorrectionTest {
             assertFalse(t.toString(), ToolBox.isCorrection(t))
         }
     }
+
+    @Test
+    fun buscarEnInternet() {
+        for (t in listOf("busca un restaurante italiano", "¿cómo quedó el partido del Madrid?", "noticias de hoy", "¿cuánto cuesta un iPhone?", "míralo en internet")) {
+            assertTrue(t, ToolBox.wantsWebSearch(t))
+        }
+        for (t in listOf("¿cuál es la capital de Francia?", "¿cuántos centímetros tiene un metro?", "cuéntame un chiste", null)) {
+            assertFalse(t.toString(), ToolBox.wantsWebSearch(t))
+        }
+    }
 }

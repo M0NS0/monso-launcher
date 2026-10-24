@@ -258,6 +258,10 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             }
             "buscar_en_internet" -> {
                 val q = a.argString("consulta") ?: return ToolOutput("Falta qué buscar.", true)
+                // El cerebro del móvil a veces busca en internet lo que sabe contestar («¿cuál es la capital de Francia?»).
+                if (strictMessages && !wantsWebSearch(userSaid.firstOrNull())) {
+                    return ToolOutput("No lo busques en internet: contesta tú, en una frase, con lo que sepas.", true)
+                }
                 SystemActions.webSearch(context, q)
                 ToolOutput("Abierta la búsqueda.")
             }
@@ -427,10 +431,11 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
      */
     private suspend fun leaveClock() {
         val service = MonsoAccessibility.instance ?: return
-        repeat(8) {
+        repeat(24) {
             kotlinx.coroutines.delay(250)
-            if (MonsoAccessibility.foreground.value.orEmpty().contains("clock")) {
-                kotlinx.coroutines.delay(300)
+            val front = MonsoAccessibility.foreground.value.orEmpty() + " " + runCatching { service.rootInActiveWindow?.packageName }.getOrNull()
+            if (front.contains("clock")) {
+                kotlinx.coroutines.delay(400)
                 service.goBack()
                 return
             }
@@ -568,6 +573,14 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
         private val CORRECTION = Regex(
             "\\b(mejor|cambia\\w*|cambiar\\w*|en vez de|en lugar de|mueve\\w*|mover\\w*|retrasa\\w*|adelanta\\w*|corrige\\w*|que sea)\\b|^no\\b",
         )
+
+        private val WEB_SEARCH = Regex(
+            "\\b(busca\\w*|googlea\\w*|google|internet|en la web|navegador|noticias?|hoy|ayer|ultim[oa]s?|resultados?|partido|marcador|" +
+                "precio|cuesta|cotiza\\w*|gano|gana|juega|horario|abierto|cierra|estreno|cartelera)\\b",
+        )
+
+        /** Si el usuario quiere buscar en internet o pregunta algo de actualidad que el modelo no puede saber. */
+        fun wantsWebSearch(text: String?): Boolean = text != null && WEB_SEARCH.containsMatchIn(LocalSearch.normalize(text))
 
         /** «mejor a las 8», «no, a las 8», «cámbiala a las 8»: corrige lo que se acaba de pedir. */
         fun isCorrection(text: String?): Boolean = text != null && CORRECTION.containsMatchIn(LocalSearch.normalize(text))

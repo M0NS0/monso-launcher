@@ -219,6 +219,9 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
     adb shell input keyevent KEYCODE_BACK
     sleep 1
     adb shell input keyevent KEYCODE_BACK
+    sleep 1
+    # Por si se ha quedado delante otra app (el Reloj, el navegador…): de vuelta al inicio.
+    adb shell input keyevent KEYCODE_HOME
     sleep 2
   }
   if [ -n "${QA_MODELO:-}" ] && [ -f "${QA_MODELO}" ]; then
