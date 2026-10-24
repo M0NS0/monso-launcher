@@ -3,15 +3,12 @@ name: cerebro
 # Banco de pruebas del cerebro local de Monso: Gemma 4 E2B (el mismo archivo que descarga el móvil)
 # con las instrucciones y herramientas de la app. Se lanza subiendo cambios a la rama claude/cerebro;
 # el informe queda en la rama cerebro-out. Se reparte en tres máquinas a la vez para tardar menos.
-# Opciones extra del banco (p. ej. --pensar) en tools/cerebro/opciones.txt.
+# Opciones extra del banco (p. ej. --pensar) en tools/cerebro/opciones.txt; el modelo (E2B, el de la app,
+# o E4B, más grande) en tools/cerebro/modelo.txt.
 on:
   push:
     branches: ['claude/cerebro']
   workflow_dispatch:
-
-env:
-  MODELO_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm
-  MODELO_SHA: 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
 
 jobs:
   banco:
@@ -28,19 +25,31 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Elegir el modelo
+        run: |
+          if grep -qi "E4B" tools/cerebro/modelo.txt 2>/dev/null; then
+            echo "MODELO_URL=https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/2eee7ac325f20eb8c9ac1d0e972f7c84663062da/gemma-4-E4B-it.litertlm" >> "$GITHUB_ENV"
+            echo "MODELO_SHA=0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0" >> "$GITHUB_ENV"
+            echo "MODELO_NOMBRE=gemma-4-E4B-it" >> "$GITHUB_ENV"
+          else
+            echo "MODELO_URL=https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm" >> "$GITHUB_ENV"
+            echo "MODELO_SHA=181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c" >> "$GITHUB_ENV"
+            echo "MODELO_NOMBRE=gemma-4-E2B-it" >> "$GITHUB_ENV"
+          fi
+
       - name: Modelo guardado
         id: cache
         uses: actions/cache@v4
         with:
-          path: ~/modelos
-          key: gemma-4-E2B-it-${{ env.MODELO_SHA }}
+          path: ~/modelos/${{ env.MODELO_NOMBRE }}
+          key: ${{ env.MODELO_NOMBRE }}-${{ env.MODELO_SHA }}
 
       - name: Descargar el modelo
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          mkdir -p ~/modelos
-          curl -sSfL --retry 3 -o ~/modelos/gemma.litertlm "$MODELO_URL"
-          echo "$MODELO_SHA  $HOME/modelos/gemma.litertlm" | sha256sum -c
+          mkdir -p ~/modelos/$MODELO_NOMBRE
+          curl -sSfL --retry 3 -o ~/modelos/$MODELO_NOMBRE/$MODELO_NOMBRE.litertlm "$MODELO_URL"
+          echo "$MODELO_SHA  $HOME/modelos/$MODELO_NOMBRE/$MODELO_NOMBRE.litertlm" | sha256sum -c
 
       - name: Preparar LiteRT-LM
         run: pip install --quiet "litert-lm-api==0.18.1"
@@ -49,7 +58,7 @@ jobs:
         run: |
           mkdir -p /tmp/out
           OPCIONES=$(cat tools/cerebro/opciones.txt 2>/dev/null || true)
-          python3 tools/cerebro/banco.py --modelo ~/modelos/gemma.litertlm --salida /tmp/out ${{ matrix.parte }} $OPCIONES 2>&1 | tee /tmp/out/registro.txt
+          python3 tools/cerebro/banco.py --modelo ~/modelos/$MODELO_NOMBRE/$MODELO_NOMBRE.litertlm --salida /tmp/out ${{ matrix.parte }} $OPCIONES 2>&1 | tee /tmp/out/registro.txt
           rm -rf /tmp/out/.cache
 
       - name: Guardar la parte

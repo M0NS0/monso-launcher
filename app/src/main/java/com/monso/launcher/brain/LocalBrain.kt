@@ -75,7 +75,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
     private val worker = Dispatchers.IO.limitedParallelism(1)
     private val lock = Mutex()
     private val prefs = context.getSharedPreferences("cerebro", Context.MODE_PRIVATE)
-    private var engine: Engine? = null
+    @Volatile private var engine: Engine? = null
     /** Conversaciones vivas por instrucciones (la del asistente y la del agente que usa apps). */
     private val chats = LinkedHashMap<String, Chat>(4, 0.75f, true)
     private var idle: Job? = null

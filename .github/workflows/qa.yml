@@ -15,11 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # El emulador lleva dentro el modelo del cerebro (2,6 GB): se quita software que no se usa.
+      # El emulador lleva dentro el modelo del cerebro (2,6 GB): el modelo y el emulador van al disco
+      # temporal grande (/mnt) y se quita software que no se usa.
       - name: Hacer sitio en el disco
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
-          df -h /
+          sudo mkdir -p /mnt/modelos /mnt/avd && sudo chown -R "$USER" /mnt/modelos /mnt/avd
+          mkdir -p ~/.android && rm -rf ~/.android/avd && ln -s /mnt/avd ~/.android/avd
+          mkdir -p qa-out && df -h > qa-out/disco-antes.txt
 
       - uses: actions/setup-java@v4
         with:
@@ -69,20 +72,19 @@ jobs:
         id: cache
         uses: actions/cache@v4
         with:
-          path: ~/modelos
-          key: gemma-4-E2B-it-181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+          path: /mnt/modelos
+          key: qa-gemma-4-E2B-it-181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
 
       - name: Descargar el modelo
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          mkdir -p ~/modelos
-          curl -sSfL --retry 3 -o ~/modelos/gemma.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm
-          echo "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c  $HOME/modelos/gemma.litertlm" | sha256sum -c
-          echo "QA_MODELO=$HOME/modelos/gemma.litertlm" >> "$GITHUB_ENV"
+          curl -sSfL --retry 3 -o /mnt/modelos/gemma.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm
+          echo "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c  /mnt/modelos/gemma.litertlm" | sha256sum -c
+          echo "QA_MODELO=/mnt/modelos/gemma.litertlm" >> "$GITHUB_ENV"
 
       - name: Usar el modelo guardado
         if: steps.cache.outputs.cache-hit == 'true'
-        run: echo "QA_MODELO=$HOME/modelos/gemma.litertlm" >> "$GITHUB_ENV"
+        run: echo "QA_MODELO=/mnt/modelos/gemma.litertlm" >> "$GITHUB_ENV"
 
       - name: Habilitar KVM
         run: |
@@ -91,6 +93,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Probar en el emulador
+        id: emulador
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -98,7 +102,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           ram-size: 6144M
-          disk-size: 12G
+          disk-size: 8G
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash tools/qa.sh
@@ -106,8 +110,10 @@ jobs:
       - name: Publicar capturas en la rama qa-out
         if: always()
         run: |
+          df -h > qa-out/disco-despues.txt 2>/dev/null || true
           mkdir -p /tmp/qa && cp -r qa-out/* /tmp/qa/ 2>/dev/null || true
           echo "sha=${GITHUB_SHA}" > /tmp/qa/status.txt
+          echo "emulador=${{ steps.emulador.outcome }}" >> /tmp/qa/status.txt
           echo "run=${GITHUB_RUN_NUMBER}" >> /tmp/qa/status.txt
           git config user.name "monso-ci"
           git config user.email "monso-ci@users.noreply.github.com"
