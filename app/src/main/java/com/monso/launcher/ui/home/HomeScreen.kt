@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -79,6 +80,8 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
     var summaryExpanded by remember { mutableStateOf(false) }
     var alphaTop by remember { mutableFloatStateOf(0f) }
     var drag by remember { mutableStateOf<AlphaDrag?>(null) }
+    /** «Luego» en la pregunta de la mañana: vuelve a salir pasada media hora. */
+    var morningLaterUntil by remember { mutableLongStateOf(0L) }
     val popupBounds = remember { HashMap<String, Rect>() }
     val widgetBounds = remember { HashMap<Int, Rect>() }
     val coordinator = remember { GestureCoordinator() }
@@ -370,13 +373,14 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
         }
 
         val morning = cfg.wellbeing.morningPrompt && currentOverlay == Overlay.None && !cfg.goals.prompted &&
-            cfg.goals.day == LocalDate.now().toString() && LocalTime.now().hour in 5..13
+            cfg.goals.day == LocalDate.now().toString() && LocalTime.now().hour in 5..13 && now >= morningLaterUntil
         if (morning) {
             MorningPrompt(
                 goals = cfg.goals.items,
                 onAdd = { vm.addGoal(it) },
                 onToggle = { vm.toggleGoal(it.id) },
                 onDone = { vm.markGoalsPrompted() },
+                onLater = { morningLaterUntil = System.currentTimeMillis() + 30 * 60_000L },
             )
         }
 

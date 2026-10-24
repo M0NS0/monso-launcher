@@ -75,6 +75,12 @@ tap_text "Empezar"
 sleep 5
 adb shell cmd notification post -S bigtext -t "Laura" "prueba1" "¿Te viene bien a las 21:00? He reservado en el italiano" > /dev/null 2>&1 || true
 sleep 4
+# Por la mañana sale la pregunta de los objetivos del día: se captura y se responde.
+if has_text "Hoy no, gracias"; then
+  shot 02-manana
+  tap_text "Hoy no, gracias"
+  sleep 3
+fi
 shot 02-inicio
 
 # Abecedario: arrastrar por el borde derecho

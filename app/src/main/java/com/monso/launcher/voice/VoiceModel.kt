@@ -156,7 +156,7 @@ class VoiceModel(private val context: Context, private val scope: CoroutineScope
         const val URL_MODEL = "https://alphacephei.com/vosk/models/$NAME.zip"
         const val SIZE_MB = 39
 
-        /** Huella del zip oficial; si no coincide, no se usa. Vacía = sin comprobar. */
-        const val SHA256 = ""
+        /** Huella del zip oficial (39 817 833 bytes); si no coincide, no se usa. */
+        const val SHA256 = "09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f"
     }
 }

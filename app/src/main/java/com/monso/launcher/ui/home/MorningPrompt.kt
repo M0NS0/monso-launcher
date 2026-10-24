@@ -1,5 +1,6 @@
 package com.monso.launcher.ui.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,15 +51,17 @@ import com.monso.launcher.ui.theme.T
 /** Con el primer vistazo del día: «¿Qué quieres conseguir hoy?». */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MorningPrompt(goals: List<Goal>, onAdd: (String) -> Unit, onToggle: (Goal) -> Unit, onDone: () -> Unit) {
+fun MorningPrompt(goals: List<Goal>, onAdd: (String) -> Unit, onToggle: (Goal) -> Unit, onDone: () -> Unit, onLater: () -> Unit) {
     val c = LocalMonso.current
     val t = LocalMonsoType.current
     var text by remember { mutableStateOf("") }
+    // Tocar fuera o «atrás» lo deja para luego: si tienes prisa, no te bloquea el inicio.
+    BackHandler(onBack = onLater)
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.7f))
-            .clickable(interactionSource = null, indication = null) {}
+            .clickable(interactionSource = null, indication = null, onClick = onLater)
             .windowInsetsPadding(WindowInsets.systemBars)
             .imePadding(),
         contentAlignment = Alignment.BottomCenter,
@@ -69,6 +72,7 @@ fun MorningPrompt(goals: List<Goal>, onAdd: (String) -> Unit, onToggle: (Goal) -
                 .padding(16.dp)
                 .fillMaxWidth()
                 .clip(shape)
+                .clickable(interactionSource = null, indication = null) {}
                 .background(c.ink2)
                 .border(1.dp, c.line, shape)
                 .padding(22.dp),
