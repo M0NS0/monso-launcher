@@ -187,11 +187,13 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
     adb shell input swipe 540 1900 540 900 500
     sleep 5
     adb shell input text "$1"
-    # El emulador escribe despacio: se espera a que el campo tenga la frase entera.
+    # El emulador escribe muy despacio (unas pocas letras por segundo) y leer la pantalla mientras escribe
+    # corta la frase: primero se espera según lo larga que es y después se comprueba que está entera.
     local ultima="${1##*%s}"
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-      sleep 2
+    sleep $(( ${#1} / 2 + 4 ))
+    for _ in 1 2 3; do
       if has_text "${ultima}»"; then break; fi
+      sleep 6
     done
     tap_text "Pedírselo a Monso"
     local ok=no t0=$SECONDS
