@@ -11,6 +11,11 @@ import unicodedata
 from collections import Counter, defaultdict
 
 
+# Lo mismo que voice/WakePhrase en la app (CALL y NAME).
+LLAMADA = r"o[yl]?e|oy"
+NOMBRE = r"monso|monson|manso|mansos|mons|monsa|monto|marso|monja"
+
+
 def fonetica(palabra: str) -> str:
     s = unicodedata.normalize("NFD", palabra.lower())
     s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
@@ -119,8 +124,8 @@ def main():
         for nn, n in nombres.items():
             evaluar(f"{ln} + {nn}", detector(l, n), filas, usar_alternativas=True)
     print()
-    print("Detalle de la combinación elegida:")
-    elegido = detector(r"o[yl]?e|oy", r"m[oa]ns([oa]n?s?)?|mos[oa]")
+    print("Detalle de la combinación elegida (la de la app):")
+    elegido = detector(LLAMADA, NOMBRE)
     evaluar("elegido", elegido, filas, mostrar=True)
     evaluar("elegido + alternativas", elegido, filas, usar_alternativas=True, mostrar=True)
 

@@ -23,7 +23,7 @@ class WakePhraseTest {
 
     @Test
     fun reconoceLaFrase() {
-        listOf("oye manso", "oye monzón", "oye mons o", "oye mons", "oye monza", "oye mansos", "eh oye manso").forEach {
+        listOf("oye manso", "oye monzón", "oye mons o", "oye mons", "oye monza", "oye mansos", "eh oye manso", "oye monto", "olle monja").forEach {
             assertNotNull(it, heard(it))
         }
     }
@@ -47,6 +47,8 @@ class WakePhraseTest {
             "oye más o menos",
             "oye moisés",
             "oye moncho",
+            "oye mozo",
+            "oye mono",
             "manso como un cordero",
             "hoy no puedo",
             "el mono come plátanos",

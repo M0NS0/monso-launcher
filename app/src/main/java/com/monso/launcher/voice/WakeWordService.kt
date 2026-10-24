@@ -138,7 +138,10 @@ class WakeWordService : Service() {
             return
         }
         val recognizer = try {
-            Recognizer(model, RATE.toFloat()).apply { setWords(true) }
+            Recognizer(model, RATE.toFloat()).apply {
+                setWords(true)
+                setMaxAlternatives(ALTERNATIVES)
+            }
         } catch (t: Throwable) {
             runCatching { model.close() }
             fail("El reconocedor de voz no ha arrancado.")
@@ -267,11 +270,12 @@ class WakeWordService : Service() {
     }
 
     private fun heard(json: String): Boolean {
-        val utterance = WakePhrase.parse(json) ?: return false
-        if (utterance.words.isEmpty()) return false
+        val options = WakePhrase.parseAll(json).filter { it.words.isNotEmpty() }
+        val best = options.firstOrNull() ?: return false
         // Enseñándole la frase: se guarda la muestra y no se abre nada.
-        if (wake.onUtterance(utterance.text)) return false
-        val match = WakePhrase.find(utterance, graph.config.current.ai.wakeLearned) ?: return false
+        if (wake.onUtterance(best.text)) return false
+        val learned = graph.config.current.ai.wakeLearned
+        val match = options.firstNotNullOfOrNull { WakePhrase.find(it, learned) } ?: return false
         val now = SystemClock.elapsedRealtime()
         if (now < cooldownUntil) return false
         cooldownUntil = now + 4_000L
@@ -390,6 +394,8 @@ class WakeWordService : Service() {
         const val ACTION_TURN_OFF = "com.monso.launcher.voice.APAGAR"
         /** 2,5 s de sonido sin nada parecido a «oye» y se deja de reconocer hasta el siguiente silencio. */
         private const val MAX_CHUNKS_WITHOUT_CALL = 25
+        /** Lecturas que se miran de cada frase (ver tools/voz/evaluar.py). */
+        private const val ALTERNATIVES = 5
         private const val NOTIFICATION_ID = 7400
         private const val TAP_NOTIFICATION_ID = 7401
 
@@ -408,15 +414,18 @@ internal object WakePhrase {
     /** Lo que suena como «oye». */
     private val CALL = Regex("o[yl]?e|oy")
 
-    /** Lo que suena como «Monso», con hasta dos palabras pegadas («mons o» → «monso»). */
-    private val NAME = Regex("m[oa]ns([oa]n?s?)?|mos[oa]")
+    /**
+     * Cómo escribe el reconocedor «Monso» (ya en sonido, con hasta dos palabras pegadas:
+     * «mons o» → «monso»). «mozo» no está: sale a veces, pero «oye, mozo» se dice de verdad.
+     */
+    private val NAME = Regex("monso|monson|manso|mansos|mons|monsa|monto|marso|monja")
 
     /**
      * Lecturas que casi solo salen al decir «Monso» («monzón», «mons o»…). Con las que son
      * palabras corrientes («manso», «mozo») se abre Monso, pero no se hace la orden que venga
      * detrás sin volver a oírla: así una falsa alarma nunca llama ni escribe a nadie.
      */
-    private val STRONG_NAME = Regex("mons([oa]n?s?)?")
+    private val STRONG_NAME = Regex("monso|monson|mons|monsa")
     private const val MAX_NAME_WORDS = 2
 
     /** Confianza mínima de las palabras de la frase (0 a 1). */
@@ -429,9 +438,20 @@ internal object WakePhrase {
         val text: String get() = words.joinToString(" ")
     }
 
+    /**
+     * Lee un resultado del reconocedor: la mejor lectura primero y, si las hay, las alternativas
+     * (el reconocedor duda entre varias y «Monso» suele estar en alguna).
+     */
+    fun parseAll(json: String): List<Utterance> {
+        val result = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
+        val alternatives = result.optJSONArray("alternatives") ?: return listOfNotNull(parse(result))
+        return (0 until alternatives.length()).mapNotNull { i -> alternatives.optJSONObject(i)?.let(::parse) }
+    }
+
     /** Lee un resultado del reconocedor (JSON con «result» o «text»). */
-    fun parse(json: String): Utterance? {
-        val result = runCatching { JSONObject(json) }.getOrNull() ?: return null
+    fun parse(json: String): Utterance? = runCatching { JSONObject(json) }.getOrNull()?.let(::parse)
+
+    private fun parse(result: JSONObject): Utterance {
         val words = ArrayList<String>()
         val confs = ArrayList<Double>()
         val list = result.optJSONArray("result")
