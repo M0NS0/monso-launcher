@@ -13,6 +13,7 @@ import com.monso.launcher.ai.tool
 import com.monso.launcher.brain.BrainAssets
 import com.monso.launcher.brain.LocalBrain
 import com.monso.launcher.data.AppGraph
+import com.monso.launcher.search.LocalSearch
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 
@@ -115,11 +116,31 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
         var lastKey = ""
         var repeats = 0
         var failures = 0
+        var permissions = 0
         service.watchContent(true)
         try {
             for (step in 1..MAX_LOCAL_STEPS) {
                 val screen = service.readScreen(withImage = false, compact = true)
                 protectedStop(screen.packageName)?.let { return it }
+                // Un aviso de permiso del sistema se acepta sin preguntar al modelo, con lo mínimo para seguir
+                // («Solo esta vez» antes que «Mientras la app está en uso»).
+                if (screen.packageName in PERMISSION_APPS && permissions < 3) {
+                    val allow = allowChoice(screen.nodes.map { (it.text ?: it.contentDescription)?.toString().orEmpty() })
+                    if (allow != null) {
+                        val label = "Acepto el permiso («${screen.nodes[allow].text ?: screen.nodes[allow].contentDescription}»)"
+                        onStep(label)
+                        permissions++
+                        if (service.click(screen.nodes[allow])) {
+                            done += label
+                            service.waitForIdle()
+                            continue
+                        }
+                    }
+                }
+                // Con una contraseña delante no hay nada que hacer: iniciar sesión lo hace el usuario.
+                if (screen.nodes.any { it.isPassword }) {
+                    return Outcome(false, "Me he parado: ${graph.labelFor(screen.packageName).ifBlank { "la app" }} pide iniciar sesión, y eso lo haces tú.")
+                }
                 val message = buildString {
                     append("Tarea: ").append(task).append('\n')
                     append("Pasos hechos:\n")
@@ -293,6 +314,30 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
     private fun looksLikeSecret(text: String): Boolean = Regex("^\\d{4,8}$").matches(text.trim())
 
     companion object {
+        /** Las apps de Android (y de HyperOS) que preguntan por los permisos. */
+        private val PERMISSION_APPS = setOf(
+            "com.google.android.permissioncontroller",
+            "com.android.permissioncontroller",
+            "com.lbe.security.miui",
+        )
+
+        /** De más a menos prudente: lo justo para seguir con la tarea. */
+        private val ALLOW_ORDER = listOf(
+            Regex("^(?:solo esta vez|only this time)$"),
+            Regex("^(?!no )(?:permitir )?(?:solo )?mientras .*|^(?:allow )?(?:only )?while using( the app)?$"),
+            Regex("^(?:permitir|allow|aceptar|ok)$"),
+        )
+
+        /** El botón que acepta un aviso de permiso (por su posición en la lista), o null. */
+        fun allowChoice(labels: List<String>): Int? {
+            val normal = labels.map { LocalSearch.normalize(it).trim().trimEnd('.') }
+            for (choice in ALLOW_ORDER) {
+                val i = normal.indexOfFirst { it.isNotEmpty() && choice.matches(it) }
+                if (i >= 0) return i
+            }
+            return null
+        }
+
         private const val MAX_STEPS = 25
         private const val MAX_LOCAL_STEPS = 16
         /** Con el cerebro del móvil piensa cada paso sin límite propio (en el banco: 9 de 13 pasos bien, frente a 6 sin pensar)… */
