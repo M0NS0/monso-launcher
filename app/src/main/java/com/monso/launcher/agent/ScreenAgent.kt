@@ -137,9 +137,12 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
                         }
                     }
                 }
-                // Con una contraseña delante no hay nada que hacer: iniciar sesión lo hace el usuario.
-                if (screen.nodes.any { it.isPassword }) {
-                    return Outcome(false, "Me he parado: ${graph.labelFor(screen.packageName).ifBlank { "la app" }} pide iniciar sesión, y eso lo haces tú.")
+                // Con una contraseña delante no hay nada que hacer: iniciar sesión lo hace el usuario. (Al empezar,
+                // solo si es la app de la tarea: lo que hubiera delante puede no tener nada que ver.)
+                val appLabel = graph.labelFor(screen.packageName)
+                val inTaskApp = done.isNotEmpty() || (appLabel.isNotBlank() && LocalSearch.normalize(task).contains(LocalSearch.normalize(appLabel)))
+                if (inTaskApp && screen.nodes.any { it.isPassword }) {
+                    return Outcome(false, "Me he parado: ${appLabel.ifBlank { "la app" }} pide iniciar sesión, y eso lo haces tú.")
                 }
                 val message = buildString {
                     append("Tarea: ").append(task).append('\n')
