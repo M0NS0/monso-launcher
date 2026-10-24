@@ -113,7 +113,10 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    /** [thinking]: si no es null, piensa antes de responder con ese máximo de fichas (más lento, más acertado). */
+    /**
+     * [thinking]: si no es null, piensa antes de responder (más lento, más acertado), con ese máximo de
+     * fichas para pensar (-1: sin máximo propio, solo el de [maxTokens], que lo incluye).
+     */
     suspend fun complete(system: String, messages: List<Message>, tools: List<Tool>, maxTokens: Int, thinking: Int? = null): Reply {
         if (messages.isEmpty()) return Reply(emptyList(), null)
         idle?.cancel()
@@ -132,7 +135,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                         if (existing != null) closeChat(key)
                         newChat(e, key, system, tools, trim(messages.dropLast(1)), prefill = false, thinking = thinking)
                     }
-                    val reply = send(chatNow, toLite(messages.last()), maxTokens + (thinking ?: 0))
+                    val reply = send(chatNow, toLite(messages.last()), maxTokens)
                     chatNow.sent = messages + Message(Role.Assistant, reply.parts)
                     reply
                 }
@@ -398,7 +401,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
     companion object {
         private const val TAG = "MonsoCerebro"
         const val MAX_TOKENS = 8192
-        private const val MAX_OUTPUT = 512
+        private const val MAX_OUTPUT = 640
         private const val KEEP_MESSAGES = 12
         private const val MAX_CHATS = 2
         private const val CPU_THREADS = 4

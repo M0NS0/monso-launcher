@@ -126,7 +126,10 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
                     if (done.isEmpty()) append("ninguno\n") else done.takeLast(10).forEachIndexed { i, d -> append(i + 1).append(". ").append(d).append('\n') }
                     append("Pantalla actual:\n").append(screen.description)
                 }
-                val reply = provider.complete(system, listOf(Message(Role.User, listOf(Part.Text(message)))), tools, LocalBrain.THINK + AGENT_THINKING, 160)
+                val ask = listOf(Message(Role.User, listOf(Part.Text(message))))
+                // Piensa antes de cada paso (acierta bastante más); si se le acaba el margen pensando, decide sin pensar.
+                var reply = provider.complete(system, ask, tools, LocalBrain.THINK + AGENT_THINKING, AGENT_TOKENS)
+                if (reply.calls.isEmpty()) reply = provider.complete(system, ask, tools, "", 160)
                 val raw = reply.calls.firstOrNull()
                     ?: return Outcome(false, reply.text.ifBlank { "No he sabido cómo seguir en esta pantalla." })
                 // Las herramientas del cerebro llaman «elemento» al número; el resto del agente usa «id».
@@ -292,8 +295,10 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
     companion object {
         private const val MAX_STEPS = 25
         private const val MAX_LOCAL_STEPS = 16
-        /** Fichas para pensar cada paso con el cerebro del móvil: acierta más con un poco más de tiempo. */
-        private const val AGENT_THINKING = 256
+        /** Con el cerebro del móvil piensa cada paso sin límite propio (en el banco: 9 de 13 pasos bien, frente a 6 sin pensar)… */
+        private const val AGENT_THINKING = -1
+        /** …pero con un máximo de fichas por paso, pensamiento incluido. */
+        private const val AGENT_TOKENS = 600
         private const val PAY_STOP = "He llegado hasta el pago y me he parado: los pagos los confirmas tú."
         private val PAY = Regex(
             "\\b(pagar|pago|comprar|compra ahora|confirmar (el )?pedido|realizar (el )?pedido|tramitar (el )?pedido|finalizar (la )?compra|" +

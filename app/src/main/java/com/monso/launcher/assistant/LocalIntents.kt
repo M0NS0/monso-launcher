@@ -117,7 +117,14 @@ object LocalIntents {
     private fun simple(q: String): Boolean =
         !Regex("\\by (?!media\\b|cuarto\\b|\\d)|\\b(luego|despues|tambien|ademas)\\b").containsMatchIn(q)
 
-    private fun strong(q: String): Match? {
+    private fun strong(said: String): Match? {
+        // «Ahora pon algo de música», «vale, para la música por favor»…
+        var q = said.replace(Regex("[,;:¡!¿?.]"), " ").replace(Regex("\\s+"), " ").trim().replace(Regex("\\s+por favor$"), "")
+        while (true) {
+            val next = q.replace(Regex("^(ahora|oye|vale|venga|bueno|pues|y|monso)\\s+"), "")
+            if (next == q) break
+            q = next
+        }
         if (!simple(q)) return null
         Regex("^(?:(?:pon|ponme|crea|programa|activa)\\s+)?(?:una |la |otra )?alarma(?:\\s+(.*))?$|^despiertame(?:\\s+(.*))?$").find(q)?.let { m ->
             val rest = m.groupValues[1].ifEmpty { m.groupValues[2] }

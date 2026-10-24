@@ -61,6 +61,8 @@ class LocalIntentsTest {
         assertEquals("\"pausar\"", JsonObjectArgs(match("para la música")!!)["accion"].toString())
         assertEquals("\"reproducir\"", JsonObjectArgs(match("pon algo de música")!!)["accion"].toString())
         assertEquals("\"siguiente\"", JsonObjectArgs(match("siguiente canción")!!)["accion"].toString())
+        assertEquals("\"reproducir\"", JsonObjectArgs(match("Ahora pon algo de música, por favor")!!)["accion"].toString())
+        assertEquals("\"pausar\"", JsonObjectArgs(match("Vale, para la música")!!)["accion"].toString())
     }
 
     @Test
