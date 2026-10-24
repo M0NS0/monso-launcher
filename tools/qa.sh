@@ -94,7 +94,13 @@ sleep 3
 adb shell input swipe 540 1900 540 900 500
 sleep 5
 shot 04-monso
-if has_text "Busca o pide algo"; then echo "OK: Monso se abre deslizando hacia arriba"; else echo "FALLO: deslizar hacia arriba no abre Monso"; fi
+# Al abrirse, Monso pone el cursor en el buscador y sale el teclado (el cursor parpadeando
+# impide a uiautomator leer la pantalla, así que se mira el teclado).
+if adb shell dumpsys input_method | grep -qE "mInputShown=true|isInputViewShown=true|mIsInputViewShown=true"; then
+  echo "OK: Monso se abre deslizando hacia arriba"
+else
+  echo "FALLO: deslizar hacia arriba no abre Monso"
+fi
 # «%s» es un espacio para «input text»: esto escribe «18% de 240».
 adb shell input text "18%%sde%s240"
 sleep 4
@@ -145,10 +151,14 @@ tap_text "Monso"
 sleep 3
 for _ in 1 2 3 4 5 6 7 8; do
   if has_text "Activar «Oye Monso»"; then break; fi
-  adb shell input swipe 540 1900 540 900 400
+  # Despacio, para que la lista no siga deslizándose sola después.
+  adb shell input swipe 540 1900 540 1000 1500
   sleep 2
 done
+sleep 3
 tap_text "Activar «Oye Monso»"
+sleep 3
+shot 13a-oye-monso-activado
 for _ in $(seq 1 45); do
   sleep 4
   if has_text "Escuchando"; then echo "OK: «Oye Monso» escuchando"; break; fi

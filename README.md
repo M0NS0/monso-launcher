@@ -10,7 +10,8 @@ Negro y amarillo, pensado para ver lo importante de un vistazo y usar menos el m
 - **Abecedario** en el borde con efecto ola; al soltar sobre una app, se abre.
 - **Espacios** (Personal, Trabajo, Concentración), cada uno con sus favoritas, sus avisos y sus widgets.
   Se cambia deslizando con dos dedos.
-- **Monso, el asistente**: deslizando hacia arriba, con el botón de encendido o desde los ajustes rápidos.
+- **Monso, el asistente**: deslizando hacia arriba, con el botón de encendido, desde los ajustes rápidos
+  o diciendo «Oye Monso» (opcional; se reconoce dentro del móvil, sin enviar audio a nadie).
   Entiende texto y voz. Con IA (Claude o Gemini, con tu clave) hace casi cualquier cosa:
   mensajes, llamadas, alarmas, eventos, recordatorios, música, ajustes… y puede usar otras apps
   por ti tocando la pantalla. Nunca paga, no escribe contraseñas ni códigos y no toca apps de banca.
@@ -36,9 +37,15 @@ contiene ninguna. Sin ese secreto el código se compila igual, pero el APK sale 
    información de Monso, toca ⋮ y «Permitir ajustes restringidos».
 3. En Personalizar › Monso: elige la IA y pega tu clave, y activa el servicio de accesibilidad.
 4. En Personalizar › Bienestar: da acceso al uso y pon tus límites.
+5. Para «Oye Monso»: en Personalizar › Monso, actívalo (descarga el modelo de voz, 39 MB),
+   toca «Enséñale cómo lo dices» y deja la batería de Monso «Sin restricciones».
 
 ## Desarrollo
 
 - Kotlin + Jetpack Compose, minSdk 31, targetSdk 36, compileSdk 37.
 - `./gradlew assembleRelease` genera el APK (firmado si están `MONSO_KEYSTORE` y `MONSO_KEYSTORE_PASSWORD`).
+- Pruebas unitarias: `./gradlew testDebugUnitTest` (se pasan también en cada compilación de `main`).
+- Solo compilar, sin publicar versión: rama `claude/compilar` (resultado en la rama `ci-out`).
 - Prueba en emulador: sube los cambios a la rama `claude/qa`; las capturas quedan en la rama `qa-out`.
+- «Oye Monso»: el banco de voz (`tools/voz`) se lanza con la rama `claude/voz` y deja el informe en
+  `voz-out`; `tools/voz/evaluar.py` mide el detector, que es el mismo que `voice/WakePhrase` en la app.
