@@ -39,6 +39,7 @@ object LocalIntents {
         // ---- rápidas
         // Mover dinero no lo hace nunca, con IA o sin ella (ni manda mensajes por el camino).
         if (MONEY.containsMatchIn(q)) return Match(true, null, "Los pagos, los Bizum y las transferencias los haces tú: yo no muevo dinero.")
+        clock(q, LocalDateTime.now())?.let { return Match(true, null, it) }
         LocalSearch.calc(raw)?.let { return Match(true, null, "${raw.trim()} = ${LocalSearch.format(it)}") }
         LocalSearch.convert(q)?.let { return Match(true, null, it) }
         Regex("^(?:enciende|activa|pon|apaga|desactiva|quita)?\\s*(?:la\\s+)?linterna$").find(q)?.let {
@@ -111,6 +112,22 @@ object LocalIntents {
         Regex("^(?:busca|buscar|googlea)\\s+(.+)$").find(q)?.let { m -> return Match(false, call("buscar_en_internet", "consulta" to m.groupValues[1])) }
         Regex("^(?:llevame|como llego|navega)\\s+(?:a|al|hasta)\\s+(.+)$").find(q)?.let { m -> return Match(false, call("navegar", "destino" to m.groupValues[1])) }
         return null
+    }
+
+    private val ASK_TIME = Regex("^(?:que hora es|que horas son|dime la hora|me dices la hora|la hora)$")
+    private val ASK_DATE = Regex("^(?:que dia es hoy|que dia es|a que dia estamos|a cuanto estamos|a cuantos estamos|que fecha es hoy|que fecha es)(?: hoy)?$")
+    private val DAYS = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+    private val MONTHS = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+
+    /** «¿Qué hora es?» y «¿qué día es hoy?» se contestan al momento, sin IA. */
+    fun clock(q: String, now: LocalDateTime): String? {
+        val plain = q.replace(Regex("[¿¡,]"), " ").replace(Regex("\\s+"), " ").trim()
+            .replace(Regex("^(?:oye monso |oye |monso )"), "")
+        return when {
+            ASK_TIME.matches(plain) -> (if (now.hour == 1) "Es la " else "Son las ") + "%d:%02d.".format(now.hour, now.minute)
+            ASK_DATE.matches(plain) -> "Hoy es ${DAYS[now.dayOfWeek.value - 1]}, ${now.dayOfMonth} de ${MONTHS[now.monthValue - 1]}."
+            else -> null
+        }
     }
 
     /** Una sola orden, sin «y luego…» ni otra petición encadenada. */

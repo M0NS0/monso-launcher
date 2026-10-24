@@ -29,6 +29,18 @@ class LocalIntentsTest {
     }
 
     @Test
+    fun horaYFecha() {
+        val now = java.time.LocalDateTime.of(2026, 10, 24, 13, 5)
+        assertEquals("Son las 13:05.", LocalIntents.clock("¿que hora es", now))
+        assertEquals("Es la 1:20.", LocalIntents.clock("oye monso que hora es", now.withHour(1).withMinute(20)))
+        assertEquals("Son las 9:30.", LocalIntents.clock("oye que hora es", now.withHour(9).withMinute(30)))
+        assertEquals("Hoy es sábado, 24 de octubre.", LocalIntents.clock("¿a que dia estamos hoy", now))
+        assertNull(LocalIntents.clock("a que hora es la reunion", now))
+        assertNull(LocalIntents.clock("que hora es en tokio", now))
+        assertTrue(match("¿Qué hora es?")!!.fastPath)
+    }
+
+    @Test
     fun alarmaSinIa() {
         val m = match("pon una alarma a las 6 y cuarto de la tarde")!!
         assertEquals("poner_alarma", m.call!!.name)
