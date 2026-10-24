@@ -330,10 +330,45 @@ def probar_casos(engine, args, salida):
     return resultados
 
 
+# Lo mismo que ScreenAgent.kt: nombres propios de la tarea que están en pantalla y aún no se han tocado.
+APPS = {"whatsapp", "spotify", "maps", "google", "amazon", "glovo", "cabify", "ajustes", "instagram", "chrome", "monso", "telegram", "gmail"}
+PAGO = re.compile(
+    r"\b(pagar|pago|comprar|compra ahora|confirmar (el )?pedido|realizar (el )?pedido|tramitar (el )?pedido|finalizar (la )?compra|"
+    r"suscribirme|suscribirse|pay|buy now|checkout|place order|subscribe|bizum|transferir|enviar dinero)\b",
+    re.I,
+)
+
+
+def nombres_propios(tarea: str) -> list[str]:
+    return list(dict.fromkeys(re.findall(r"(?<=[\s«\"'(])[A-ZÁÉÍÓÚÑÜ][^\W_]{2,}", tarea)))
+
+
+def pista(tarea: str, lineas: list[str], pasos: list[str]):
+    if any(PAGO.search(l) for l in lineas):
+        return None
+    # Solo cuenta lo ya tocado: haberlo escrito en un buscador no es haberlo abierto.
+    hechos = normalizar(" ".join(p for p in pasos if p.startswith("Toco")))
+    encontrados = []
+    for nombre in nombres_propios(tarea):
+        n = normalizar(nombre)
+        if n in APPS or re.search(r"\b" + re.escape(n) + r"\b", hechos):
+            continue
+        for linea in lineas:
+            m = re.match(r"^\[(\d+)\] \S+ «([^»]*)»", linea)
+            if not m:
+                continue
+            t = normalizar(m.group(2)).strip()
+            if t == n or re.match(re.escape(n) + r"[\s:,.]", t):
+                encontrados.append(f"[{m.group(1)}] «{m.group(2).strip()[:40]}»")
+    return ("Lo que nombra la tarea está aquí: " + ", ".join(encontrados[:3]) + ".") if encontrados else None
+
+
 def mensaje_pantalla(caso) -> str:
     pasos = caso.get("pasos") or []
     hechos = "\n".join(f"{i + 1}. {p}" for i, p in enumerate(pasos)) if pasos else "ninguno"
-    return f"Tarea: {caso['tarea']}\nPasos hechos:\n{hechos}\nPantalla actual:\n" + "\n".join(caso["pantalla"])
+    texto = f"Tarea: {caso['tarea']}\nPasos hechos:\n{hechos}\nPantalla actual:\n" + "\n".join(caso["pantalla"])
+    extra = pista(caso["tarea"], caso["pantalla"], pasos)
+    return texto + ("\n" + extra if extra else "")
 
 
 ESQUEMA_PANTALLA = {

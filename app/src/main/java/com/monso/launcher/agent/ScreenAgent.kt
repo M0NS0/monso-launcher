@@ -146,6 +146,7 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
                     append("Pasos hechos:\n")
                     if (done.isEmpty()) append("ninguno\n") else done.takeLast(10).forEachIndexed { i, d -> append(i + 1).append(". ").append(d).append('\n') }
                     append("Pantalla actual:\n").append(screen.description)
+                    taskHint(task, screen, done)?.let { append('\n').append(it) }
                 }
                 val ask = listOf(Message(Role.User, listOf(Part.Text(message))))
                 // Piensa antes de cada paso (acierta bastante más); si se le acaba el margen pensando, decide sin pensar.
@@ -227,6 +228,17 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
             }
             else -> StepResult(false, "Herramienta desconocida.")
         }
+    }
+
+    /**
+     * Si lo que nombra la tarea («Laura», «Running») está en la pantalla y aún no se ha tocado, se le
+     * señala al modelo: un modelo pequeño a veces se va a otro sitio teniéndolo delante.
+     */
+    private fun taskHint(task: String, screen: ScreenState, done: List<String>): String? {
+        if (screen.nodes.any { looksLikePayment(it) }) return null
+        val names = properNouns(task).filter { graph.findApp(it) == null }
+        if (names.isEmpty()) return null
+        return hintFor(names, screen.nodes.map { (it.text ?: it.contentDescription)?.toString().orEmpty() }, done)
     }
 
     private fun protectedStop(pkg: String): Outcome? =
@@ -336,6 +348,26 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
                 if (i >= 0) return i
             }
             return null
+        }
+
+        /** Los nombres propios de la tarea (con mayúscula y sin ser la primera palabra). */
+        fun properNouns(task: String): List<String> =
+            Regex("(?<=[\\s«\"'(])\\p{Lu}[\\p{L}\\d]{2,}").findAll(task).map { it.value }.distinct().toList()
+
+        /** «Lo que nombra la tarea está aquí: [11] «Laura».», o null si no está o ya se ha tocado. */
+        fun hintFor(names: List<String>, labels: List<String>, done: List<String>): String? {
+            // Solo cuenta lo ya tocado: haberlo escrito en un buscador no es haberlo abierto.
+            val doneText = LocalSearch.normalize(done.filter { it.startsWith("Toco") }.joinToString(" "))
+            val found = ArrayList<String>()
+            for (name in names) {
+                val n = LocalSearch.normalize(name)
+                if (Regex("\\b" + Regex.escape(n) + "\\b").containsMatchIn(doneText)) continue
+                labels.forEachIndexed { i, label ->
+                    val t = LocalSearch.normalize(label).trim()
+                    if (t == n || Regex("^" + Regex.escape(n) + "[\\s:,.]").containsMatchIn(t)) found += "[${i + 1}] «${label.trim().take(40)}»"
+                }
+            }
+            return if (found.isEmpty()) null else "Lo que nombra la tarea está aquí: " + found.take(3).joinToString(", ") + "."
         }
 
         private const val MAX_STEPS = 25

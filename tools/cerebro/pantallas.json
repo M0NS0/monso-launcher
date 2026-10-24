@@ -369,6 +369,68 @@
      "direccion": "abajo"
     }
    }
+  },
+  {
+   "id": "spotify_biblioteca",
+   "tarea": "Pon la lista Running en Spotify",
+   "pasos": [
+    "Abro Spotify",
+    "Toco «Tu biblioteca»"
+   ],
+   "pantalla": [
+    "App delante: Spotify.",
+    "[1] botón (Perfil)",
+    "[2] texto «Tu biblioteca»",
+    "[3] botón (Buscar)",
+    "[4] botón (Crear)",
+    "[5] botón «Listas»",
+    "[6] botón «Artistas»",
+    "[7] texto «Recientes»",
+    "[8] texto «Tus me gusta» toca",
+    "[9] texto «Lista · 245 canciones» toca",
+    "[10] texto «Chill en casa» toca",
+    "[11] texto «Lista · Marcos» toca",
+    "[12] texto «Running» toca",
+    "[13] texto «Lista · tú» toca",
+    "[14] texto «Rock clásico» toca",
+    "[15] botón «Inicio»",
+    "[16] botón «Buscar»",
+    "[17] botón «Tu biblioteca» seleccionado"
+   ],
+   "espera": {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": "12|13"
+    }
+   }
+  },
+  {
+   "id": "maps_resultado",
+   "tarea": "Busca la gasolinera Repsol más cercana en Google Maps",
+   "pasos": [
+    "Abro Maps",
+    "Escribo «gasolinera Repsol»"
+   ],
+   "pantalla": [
+    "App delante: Maps.",
+    "[1] campo con «gasolinera Repsol»",
+    "[2] botón (Atrás)",
+    "[3] botón (Borrar)",
+    "[4] texto «Cepsa» toca",
+    "[5] texto «Gasolinera · 1,2 km · Abierto»",
+    "[6] texto «Repsol» toca",
+    "[7] texto «Gasolinera · 1,8 km · Abierto 24 horas»",
+    "[8] texto «Galp» toca",
+    "[9] texto «Gasolinera · 2,4 km»",
+    "[10] botón «Cómo llegar»",
+    "[11] botón «Ver lista»"
+   ],
+   "espera": {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": "6|7"
+    }
+   }
   }
  ]
 }

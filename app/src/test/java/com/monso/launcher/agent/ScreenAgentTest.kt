@@ -18,4 +18,21 @@ class ScreenAgentTest {
         assertEquals(1, ScreenAgent.allowChoice(listOf("Allow Maps to access location?", "While using the app", "Don't allow")))
         assertNull(ScreenAgent.allowChoice(listOf("No permitir", "Configuración")))
     }
+
+    @Test
+    fun loQueNombraLaTarea() {
+        assertEquals(listOf("Laura", "WhatsApp"), ScreenAgent.properNouns("Escribe a Laura por WhatsApp: llego en diez minutos"))
+        assertEquals(listOf("Running"), ScreenAgent.properNouns("Pon la lista «Running» en"))
+        val lista = listOf("WhatsApp", "Familia", "Laura", "¿Te viene bien a las 21:00?", "Marcos")
+        assertEquals("Lo que nombra la tarea está aquí: [3] «Laura».", ScreenAgent.hintFor(listOf("Laura"), lista, listOf("Abro WhatsApp")))
+        // Ya tocado: no se repite.
+        assertNull(ScreenAgent.hintFor(listOf("Laura"), lista, listOf("Abro WhatsApp", "Toco «Laura»")))
+        // Escrito en el buscador sí cuenta como pendiente.
+        assertEquals(
+            "Lo que nombra la tarea está aquí: [2] «Repsol».",
+            ScreenAgent.hintFor(listOf("Repsol"), listOf("Cepsa", "Repsol", "Galp"), listOf("Escribo «gasolinera Repsol»")),
+        )
+        // «Laurel» no es «Laura».
+        assertNull(ScreenAgent.hintFor(listOf("Laura"), listOf("Laurel", "Laurita"), emptyList()))
+    }
 }
