@@ -276,9 +276,10 @@ class WakeWordService : Service() {
         if (now < cooldownUntil) return false
         cooldownUntil = now + 4_000L
         awaitingUiSince = now
-        // «Oye Monso, pon una alarma…» dicho de corrido: la orden va directa al asistente.
+        // «Oye Monso, pon una alarma…» dicho de corrido: la orden va directa al asistente,
+        // pero solo si la frase se ha oído con claridad.
         val command = match.command.trim()
-        val usable = command.split(' ').count { it.length > 1 } >= 2 || command.length >= 6
+        val usable = match.strong && (command.split(' ').count { it.length > 1 } >= 2 || command.length >= 6)
         openAssistant(if (usable) command else null)
         return true
     }
@@ -409,12 +410,19 @@ internal object WakePhrase {
 
     /** Lo que suena como «Monso», con hasta dos palabras pegadas («mons o» → «monso»). */
     private val NAME = Regex("m[oa]ns([oa]n?s?)?|mos[oa]")
+
+    /**
+     * Lecturas que casi solo salen al decir «Monso» («monzón», «mons o»…). Con las que son
+     * palabras corrientes («manso», «mozo») se abre Monso, pero no se hace la orden que venga
+     * detrás sin volver a oírla: así una falsa alarma nunca llama ni escribe a nadie.
+     */
+    private val STRONG_NAME = Regex("mons([oa]n?s?)?")
     private const val MAX_NAME_WORDS = 2
 
     /** Confianza mínima de las palabras de la frase (0 a 1). */
     private const val MIN_CONF = 0.0
 
-    data class Heard(val command: String)
+    data class Heard(val command: String, val strong: Boolean = false)
 
     /** Una frase entendida: palabras y confianza de cada una. */
     data class Utterance(val words: List<String>, val confs: List<Double>) {
@@ -463,7 +471,7 @@ internal object WakePhrase {
                 val joined = sounds.subList(i + 1, i + 1 + k).joinToString("")
                 if (!NAME.matches(joined)) continue
                 if (MIN_CONF > 0 && confs.subList(i, i + 1 + k).any { it < MIN_CONF }) continue
-                return Heard(words.drop(i + 1 + k).joinToString(" "))
+                return Heard(words.drop(i + 1 + k).joinToString(" "), strong = STRONG_NAME.matches(joined))
             }
         }
         return null

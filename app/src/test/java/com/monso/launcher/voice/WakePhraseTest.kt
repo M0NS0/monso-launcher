@@ -32,6 +32,9 @@ class WakePhraseTest {
     fun separaLaOrden() {
         assertEquals("pon una alarma a las siete", heard("oye mons o pon una alarma a las siete")?.command)
         assertEquals("llama a mamá", heard("oye monzón llama a mamá")?.command)
+        assertEquals(true, heard("oye monzón llama a mamá")?.strong)
+        // «manso» es una palabra corriente: abre Monso, pero la orden no se hace sola.
+        assertEquals(false, heard("oye manso pon la música")?.strong)
     }
 
     @Test
