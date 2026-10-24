@@ -1,0 +1,76 @@
+[
+  {
+    "name": "tocar",
+    "description": "Toca el elemento con ese número de la lista.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "elemento": {"type": "integer", "description": "Número del elemento"}
+      },
+      "required": ["elemento"]
+    }
+  },
+  {
+    "name": "escribir",
+    "description": "Escribe un texto en un campo.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "elemento": {"type": "integer", "description": "Número del campo"},
+        "texto": {"type": "string", "description": "Texto exacto que hay que escribir"},
+        "enviar": {"type": "boolean", "description": "true para pulsar Intro al acabar (buscar o enviar)"}
+      },
+      "required": ["texto"]
+    }
+  },
+  {
+    "name": "desplazar",
+    "description": "Desliza la pantalla para ver más elementos.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "direccion": {"type": "string", "description": "Hacia dónde quieres ver más", "enum": ["abajo", "arriba", "izquierda", "derecha"]}
+      },
+      "required": ["direccion"]
+    }
+  },
+  {
+    "name": "volver",
+    "description": "Pulsa el botón de volver de Android.",
+    "parameters": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "abrir_app",
+    "description": "Abre una app por su nombre.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "app": {"type": "string", "description": "Nombre de la app, por ejemplo WhatsApp"}
+      },
+      "required": ["app"]
+    }
+  },
+  {
+    "name": "esperar",
+    "description": "Espera unos segundos a que cargue la pantalla.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "segundos": {"type": "integer", "description": "Entre 1 y 8"}
+      },
+      "required": ["segundos"]
+    }
+  },
+  {
+    "name": "terminar",
+    "description": "Termina la tarea y cuenta el resultado al usuario.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "resultado": {"type": "string", "description": "Una frase en español con lo que has hecho o por qué no has podido"},
+        "exito": {"type": "boolean", "description": "true si la tarea está hecha"}
+      },
+      "required": ["resultado", "exito"]
+    }
+  }
+]

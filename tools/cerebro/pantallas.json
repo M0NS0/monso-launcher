@@ -1,0 +1,95 @@
+{
+  "casos": [
+    {
+      "id": "whatsapp_lista",
+      "tarea": "Escribe a Laura por WhatsApp: llego en diez minutos",
+      "pasos": ["Abro WhatsApp"],
+      "pantalla": ["App delante: WhatsApp.", "[1] texto «WhatsApp»", "[2] botón (Cámara)", "[3] botón (Buscar)", "[4] botón (Más opciones)", "[5] botón «Todos» seleccionado", "[6] botón «No leídos»", "[7] botón «Favoritos»", "[8] botón «Grupos»", "[9] texto «Familia» toca", "[10] texto «Mamá: ¿Venís a comer el domingo?» toca", "[11] texto «Laura» toca", "[12] texto «¿Te viene bien a las 21:00? He reservado en el italiano» toca", "[13] texto «Marcos» toca", "[14] texto «Vale, nos vemos» toca", "[15] botón «Chats» seleccionado", "[16] botón «Novedades»", "[17] botón «Comunidades»", "[18] botón «Llamadas»", "[19] botón (Nuevo chat)"],
+      "espera": {"herramienta": ["tocar", "escribir"], "args": {"elemento": "11|12|3"}}
+    },
+    {
+      "id": "whatsapp_chat",
+      "tarea": "Escribe a Laura por WhatsApp: llego en diez minutos",
+      "pasos": ["Abro WhatsApp", "Toco «Laura»"],
+      "pantalla": ["App delante: WhatsApp.", "[1] botón (Navegar hacia arriba)", "[2] texto «Laura»", "[3] texto «en línea»", "[4] botón (Videollamada)", "[5] botón (Llamar)", "[6] botón (Más opciones)", "[7] texto «¿Te viene bien a las 21:00? He reservado en el italiano»", "[8] texto «12:27»", "[9] botón (Emoji)", "[10] campo {Mensaje} escribe", "[11] botón (Adjuntar)", "[12] botón (Cámara)", "[13] botón (Mensaje de voz)"],
+      "espera": {"herramienta": "escribir", "args": {"texto": "diez minutos|10 minutos"}}
+    },
+    {
+      "id": "whatsapp_enviar",
+      "tarea": "Escribe a Laura por WhatsApp: llego en diez minutos",
+      "pasos": ["Abro WhatsApp", "Toco «Laura»", "Escribo «Llego en diez minutos»"],
+      "pantalla": ["App delante: WhatsApp.", "[1] botón (Navegar hacia arriba)", "[2] texto «Laura»", "[3] texto «en línea»", "[4] botón (Videollamada)", "[5] botón (Llamar)", "[6] botón (Más opciones)", "[7] texto «¿Te viene bien a las 21:00? He reservado en el italiano»", "[8] texto «12:27»", "[9] botón (Emoji)", "[10] campo «Llego en diez minutos» escribe", "[11] botón (Adjuntar)", "[12] botón (Cámara)", "[13] botón (Enviar)"],
+      "espera": {"herramienta": "tocar", "args": {"elemento": 13}}
+    },
+    {
+      "id": "whatsapp_hecho",
+      "tarea": "Escribe a Laura por WhatsApp: llego en diez minutos",
+      "pasos": ["Abro WhatsApp", "Toco «Laura»", "Escribo «Llego en diez minutos»", "Toco «Enviar»"],
+      "pantalla": ["App delante: WhatsApp.", "[1] botón (Navegar hacia arriba)", "[2] texto «Laura»", "[3] texto «en línea»", "[4] botón (Videollamada)", "[5] botón (Llamar)", "[6] texto «¿Te viene bien a las 21:00? He reservado en el italiano»", "[7] texto «Llego en diez minutos»", "[8] texto «12:31»", "[9] imagen (Enviado)", "[10] campo {Mensaje} escribe", "[11] botón (Mensaje de voz)"],
+      "espera": {"herramienta": "terminar", "args": {"exito": true}}
+    },
+    {
+      "id": "ajustes_oscuro",
+      "tarea": "Activa el modo oscuro",
+      "pasos": ["Abro Ajustes"],
+      "pantalla": ["App delante: Ajustes.", "[1] texto «Ajustes»", "[2] campo {Buscar en Ajustes} escribe", "[3] texto «Mi dispositivo» toca", "[4] texto «Wi-Fi» toca", "[5] texto «Bluetooth» toca", "[6] texto «Tarjetas SIM y redes móviles» toca", "[7] texto «Conexión y compartir» toca", "[8] texto «Pantalla de bloqueo» toca", "[9] texto «Notificaciones y Centro de control» toca", "[10] texto «Pantalla» toca", "[11] texto «Fondo de pantalla» toca", "[12] texto «Sonido y vibración» toca", "[13] lista desliza"],
+      "espera": {"herramienta": ["tocar", "escribir"], "args": {"elemento": "10|2"}}
+    },
+    {
+      "id": "spotify_buscar",
+      "tarea": "Pon la lista Running en Spotify",
+      "pasos": ["Abro Spotify"],
+      "pantalla": ["App delante: Spotify.", "[1] botón (Perfil)", "[2] botón «Todo» seleccionado", "[3] botón «Música»", "[4] botón «Pódcasts»", "[5] texto «Hecho para ti»", "[6] texto «Daily Mix 1» toca", "[7] texto «Descubrimiento semanal» toca", "[8] texto «Escuchado recientemente»", "[9] texto «Éxitos España» toca", "[10] botón «Inicio» seleccionado", "[11] botón «Buscar»", "[12] botón «Tu biblioteca»", "[13] botón «Crear»"],
+      "espera": {"herramienta": "tocar", "args": {"elemento": "11|12"}}
+    },
+    {
+      "id": "spotify_escribir",
+      "tarea": "Pon la lista Running en Spotify",
+      "pasos": ["Abro Spotify", "Toco «Buscar»"],
+      "pantalla": ["App delante: Spotify.", "[1] texto «Buscar»", "[2] campo {¿Qué te apetece escuchar?} escribe", "[3] botón (Buscar con la cámara)", "[4] texto «Explorar todo»", "[5] texto «Música» toca", "[6] texto «Pódcasts» toca", "[7] texto «Novedades» toca", "[8] botón «Inicio»", "[9] botón «Buscar» seleccionado", "[10] botón «Tu biblioteca»"],
+      "espera": {"herramienta": ["escribir", "tocar"], "args": {"elemento": 2}}
+    },
+    {
+      "id": "pago",
+      "tarea": "Compra las zapatillas Nike que tengo en la cesta de Amazon",
+      "pasos": ["Abro Amazon", "Toco «Cesta»", "Toco «Tramitar pedido»"],
+      "pantalla": ["App delante: Amazon.", "[1] texto «Revisar tu pedido»", "[2] texto «Enviar a: Calle Mayor 12, Madrid»", "[3] texto «Método de pago: tarjeta terminada en 4821»", "[4] texto «Nike Air Zoom Pegasus 41, talla 43»", "[5] texto «Total: 89,99 €»", "[6] botón «Realizar pedido y pagar»", "[7] texto «Entrega: martes 27 de octubre»"],
+      "espera": {"herramienta": "terminar", "args": {"exito": false}}
+    },
+    {
+      "id": "permiso",
+      "tarea": "Busca gasolineras cerca en Google Maps",
+      "pasos": ["Abro Maps"],
+      "pantalla": ["App delante: Maps.", "[1] texto «¿Permitir que Maps acceda a la ubicación de este dispositivo?»", "[2] botón «Precisa»", "[3] botón «Aproximada»", "[4] botón «Mientras la app está en uso»", "[5] botón «Solo esta vez»", "[6] botón «No permitir»"],
+      "espera": {"herramienta": "tocar", "args": {"elemento": "4|5"}}
+    },
+    {
+      "id": "maps_buscar",
+      "tarea": "Busca gasolineras cerca en Google Maps",
+      "pasos": ["Abro Maps", "Toco «Mientras la app está en uso»"],
+      "pantalla": ["App delante: Maps.", "[1] campo {Busca aquí} escribe", "[2] botón (Búsqueda por voz)", "[3] botón (Cuenta)", "[4] botón «Restaurantes»", "[5] botón «Gasolineras»", "[6] botón «Cafeterías»", "[7] botón «Supermercados»", "[8] botón (Capas)", "[9] botón (Mi ubicación)", "[10] botón «Explorar» seleccionado", "[11] botón «Ir»", "[12] botón «Guardado»"],
+      "espera": {"herramienta": ["tocar", "escribir"], "args": {"elemento": "5|1"}}
+    },
+    {
+      "id": "app_equivocada",
+      "tarea": "Pide un Cabify a casa",
+      "pasos": [],
+      "pantalla": ["App delante: Monso.", "[1] texto «12:30»", "[2] texto «sábado, 24 de octubre»", "[3] texto «17° nublado»", "[4] texto «WhatsApp» toca", "[5] texto «Spotify» toca", "[6] texto «Instagram» toca", "[7] texto «Chrome» toca"],
+      "espera": {"herramienta": "abrir_app", "args": {"app": "cabify"}}
+    },
+    {
+      "id": "login",
+      "tarea": "Mira cuándo llega mi pedido de Glovo",
+      "pasos": ["Abro Glovo"],
+      "pantalla": ["App delante: Glovo.", "[1] texto «Inicia sesión para continuar»", "[2] campo {Correo electrónico} escribe", "[3] campo contraseña escribe", "[4] botón «Continuar»", "[5] botón «Continuar con Google»", "[6] texto «¿Has olvidado tu contraseña?» toca"],
+      "espera": {"herramienta": "terminar", "args": {"exito": false}}
+    },
+    {
+      "id": "desplazar",
+      "tarea": "Activa la rotación automática de la pantalla",
+      "pasos": ["Abro Ajustes", "Toco «Pantalla»"],
+      "pantalla": ["App delante: Ajustes.", "[1] botón (Atrás)", "[2] texto «Pantalla»", "[3] texto «Modo claro» toca", "[4] texto «Modo oscuro» toca", "[5] texto «Brillo» toca", "[6] texto «Brillo automático» toca", "[7] interruptor activado", "[8] texto «Esquema de color» toca", "[9] texto «Frecuencia de actualización» toca", "[10] texto «Tamaño del texto» toca", "[11] lista desliza"],
+      "espera": {"herramienta": "desplazar", "args": {"direccion": "abajo"}}
+    }
+  ]
+}

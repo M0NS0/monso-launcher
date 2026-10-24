@@ -1,0 +1,329 @@
+[
+  {
+    "name": "abrir_app",
+    "description": "Abre una app instalada.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "app": {"type": "string", "description": "Nombre de la app"}
+      },
+      "required": ["app"]
+    }
+  },
+  {
+    "name": "llamar",
+    "description": "Llama por teléfono a un contacto o a un número.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "contacto": {"type": "string", "description": "Nombre del contacto o número"}
+      },
+      "required": ["contacto"]
+    }
+  },
+  {
+    "name": "enviar_mensaje",
+    "description": "Envía un mensaje a un contacto por WhatsApp o SMS. Si esa persona tiene un aviso que se puede responder, usa mejor responder_aviso.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "contacto": {"type": "string", "description": "Nombre del contacto o número"},
+        "texto": {"type": "string", "description": "El mensaje exacto que hay que enviar"},
+        "app": {"type": "string", "description": "Por dónde enviarlo", "enum": ["whatsapp", "sms", "auto"]}
+      },
+      "required": ["contacto", "texto"]
+    }
+  },
+  {
+    "name": "leer_avisos",
+    "description": "Lista todos los avisos (notificaciones) que hay ahora, con su número.",
+    "parameters": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "responder_aviso",
+    "description": "Responde a un aviso de mensajería (WhatsApp, Telegram…) sin abrir la app.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "aviso": {"type": "integer", "description": "Número del aviso"},
+        "texto": {"type": "string", "description": "La respuesta exacta"}
+      },
+      "required": ["aviso", "texto"]
+    }
+  },
+  {
+    "name": "descartar_avisos",
+    "description": "Quita avisos de la lista.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "avisos": {"type": "array", "description": "Números de los avisos que hay que quitar", "items": {"type": "string"}},
+        "todos": {"type": "boolean", "description": "true para quitarlos todos"}
+      }
+    }
+  },
+  {
+    "name": "poner_alarma",
+    "description": "Pone una alarma en el reloj a una hora del día.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "hora": {"type": "integer", "description": "Hora de 0 a 23 (las 7 de la tarde son 19)"},
+        "minutos": {"type": "integer", "description": "Minutos de 0 a 59"},
+        "etiqueta": {"type": "string", "description": "Nombre de la alarma"}
+      },
+      "required": ["hora", "minutos"]
+    }
+  },
+  {
+    "name": "poner_temporizador",
+    "description": "Pone una cuenta atrás de unos minutos o segundos.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "minutos": {"type": "integer", "description": "Minutos"},
+        "segundos": {"type": "integer", "description": "Segundos además de los minutos"},
+        "etiqueta": {"type": "string", "description": "Para qué es"}
+      }
+    }
+  },
+  {
+    "name": "crear_evento",
+    "description": "Crea un evento en el calendario (citas, reuniones, cenas…).",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "titulo": {"type": "string", "description": "Título del evento"},
+        "inicio": {"type": "string", "description": "Cuándo empieza, tal como lo dice el usuario («mañana a las 17:00», «el viernes a las 10») o como AAAA-MM-DD HH:MM"},
+        "duracion_minutos": {"type": "integer", "description": "Duración en minutos (60 si no se dice)"},
+        "lugar": {"type": "string", "description": "Dónde"}
+      },
+      "required": ["titulo", "inicio"]
+    }
+  },
+  {
+    "name": "crear_recordatorio",
+    "description": "Monso avisará al usuario con una notificación a la hora indicada.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "texto": {"type": "string", "description": "Qué hay que recordar"},
+        "cuando": {"type": "string", "description": "Cuándo avisar, tal como lo dice el usuario («dentro de 20 minutos», «mañana a las 9») o como AAAA-MM-DD HH:MM"}
+      },
+      "required": ["texto", "cuando"]
+    }
+  },
+  {
+    "name": "consultar_agenda",
+    "description": "Lee los eventos del calendario de los próximos días.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "dias": {"type": "integer", "description": "Cuántos días mirar desde hoy (1 = solo hoy, 2 = hoy y mañana)"}
+      }
+    }
+  },
+  {
+    "name": "buscar_en_internet",
+    "description": "Abre el navegador con una búsqueda en Google.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "consulta": {"type": "string", "description": "Qué buscar"}
+      },
+      "required": ["consulta"]
+    }
+  },
+  {
+    "name": "navegar",
+    "description": "Abre Google Maps con la ruta hacia un destino.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "destino": {"type": "string", "description": "Dirección o lugar"},
+        "modo": {"type": "string", "description": "Cómo ir", "enum": ["coche", "andando", "bici", "transporte"]}
+      },
+      "required": ["destino"]
+    }
+  },
+  {
+    "name": "linterna",
+    "description": "Enciende o apaga la linterna.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "encender": {"type": "boolean", "description": "true para encender, false para apagar"}
+      },
+      "required": ["encender"]
+    }
+  },
+  {
+    "name": "volumen",
+    "description": "Cambia el volumen de la música y los vídeos.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "accion": {"type": "string", "description": "Qué hacer", "enum": ["subir", "bajar", "silenciar", "activar", "nivel"]},
+        "nivel": {"type": "integer", "description": "Porcentaje de 0 a 100, si la acción es nivel"}
+      },
+      "required": ["accion"]
+    }
+  },
+  {
+    "name": "modo_sonido",
+    "description": "Pone el móvil en sonido normal, en vibración o en silencio (llamadas y avisos).",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "modo": {"type": "string", "description": "Modo", "enum": ["normal", "vibracion", "silencio"]}
+      },
+      "required": ["modo"]
+    }
+  },
+  {
+    "name": "no_molestar",
+    "description": "Activa o desactiva No molestar.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "activar": {"type": "boolean", "description": "true para activarlo, false para quitarlo"}
+      },
+      "required": ["activar"]
+    }
+  },
+  {
+    "name": "brillo",
+    "description": "Cambia el brillo de la pantalla.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "accion": {"type": "string", "description": "Qué hacer", "enum": ["subir", "bajar", "nivel", "automatico"]},
+        "nivel": {"type": "integer", "description": "Porcentaje de 0 a 100, si la acción es nivel"}
+      },
+      "required": ["accion"]
+    }
+  },
+  {
+    "name": "interruptor",
+    "description": "Enciende o apaga una función del móvil: wifi, bluetooth, datos móviles, modo avión, ubicación, rotación automática, ahorro de batería, compartir internet o modo oscuro.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "funcion": {"type": "string", "description": "Cuál", "enum": ["wifi", "bluetooth", "datos", "modo_avion", "ubicacion", "rotacion", "ahorro_bateria", "punto_acceso", "modo_oscuro"]},
+        "encender": {"type": "boolean", "description": "true para encender, false para apagar"}
+      },
+      "required": ["funcion", "encender"]
+    }
+  },
+  {
+    "name": "accion_sistema",
+    "description": "Hace una acción del sistema: bloquear la pantalla, hacer una captura, abrir las notificaciones o los ajustes rápidos, ver las apps recientes, ir al inicio o volver atrás.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "accion": {"type": "string", "description": "Cuál", "enum": ["bloquear", "captura", "notificaciones", "ajustes_rapidos", "recientes", "inicio", "atras"]}
+      },
+      "required": ["accion"]
+    }
+  },
+  {
+    "name": "estado_movil",
+    "description": "Dice cómo está el móvil: batería, si se está cargando, conexión, espacio libre y modo de sonido.",
+    "parameters": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "leer_pantalla",
+    "description": "Lee lo que hay ahora en la pantalla (la app que está delante y sus textos). Para «¿qué pone aquí?», «léeme esto» o para resumir lo que se ve.",
+    "parameters": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "musica",
+    "description": "Controla la música o pide que suene algo concreto.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "accion": {"type": "string", "description": "Qué hacer", "enum": ["reproducir", "pausar", "siguiente", "anterior", "buscar"]},
+        "consulta": {"type": "string", "description": "Qué poner (canción, artista, lista), si la acción es buscar"}
+      },
+      "required": ["accion"]
+    }
+  },
+  {
+    "name": "objetivos",
+    "description": "Gestiona los objetivos del día del usuario.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "accion": {"type": "string", "description": "Qué hacer", "enum": ["anadir", "completar", "quitar", "listar"]},
+        "texto": {"type": "string", "description": "Texto del objetivo"}
+      },
+      "required": ["accion"]
+    }
+  },
+  {
+    "name": "cambiar_espacio",
+    "description": "Cambia el espacio de la pantalla de inicio (Personal, Trabajo, Concentración…).",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "nombre": {"type": "string", "description": "Nombre del espacio"}
+      },
+      "required": ["nombre"]
+    }
+  },
+  {
+    "name": "concentracion",
+    "description": "Empieza el modo concentración durante unos minutos (sin distracciones), o lo termina con 0.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "minutos": {"type": "integer", "description": "Duración en minutos; 0 para terminar"}
+      },
+      "required": ["minutos"]
+    }
+  },
+  {
+    "name": "limite_app",
+    "description": "Pone o quita un límite diario de uso a una app.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "app": {"type": "string", "description": "Nombre de la app"},
+        "minutos": {"type": "integer", "description": "Minutos al día; 0 para quitar el límite"}
+      },
+      "required": ["app", "minutos"]
+    }
+  },
+  {
+    "name": "el_tiempo",
+    "description": "Dice el tiempo que hace ahora y la previsión de hoy.",
+    "parameters": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "uso_del_movil",
+    "description": "Resume cuánto se ha usado hoy el móvil y en qué apps.",
+    "parameters": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "abrir_ajuste",
+    "description": "Abre una pantalla de los ajustes del sistema.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "ajuste": {"type": "string", "description": "Cuál", "enum": ["wifi", "bluetooth", "datos", "internet", "pantalla", "sonido", "bateria", "ubicacion", "notificaciones", "apps", "modo_avion", "no_molestar", "general"]}
+      },
+      "required": ["ajuste"]
+    }
+  },
+  {
+    "name": "controlar_pantalla",
+    "description": "Usa otras apps por el usuario tocando y escribiendo en la pantalla, paso a paso. Solo para tareas sin herramienta propia: buscar algo dentro de una app, pedir un taxi, cambiar un ajuste concreto, escribir por Telegram…",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "tarea": {"type": "string", "description": "Qué hay que conseguir, con todos los datos necesarios"}
+      },
+      "required": ["tarea"]
+    }
+  }
+]
