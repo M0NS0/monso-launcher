@@ -57,3 +57,40 @@ class SpanishWhenTest {
         assertNull(SpanishWhen.parse(null, now))
     }
 }
+
+class SpanishWhenPartsTest {
+    @Test
+    fun horaDelDia() {
+        assertEquals(7 to 0, SpanishWhen.timeOfDay("a las 7"))
+        assertEquals(7 to 30, SpanishWhen.timeOfDay("a las siete y media"))
+        assertEquals(18 to 15, SpanishWhen.timeOfDay("a las seis y cuarto de la tarde"))
+        assertEquals(18 to 15, SpanishWhen.timeOfDay("18:15"))
+        assertEquals(7 to 45, SpanishWhen.timeOfDay("a las ocho menos cuarto"))
+        assertEquals(7 to 0, SpanishWhen.timeOfDay("7"))
+        assertEquals(12 to 0, SpanishWhen.timeOfDay("a mediodía"))
+        assertNull(SpanishWhen.timeOfDay("nunca"))
+    }
+
+    @Test
+    fun duraciones() {
+        assertEquals(600, SpanishWhen.duration("10 minutos"))
+        assertEquals(600, SpanishWhen.duration("diez minutos"))
+        assertEquals(5400, SpanishWhen.duration("una hora y media"))
+        assertEquals(1800, SpanishWhen.duration("media hora"))
+        assertEquals(4800, SpanishWhen.duration("1 h 20 min"))
+        assertEquals(30, SpanishWhen.duration("30 segundos"))
+        assertEquals(90, SpanishWhen.duration("un minuto y medio"))
+        assertEquals(300, SpanishWhen.duration("5"))
+        assertNull(SpanishWhen.duration("nada"))
+    }
+
+    @Test
+    fun diasDeLaAgenda() {
+        val hoy = java.time.LocalDate.of(2026, 10, 24) // sábado
+        assertEquals(hoy to hoy.plusDays(1), SpanishWhen.dayRange("hoy", hoy))
+        assertEquals(hoy.plusDays(1) to hoy.plusDays(2), SpanishWhen.dayRange("mañana", hoy))
+        assertEquals(hoy.plusDays(6) to hoy.plusDays(7), SpanishWhen.dayRange("el viernes", hoy))
+        assertEquals(hoy to hoy.plusDays(2), SpanishWhen.dayRange("", hoy))
+        assertEquals(hoy.plusDays(2) to hoy.plusDays(9), SpanishWhen.dayRange("la semana que viene", hoy))
+    }
+}

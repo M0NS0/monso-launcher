@@ -82,7 +82,13 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
     private val ids = AtomicLong()
 
     /** Una conversación del motor y los mensajes que ya ha leído (para mandarle solo lo nuevo). */
-    private class Chat(val conversation: Conversation, val key: String, var sent: List<Message>, var dirty: Boolean = false)
+    private class Chat(
+        val conversation: Conversation,
+        val key: String,
+        var sent: List<Message>,
+        val toolNames: Set<String>,
+        var dirty: Boolean = false,
+    )
 
     fun provider(): AiProvider? = if (model.isReady()) Provider(this) else null
 
@@ -238,7 +244,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                     }
 
                     override fun onDone() {
-                        if (cont.isActive) cont.resume(toReply(text.toString(), calls))
+                        if (cont.isActive) cont.resume(toReply(text.toString(), calls, chat.toolNames))
                     }
 
                     override fun onError(throwable: Throwable) {
@@ -272,7 +278,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
             chats.keys.toList().forEach { closeChat(it) }
             e.createConversation(config(system, tools, history, prefill))
         }
-        return Chat(conversation, key, history).also { chats[key] = it }
+        return Chat(conversation, key, history, tools.map { it.name }.toSet()).also { chats[key] = it }
     }
 
     private fun closeChat(key: String) {
@@ -321,9 +327,17 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    private fun toReply(text: String, calls: List<ToolCall>): Reply {
+    private fun toReply(text: String, rawCalls: List<ToolCall>, toolNames: Set<String>): Reply {
         val parts = ArrayList<Part>()
-        val clean = text.trim()
+        var clean = text.trim()
+        var calls = rawCalls
+        // Llamada escrita como texto («tocar{elemento:3}»): se rescata.
+        if (calls.isEmpty()) {
+            GemmaCalls.parse(clean, toolNames)?.let { (name, args) ->
+                calls = listOf(ToolCall(name, args))
+                clean = ""
+            }
+        }
         if (clean.isNotEmpty()) parts += Part.Text(clean)
         calls.forEach { c -> parts += Part.Call("monso_${ids.incrementAndGet()}", c.name, toJson(c.arguments) as? JsonObject ?: JsonObject(emptyMap())) }
         return Reply(parts, if (calls.isEmpty()) "end_turn" else "tool_use")

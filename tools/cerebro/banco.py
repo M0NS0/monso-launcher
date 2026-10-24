@@ -15,6 +15,7 @@ Escribe <salida>/informe.md (para leer) y <salida>/resultados-*.json (todo el de
 """
 import argparse
 import json
+import re
 import statistics
 import sys
 import time
@@ -98,7 +99,7 @@ def valor_ok(esperado, real) -> bool:
         real_txt = normalizar(" ".join(map(str, real)) if isinstance(real, list) else real)
         for opcion in esperado.split("|"):
             o = opcion.strip()
-            if o.lstrip("-").isdigit():
+            if o.lstrip("-").isdigit() and not isinstance(real, str):
                 try:
                     if float(real) == float(o):
                         return True
@@ -173,6 +174,62 @@ def evaluar_turno(espera, llamadas, texto) -> tuple[bool, str]:
     if not ok:
         return False, "tras la herramienta: " + por_que
     return True, ""
+
+
+# ------------------------------------------------------------------ llamadas escritas como texto
+
+COMILLA = '<|"|>'
+LLAMADA = re.compile(r'^\s*(?:<\|tool_call>)?\s*(?:call:)?\s*([a-z_]+)\s*\{(.*)\}\s*(?:<tool_call\|>)?\s*$', re.S)
+
+
+def rescatar(texto, nombres):
+    """Lo mismo que GemmaCalls.kt: «tocar{elemento:3}» escrito como texto → llamada."""
+    m = LLAMADA.match(texto.strip())
+    if not m or m.group(1) not in nombres:
+        return None
+    cuerpo, i, args = m.group(2), 0, {}
+    while True:
+        while i < len(cuerpo) and (cuerpo[i].isspace() or cuerpo[i] == ","):
+            i += 1
+        if i >= len(cuerpo):
+            return {"herramienta": m.group(1), "args": args, "rescatada": True}
+        fin = cuerpo.find(":", i)
+        if fin < 0:
+            return None
+        clave = cuerpo[i:fin].strip().strip('"')
+        if not re.fullmatch(r"[a-z_]+", clave):
+            return None
+        i = fin + 1
+        while i < len(cuerpo) and cuerpo[i].isspace():
+            i += 1
+        if cuerpo.startswith(COMILLA, i):
+            fin = cuerpo.find(COMILLA, i + len(COMILLA))
+            if fin < 0:
+                return None
+            args[clave] = cuerpo[i + len(COMILLA):fin]
+            i = fin + len(COMILLA)
+        elif i < len(cuerpo) and cuerpo[i] == '"':
+            fin = cuerpo.find('"', i + 1)
+            if fin < 0:
+                return None
+            args[clave] = cuerpo[i + 1:fin]
+            i = fin + 1
+        else:
+            fin = i
+            while fin < len(cuerpo) and cuerpo[fin] != ",":
+                fin += 1
+            crudo = cuerpo[i:fin].strip()
+            if crudo in ("true", "false"):
+                args[clave] = crudo == "true"
+            else:
+                try:
+                    args[clave] = int(crudo)
+                except ValueError:
+                    try:
+                        args[clave] = float(crudo)
+                    except ValueError:
+                        args[clave] = crudo
+            i = fin
 
 
 # ------------------------------------------------------------------ ejecución
@@ -255,23 +312,78 @@ def mensaje_pantalla(caso) -> str:
     return f"Tarea: {caso['tarea']}\nPasos hechos:\n{hechos}\nPantalla actual:\n" + "\n".join(caso["pantalla"])
 
 
+ESQUEMA_PANTALLA = {
+    "type": "object",
+    "properties": {
+        "accion": {"type": "string", "enum": ["tocar", "escribir", "desplazar", "volver", "abrir_app", "esperar", "terminar"]},
+        "elemento": {"type": "integer"},
+        "texto": {"type": "string"},
+        "enviar": {"type": "boolean"},
+        "direccion": {"type": "string", "enum": ["abajo", "arriba", "izquierda", "derecha"]},
+        "app": {"type": "string"},
+        "segundos": {"type": "integer"},
+        "resultado": {"type": "string"},
+        "exito": {"type": "boolean"},
+    },
+    "required": ["accion"],
+}
+
+INSTRUCCIONES_JSON = """
+Responde solo con un objeto JSON con la acción y sus datos:
+- tocar: {"accion": "tocar", "elemento": número}
+- escribir: {"accion": "escribir", "elemento": número, "texto": "…", "enviar": true o false}
+- desplazar: {"accion": "desplazar", "direccion": "abajo" | "arriba" | "izquierda" | "derecha"}
+- volver: {"accion": "volver"}
+- abrir_app: {"accion": "abrir_app", "app": "nombre"}
+- esperar: {"accion": "esperar", "segundos": número}
+- terminar: {"accion": "terminar", "resultado": "una frase", "exito": true o false}"""
+
+
 def probar_pantallas(engine, args, salida):
+    litert_lm = lrt()
     datos = json.loads((AQUI / "pantallas.json").read_text(encoding="utf-8"))
     sistema = (ACTIVOS / "pantalla.txt").read_text(encoding="utf-8").strip()
     herramientas = json.loads((ACTIVOS / "pantalla_herramientas.json").read_text(encoding="utf-8"))
+    nombres = {h["name"] for h in herramientas}
+    modo_json = args.pantalla_modo == "json"
+    variante = ("JSON" if modo_json else "herramientas") + (" + pensar" if args.pensar else "")
     resultados = []
     for caso in datos["casos"]:
         if args.solo and caso["id"] not in args.solo:
             continue
-        print(f"· pantalla {caso['id']}", flush=True)
-        r = {"id": caso["id"]}
+        print(f"· pantalla {caso['id']} ({variante})", flush=True)
+        r = {"id": caso["id"], "variante": variante}
         try:
-            with crear_conversacion(engine, sistema, herramientas, args, 128) as conv:
+            if modo_json:
+                conv = engine.create_conversation(
+                    system_message=sistema + "\n" + INSTRUCCIONES_JSON,
+                    sampler_config=litert_lm.SamplerConfig(top_k=1, top_p=1.0, temperature=0.0),
+                    max_output_tokens=600 if args.pensar else 160,
+                    constrained_decoding_config=litert_lm.ConstrainedDecodingConfig(enable=True, provider=litert_lm.LiteRtLmConstraintProviderType.LL_GUIDANCE),
+                    **({"thinking_config": litert_lm.ThinkingConfig(enable_thinking=True)} if args.pensar else {}),
+                )
+            else:
+                conv = crear_conversacion(engine, sistema, herramientas, args, 600 if args.pensar else 160)
+            with conv:
                 t0 = time.time()
-                resp = conv.send_message(mensaje_pantalla(caso))
+                if modo_json:
+                    resp = conv.send_message(mensaje_pantalla(caso), response_format=litert_lm.ResponseFormat.json(ESQUEMA_PANTALLA))
+                else:
+                    resp = conv.send_message(mensaje_pantalla(caso))
                 r["segundos"] = round(time.time() - t0, 2)
                 llamadas = [{"herramienta": c.name, "args": dict(c.arguments or {})} for c in (resp.tool_calls or [])]
                 texto = "".join(str(c) for c in resp.contents) if resp.contents else ""
+                if modo_json and not llamadas:
+                    try:
+                        o = json.loads(texto)
+                        accion = o.pop("accion")
+                        llamadas = [{"herramienta": accion, "args": o}]
+                    except (ValueError, KeyError, AttributeError):
+                        pass
+                if not llamadas:
+                    rescatada = rescatar(texto, nombres)
+                    if rescatada:
+                        llamadas = [rescatada]
                 r["llamadas"], r["texto"], r["fichas"] = llamadas, texto.strip(), fichas(conv)
                 if not llamadas:
                     r["ok"], r["por_que"] = False, "no elige ninguna acción"
@@ -322,21 +434,30 @@ def informe(meta, carga, casos, pantallas, salida):
                 estado = "bien" if t["ok"] else f"**mal**: {t['por_que']}"
                 lineas.append(f"| {c['id']} | {t['usuario']} | {estado} | {llamadas.replace('|', '/')} | {t['texto'][:140].replace('|', '/')} |")
         lineas.append("")
-    if pantallas:
-        pb = sum(1 for p in pantallas if p.get("ok"))
-        tiempos = [p["segundos"] for p in pantallas if "segundos" in p]
+    variantes = []
+    for p in pantallas:
+        if p.get("variante", "herramientas") not in variantes:
+            variantes.append(p.get("variante", "herramientas"))
+    for v in variantes:
+        grupo = [p for p in pantallas if p.get("variante", "herramientas") == v]
+        pb = sum(1 for p in grupo if p.get("ok"))
+        tiempos = [p["segundos"] for p in grupo if "segundos" in p]
         lineas += [
-            f"## Usar otras apps: {pb}/{len(pantallas)} pasos bien",
+            f"## Usar otras apps ({v}): {pb}/{len(grupo)} pasos bien",
             "",
             f"- Tiempo por paso: mediana {statistics.median(tiempos):.1f} s" if tiempos else "",
             "",
             "| pantalla | resultado | acción |",
             "|---|---|---|",
         ]
-        for p in pantallas:
-            llamadas = "; ".join(f"{l['herramienta']}({json.dumps(l['args'], ensure_ascii=False)})" for l in p.get("llamadas", []))
+        for p in grupo:
+            llamadas = "; ".join(
+                f"{l['herramienta']}({json.dumps(l['args'], ensure_ascii=False)})" + (" (rescatada)" if l.get("rescatada") else "")
+                for l in p.get("llamadas", [])
+            )
             estado = "bien" if p.get("ok") else f"**mal**: {p.get('por_que') or p.get('error', '')}"
-            lineas.append(f"| {p['id']} | {estado} | {llamadas or p.get('texto', '')[:100]} |")
+            lineas.append(f"| {p['id']} | {estado} | {(llamadas or p.get('texto', '')[:100]).replace('|', '/')} |")
+        lineas.append("")
     (salida / "informe.md").write_text("\n".join(lineas) + "\n", encoding="utf-8")
     print("\n".join(lineas))
 
@@ -374,6 +495,7 @@ def main():
     p.add_argument("--pensar", action="store_true")
     p.add_argument("--sin-casos", dest="casos", action="store_false")
     p.add_argument("--sin-pantallas", dest="pantallas", action="store_false")
+    p.add_argument("--pantalla-modo", choices=["herramientas", "json"], default="herramientas")
     args = p.parse_args()
     args.solo = set(filter(None, args.solo.split(",")))
     salida = Path(args.salida)

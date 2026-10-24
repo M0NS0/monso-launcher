@@ -1,6 +1,6 @@
 # Monso Launcher — Especificación y estado
 
-*Actualizado: 24 de octubre de 2026 · Estado: versión 0.1.10 publicada (con «Oye Monso»); pendiente de probarlo con la voz real del cliente*
+*Actualizado: 24 de octubre de 2026 · Estado: cerebro en el móvil (Gemma 4), conversación por voz y control en segundo plano, en pruebas*
 
 ## 1. Visión
 Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a medida para el POCO X7 Pro del cliente. Pantalla de inicio limpia en negro y amarillo, información útil de un vistazo y el asistente «Monso»: entiende voz y texto, controla el móvil, resume las notificaciones y ayuda a cumplir los objetivos del día y a usar menos el móvil.
@@ -27,12 +27,32 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
   - Se abre deslizando hacia arriba, con el botón de encendido (Monso como asistente digital), desde el botón de ajustes rápidos, con ASSIST o diciendo «Oye Monso».
   - Con el móvil bloqueado, pide desbloquear antes de enseñar o hacer nada.
   - Entiende texto y voz (reconocimiento del sistema) y responde hablando (síntesis de voz).
-  - **IA:** a elegir entre Claude (Anthropic) y Gemini (Google), con la clave del cliente cifrada en el móvil. Modelo rápido y modelo para usar apps configurables, con un botón para probar la clave.
+  - **IA:** a elegir entre **el cerebro del propio móvil** (gratis, sin internet; ver abajo), Claude (Anthropic) y Gemini (Google). Para Claude y Gemini, la clave del cliente va cifrada en el móvil, con modelo rápido y modelo para usar apps configurables y un botón para probar la clave.
   - **Sin IA:** entiende frases sencillas (abrir apps, alarmas, temporizadores, llamar, escribir, agenda, concentración, objetivos, música, el tiempo, búsquedas, cálculos y conversiones).
-  - **Herramientas:** abrir apps, llamar, mensajes (respondiendo al aviso, por WhatsApp o por SMS), leer, responder y descartar avisos, alarmas, temporizadores, eventos, recordatorios, agenda, búsqueda web, navegación, linterna, volumen, No molestar, música, objetivos, espacios, concentración, límites, el tiempo, uso del móvil y ajustes.
+  - **Herramientas:** abrir apps, llamar, mensajes (respondiendo al aviso, por WhatsApp o por SMS), leer, responder y descartar avisos, alarmas, temporizadores, eventos, recordatorios, agenda, búsqueda web, navegación, linterna, volumen, modo de sonido (normal, vibración, silencio), No molestar, brillo, interruptores (wifi, bluetooth, datos, modo avión, ubicación, rotación, ahorro de batería, punto de acceso y modo oscuro), acciones del sistema (bloquear, captura, notificaciones, ajustes rápidos, recientes, inicio y atrás), estado del móvil (batería, conexión, espacio y sonido), leer la pantalla, música, objetivos, espacios, concentración, límites, el tiempo, uso del móvil y ajustes.
+  - Las herramientas y las instrucciones del cerebro del móvil están en `assets/cerebro` y son las mismas que prueba el banco del cerebro. Las fechas se pueden dar como las dice el cliente («mañana a las 5 de la tarde», «el viernes a las 10», «dentro de 20 minutos»).
   - **Control de otras apps** con el servicio de accesibilidad: lee la pantalla (y opcionalmente una captura), toca, escribe y desliza paso a paso, con una píldora de estado y un botón «Parar».
   - **Salvaguardas:** se para antes de pagar, no escribe contraseñas, PIN ni códigos, y no lee ni usa apps protegidas (banca y pagos detectadas solas, más las que elija el cliente).
   - Sigue trabajando aunque se cierre el panel; si no hay ninguna pantalla de Monso abierta, avisa con una notificación. Guarda un registro de lo que ha hecho.
+- **Cerebro en el móvil** (Personalizar › Monso › «En el móvil»):
+  - Gemma 4 E2B de Google (licencia Apache 2.0) con LiteRT-LM 0.18.1, funcionando dentro del móvil: gratis, privado y sin conexión.
+  - El archivo (2,6 GB) lo descarga el gestor de descargas de Android: sigue aunque se cierre Monso, se reanuda si se corta, espera al wifi salvo que se permitan los datos móviles, y se comprueba su huella SHA-256 antes de usarlo.
+  - Usa la GPU (OpenCL) y, si no puede, el procesador. Si el móvil se cerrase mientras carga con la GPU, la siguiente vez usa el procesador.
+  - Se carga al empezar a hablarle (lee las instrucciones mientras hablas) y deja libre la memoria a los 4 minutos sin uso o cuando Android la pide. La primera petición enseña «Despierto el cerebro del móvil».
+  - Mantiene viva la conversación para no releer lo ya dicho (y otra para el agente que usa apps). El contexto del momento (fecha y hora, espacio, próximo evento, tiempo, música, app delante y avisos) va delante de la petición, solo cuando ha cambiado.
+  - Solo puede pedir herramientas y datos que existen (decodificación restringida), y respuestas de una o dos frases.
+  - Para usar otras apps ve una versión breve de la pantalla (hasta 70 elementos, sin coordenadas) con la tarea y los pasos hechos, y elige un paso cada vez. Se para si repite lo mismo o falla tres veces seguidas.
+  - El resumen de avisos con IA queda para Claude y Gemini (con el cerebro del móvil gastaría batería con cada aviso).
+- **Conversación por voz** (Personalizar › Monso › Voz › «Conversación seguida», encendida de serie):
+  - Tras contestar en voz alta, Monso vuelve a escuchar; recuerda lo dicho («pon una alarma a las 7» → «mejor a las 7 y media»).
+  - Termina al darle las gracias («gracias», «nada más», «ya está», «adiós»…), si te quedas callado, con «Terminar» en el aviso fijo o cerrando Monso a mano.
+  - Mientras habla, baja el volumen de la música.
+  - Si el móvil puede reconocer la voz por sí mismo, se usa ese reconocedor (sin internet); si no, el de Google.
+- **Segundo plano:**
+  - La conversación sigue aunque Monso se cierre para usar otra app o lo dejes: aparece una burbuja abajo, encima de cualquier app, con lo que oye o dice y una × para terminar (tocarla abre Monso). Un servicio en primer plano mantiene el micrófono disponible.
+  - «Oye Monso» encima de otra app (con el móvil desbloqueado) empieza la conversación directamente en la burbuja, sin tapar lo que estás usando. En la pantalla de inicio se abre Monso entero.
+  - Wifi, bluetooth, datos y demás interruptores se cambian desde los ajustes rápidos con el servicio de accesibilidad (Android no deja hacerlo a las apps directamente); si no lo encuentra, abre el ajuste para que lo cambies tú. El brillo y la rotación necesitan el permiso «Modificar ajustes del sistema».
+  - La píldora y la burbuja dejan pasar los toques mientras Monso toca la pantalla y se esconden en las capturas.
 - **«Oye Monso»** (opcional, apagado de serie; en Personalizar › Monso, junto a la voz):
   - Reconocimiento dentro del móvil con Vosk y el modelo pequeño en español (39 MB, se descarga al activarlo y se comprueba su huella). El audio nunca sale del móvil.
   - Solo reconoce cuando hay sonido y deja de hacerlo en charlas largas sin «oye»; se pausa con la pantalla apagada (salvo que se elija lo contrario), en llamadas y con Monso abierto.
@@ -53,8 +73,10 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
 - **Bienvenida** en tres pasos: pantalla de inicio, notificaciones y permisos de información.
 
 ### Pendiente
+- Probar el cerebro del móvil y la conversación en el POCO (velocidad con la GPU de verdad, calidad en español).
 - Afinar «Oye Monso» con la voz real del cliente (con lo que diga en «Enséñale cómo lo dices»).
-- Modo avanzado con Shizuku (tareas invisibles en segundo plano y gestos de HyperOS).
+- Modo avanzado con Shizuku: usar apps de verdad en segundo plano (en una pantalla virtual, sin tapar lo que estás usando) y gestos de HyperOS.
+- Si hace falta más cabeza para usar apps: Gemma 4 E4B (3,7 GB) como opción para móviles con 12 GB de RAM.
 
 ## 4. Dirección visual
 Negro cálido #0B0B0A y superficies #141412 / #201F1C. Bordes #3A3832, texto #EFEBE1 y secundario #97928A. El acento por defecto es el amarillo POCO suave #E9C857, usado solo para lo importante. Etiquetas con letra matricial (Doto), reloj en Sofia Sans Condensed y texto en Hanken Grotesk. Iconos monocromos por defecto, para una pantalla tranquila. El icono de la app es una «M» de puntos amarillos.
@@ -65,17 +87,26 @@ Negro cálido #0B0B0A y superficies #141412 / #201F1C. Bordes #3A3832, texto #EF
 - **Componentes:** `MainActivity` (HOME), `AssistActivity` (ASSIST), escucha de notificaciones (avisos y sesiones de música), servicio de accesibilidad (app delante, avisos encima de otras apps y control de apps), servicio de voz en primer plano para «Oye Monso» (`WakeWordService`, tipo micrófono), botón de ajustes rápidos, receptor de alarmas y arranque, y anfitrión de widgets.
 - **IA:** cliente propio para las API de Anthropic (Messages, con uso de herramientas) y de Gemini (generateContent, con llamadas a funciones), sin librerías externas.
 - **Voz sin conexión:** Vosk 0.3.75 (con JNA) solo para arm64, modelo `vosk-model-small-es-0.42`.
+- **Cerebro del móvil:** LiteRT-LM 0.18.1 (`com.google.ai.edge.litertlm:litertlm-android`) con Gemma 4 E2B (`gemma-4-E2B-it.litertlm`, 2 588 147 712 bytes, SHA-256 `181938…a63c`, de `litert-community` en Hugging Face fijado a una versión). `BrainModel` (descarga y huella), `LocalBrain` (motor en un único hilo, GPU con reserva en procesador, conversaciones vivas, descarga de memoria) y un proveedor más de `AiProvider`, así que el asistente y el agente funcionan igual con cualquier IA.
+- **Conversación:** `Talk` (escuchar → pensar → hablar → escuchar) con `TalkService` (primer plano, tipo micrófono) y la burbuja del servicio de accesibilidad.
 - **Compilación y pruebas (GitHub Actions):**
   - `main` compila, pasa las pruebas unitarias y publica la versión en Releases. La firma se deriva del secreto `MONSO_SIGNING_PASSPHRASE` (siempre la misma clave, que nunca está en el repositorio).
   - `claude/compilar` solo comprueba que compila; `claude/qa` prueba el APK firmado en un emulador (capturas, errores y activación de «Oye Monso»).
   - `claude/voz` es el banco de pruebas de la frase: voces sintéticas en español (Piper) a varias velocidades y con ruido contra el mismo modelo; `tools/voz/evaluar.py` mide aciertos y falsas alarmas del detector.
   - Resultado del banco con la regla de la app: detecta el 85 % de los «Oye Monso» de las voces buenas, con un 3,3 % de falsas alarmas en frases hechas para confundirlo («Oye, Montse», «Oye, mozo», «Hoy en Monzón…»).
+  - `claude/cerebro` es el banco del cerebro: Gemma 4 con LiteRT-LM en el procesador del servidor, con las mismas instrucciones y herramientas de la app, contra órdenes en español (`tools/cerebro/casos.json`, también conversaciones de varios turnos) y pantallas de apps (`tools/cerebro/pantallas.json`). Se reparte en tres máquinas a la vez y deja el informe en `cerebro-out`.
+  - La prueba en emulador copia el modelo al emulador, elige «En el móvil» y le pide tres cosas por escrito (alarma, batería y un objetivo).
 
 ## 6. Limitaciones conocidas
 - **HyperOS y gestos:** con un launcher de terceros, Xiaomi puede limitar la navegación por gestos. Las animaciones de cerrar apps y la pantalla de Recientes son las del sistema.
 - **Ajustes restringidos:** al instalar el APK a mano, hay que permitir los ajustes restringidos para el acceso a notificaciones y la accesibilidad.
 - **Batería en Xiaomi:** hay que permitir el inicio automático, «Mostrar ventanas emergentes en segundo plano» y, para «Oye Monso», batería «Sin restricciones».
-- **IA:** necesita internet y la clave del cliente; el coste depende del uso. Usar apps por el cliente es la función que más gasta.
+- **IA:** con Claude o Gemini necesita internet y la clave del cliente; el coste depende del uso. Usar apps por el cliente es la función que más gasta.
+- **Cerebro del móvil:**
+  - Ocupa 2,6 GB de almacenamiento y unos 2 GB de memoria mientras está cargado; la primera carga tarda más (prepara la GPU) y las siguientes son más rápidas.
+  - Es un modelo pequeño: va muy bien con órdenes del día a día, pero en tareas largas dentro de otras apps se equivoca más que Claude o Gemini.
+  - Android no deja que una app use otra en segundo plano mientras tú usas una tercera en la misma pantalla: para eso haría falta el modo con Shizuku.
+- **Conversación:** el reconocimiento de voz es el del sistema (gratis; el de Google necesita internet salvo que tenga el español sin conexión). Mientras dura, Android muestra el aviso fijo y el punto verde del micrófono.
 - **Botón de encendido:** que abra Monso depende de que HyperOS respete el asistente digital elegido.
 - **«Oye Monso»:**
   - Android exige un aviso fijo y enseña el punto verde del micrófono mientras escucha.

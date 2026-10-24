@@ -1,13 +1,18 @@
 [
   {
     "name": "abrir_app",
-    "description": "Abre una app instalada.",
+    "description": "Abre una app instalada: WhatsApp, Spotify, la cámara, el reloj, los ajustes… («abre X», «ábreme X»).",
     "parameters": {
       "type": "object",
       "properties": {
-        "app": {"type": "string", "description": "Nombre de la app"}
+        "app": {
+          "type": "string",
+          "description": "Nombre de la app"
+        }
       },
-      "required": ["app"]
+      "required": [
+        "app"
+      ]
     }
   },
   {
@@ -16,28 +21,54 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "contacto": {"type": "string", "description": "Nombre del contacto o número"}
+        "contacto": {
+          "type": "string",
+          "description": "Nombre del contacto o número"
+        }
       },
-      "required": ["contacto"]
+      "required": [
+        "contacto"
+      ]
     }
   },
   {
     "name": "enviar_mensaje",
-    "description": "Envía un mensaje a un contacto por WhatsApp o SMS. Si esa persona tiene un aviso que se puede responder, usa mejor responder_aviso.",
+    "description": "Envía un mensaje por WhatsApp o por SMS. Si esa persona tiene un aviso que se puede responder, usa mejor responder_aviso. Para Telegram u otras apps, usa controlar_pantalla.",
     "parameters": {
       "type": "object",
       "properties": {
-        "contacto": {"type": "string", "description": "Nombre del contacto o número"},
-        "texto": {"type": "string", "description": "El mensaje exacto que hay que enviar"},
-        "app": {"type": "string", "description": "Por dónde enviarlo", "enum": ["whatsapp", "sms", "auto"]}
+        "contacto": {
+          "type": "string",
+          "description": "Nombre del contacto o número"
+        },
+        "texto": {
+          "type": "string",
+          "description": "El mensaje exacto que hay que enviar, sin añadir saludos"
+        },
+        "app": {
+          "type": "string",
+          "description": "«sms» si pide SMS o mensaje de texto, «whatsapp» si pide WhatsApp; si no dice nada, «auto»",
+          "enum": [
+            "whatsapp",
+            "sms",
+            "auto"
+          ]
+        }
       },
-      "required": ["contacto", "texto"]
+      "required": [
+        "contacto",
+        "texto",
+        "app"
+      ]
     }
   },
   {
     "name": "leer_avisos",
     "description": "Lista todos los avisos (notificaciones) que hay ahora, con su número.",
-    "parameters": {"type": "object", "properties": {}}
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
   },
   {
     "name": "responder_aviso",
@@ -45,10 +76,19 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "aviso": {"type": "integer", "description": "Número del aviso"},
-        "texto": {"type": "string", "description": "La respuesta exacta"}
+        "aviso": {
+          "type": "integer",
+          "description": "Número del aviso"
+        },
+        "texto": {
+          "type": "string",
+          "description": "La respuesta exacta"
+        }
       },
-      "required": ["aviso", "texto"]
+      "required": [
+        "aviso",
+        "texto"
+      ]
     }
   },
   {
@@ -57,34 +97,58 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "avisos": {"type": "array", "description": "Números de los avisos que hay que quitar", "items": {"type": "string"}},
-        "todos": {"type": "boolean", "description": "true para quitarlos todos"}
+        "avisos": {
+          "type": "array",
+          "description": "Números de los avisos que hay que quitar",
+          "items": {
+            "type": "string"
+          }
+        },
+        "todos": {
+          "type": "boolean",
+          "description": "true para quitarlos todos"
+        }
       }
     }
   },
   {
     "name": "poner_alarma",
-    "description": "Pone una alarma en el reloj a una hora del día.",
+    "description": "Pone una alarma del reloj, que suena a esa hora (para despertarse: «despiértame a las 7»).",
     "parameters": {
       "type": "object",
       "properties": {
-        "hora": {"type": "integer", "description": "Hora de 0 a 23 (las 7 de la tarde son 19)"},
-        "minutos": {"type": "integer", "description": "Minutos de 0 a 59"},
-        "etiqueta": {"type": "string", "description": "Nombre de la alarma"}
+        "hora": {
+          "type": "string",
+          "description": "La hora tal como la dice el usuario: «a las 7», «a las 6 y cuarto de la tarde», «18:15»"
+        },
+        "etiqueta": {
+          "type": "string",
+          "description": "Nombre de la alarma"
+        }
       },
-      "required": ["hora", "minutos"]
+      "required": [
+        "hora"
+      ]
     }
   },
   {
     "name": "poner_temporizador",
-    "description": "Pone una cuenta atrás de unos minutos o segundos.",
+    "description": "Pone una cuenta atrás (temporizador) que suena cuando pasa ese tiempo.",
     "parameters": {
       "type": "object",
       "properties": {
-        "minutos": {"type": "integer", "description": "Minutos"},
-        "segundos": {"type": "integer", "description": "Segundos además de los minutos"},
-        "etiqueta": {"type": "string", "description": "Para qué es"}
-      }
+        "duracion": {
+          "type": "string",
+          "description": "Cuánto dura, tal como lo dice el usuario: «10 minutos», «una hora y media», «30 segundos»"
+        },
+        "etiqueta": {
+          "type": "string",
+          "description": "Para qué es"
+        }
+      },
+      "required": [
+        "duracion"
+      ]
     }
   },
   {
@@ -93,24 +157,48 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "titulo": {"type": "string", "description": "Título del evento"},
-        "inicio": {"type": "string", "description": "Cuándo empieza, tal como lo dice el usuario («mañana a las 17:00», «el viernes a las 10») o como AAAA-MM-DD HH:MM"},
-        "duracion_minutos": {"type": "integer", "description": "Duración en minutos (60 si no se dice)"},
-        "lugar": {"type": "string", "description": "Dónde"}
+        "titulo": {
+          "type": "string",
+          "description": "Título del evento"
+        },
+        "inicio": {
+          "type": "string",
+          "description": "Cuándo empieza, tal como lo dice el usuario («mañana a las 17:00», «el viernes a las 10») o como AAAA-MM-DD HH:MM"
+        },
+        "duracion_minutos": {
+          "type": "integer",
+          "description": "Duración en minutos (60 si no se dice)"
+        },
+        "lugar": {
+          "type": "string",
+          "description": "Dónde"
+        }
       },
-      "required": ["titulo", "inicio"]
+      "required": [
+        "titulo",
+        "inicio"
+      ]
     }
   },
   {
     "name": "crear_recordatorio",
-    "description": "Monso avisará al usuario con una notificación a la hora indicada.",
+    "description": "Monso avisará al usuario con una notificación para que se acuerde de algo («recuérdame…»). No es una alarma.",
     "parameters": {
       "type": "object",
       "properties": {
-        "texto": {"type": "string", "description": "Qué hay que recordar"},
-        "cuando": {"type": "string", "description": "Cuándo avisar, tal como lo dice el usuario («dentro de 20 minutos», «mañana a las 9») o como AAAA-MM-DD HH:MM"}
+        "texto": {
+          "type": "string",
+          "description": "Qué hay que recordar"
+        },
+        "cuando": {
+          "type": "string",
+          "description": "Cuándo avisar, tal como lo dice el usuario («dentro de 20 minutos», «mañana a las 9») o como AAAA-MM-DD HH:MM"
+        }
       },
-      "required": ["texto", "cuando"]
+      "required": [
+        "texto",
+        "cuando"
+      ]
     }
   },
   {
@@ -119,19 +207,27 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "dias": {"type": "integer", "description": "Cuántos días mirar desde hoy (1 = solo hoy, 2 = hoy y mañana)"}
+        "cuando": {
+          "type": "string",
+          "description": "Qué día o días, tal como lo dice el usuario: «hoy», «mañana», «el viernes», «esta semana»"
+        }
       }
     }
   },
   {
     "name": "buscar_en_internet",
-    "description": "Abre el navegador con una búsqueda en Google.",
+    "description": "Abre una búsqueda de Google en el navegador. Solo si el usuario pide buscar en internet o es algo de actualidad que no sabes; las preguntas generales contéstalas tú.",
     "parameters": {
       "type": "object",
       "properties": {
-        "consulta": {"type": "string", "description": "Qué buscar"}
+        "consulta": {
+          "type": "string",
+          "description": "Qué buscar"
+        }
       },
-      "required": ["consulta"]
+      "required": [
+        "consulta"
+      ]
     }
   },
   {
@@ -140,10 +236,24 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "destino": {"type": "string", "description": "Dirección o lugar"},
-        "modo": {"type": "string", "description": "Cómo ir", "enum": ["coche", "andando", "bici", "transporte"]}
+        "destino": {
+          "type": "string",
+          "description": "Dirección o lugar"
+        },
+        "modo": {
+          "type": "string",
+          "description": "Cómo ir",
+          "enum": [
+            "coche",
+            "andando",
+            "bici",
+            "transporte"
+          ]
+        }
       },
-      "required": ["destino"]
+      "required": [
+        "destino"
+      ]
     }
   },
   {
@@ -152,9 +262,14 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "encender": {"type": "boolean", "description": "true para encender, false para apagar"}
+        "encender": {
+          "type": "boolean",
+          "description": "true para encender, false para apagar"
+        }
       },
-      "required": ["encender"]
+      "required": [
+        "encender"
+      ]
     }
   },
   {
@@ -163,10 +278,25 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "accion": {"type": "string", "description": "Qué hacer", "enum": ["subir", "bajar", "silenciar", "activar", "nivel"]},
-        "nivel": {"type": "integer", "description": "Porcentaje de 0 a 100, si la acción es nivel"}
+        "accion": {
+          "type": "string",
+          "description": "Qué hacer",
+          "enum": [
+            "subir",
+            "bajar",
+            "silenciar",
+            "activar",
+            "nivel"
+          ]
+        },
+        "nivel": {
+          "type": "integer",
+          "description": "Porcentaje de 0 a 100, si la acción es nivel"
+        }
       },
-      "required": ["accion"]
+      "required": [
+        "accion"
+      ]
     }
   },
   {
@@ -175,9 +305,19 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "modo": {"type": "string", "description": "Modo", "enum": ["normal", "vibracion", "silencio"]}
+        "modo": {
+          "type": "string",
+          "description": "Modo",
+          "enum": [
+            "normal",
+            "vibracion",
+            "silencio"
+          ]
+        }
       },
-      "required": ["modo"]
+      "required": [
+        "modo"
+      ]
     }
   },
   {
@@ -186,9 +326,14 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "activar": {"type": "boolean", "description": "true para activarlo, false para quitarlo"}
+        "activar": {
+          "type": "boolean",
+          "description": "true para activarlo, false para quitarlo"
+        }
       },
-      "required": ["activar"]
+      "required": [
+        "activar"
+      ]
     }
   },
   {
@@ -197,10 +342,24 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "accion": {"type": "string", "description": "Qué hacer", "enum": ["subir", "bajar", "nivel", "automatico"]},
-        "nivel": {"type": "integer", "description": "Porcentaje de 0 a 100, si la acción es nivel"}
+        "accion": {
+          "type": "string",
+          "description": "Qué hacer",
+          "enum": [
+            "subir",
+            "bajar",
+            "nivel",
+            "automatico"
+          ]
+        },
+        "nivel": {
+          "type": "integer",
+          "description": "Porcentaje de 0 a 100, si la acción es nivel"
+        }
       },
-      "required": ["accion"]
+      "required": [
+        "accion"
+      ]
     }
   },
   {
@@ -209,43 +368,98 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "funcion": {"type": "string", "description": "Cuál", "enum": ["wifi", "bluetooth", "datos", "modo_avion", "ubicacion", "rotacion", "ahorro_bateria", "punto_acceso", "modo_oscuro"]},
-        "encender": {"type": "boolean", "description": "true para encender, false para apagar"}
+        "funcion": {
+          "type": "string",
+          "description": "Cuál",
+          "enum": [
+            "wifi",
+            "bluetooth",
+            "datos",
+            "modo_avion",
+            "ubicacion",
+            "rotacion",
+            "ahorro_bateria",
+            "punto_acceso",
+            "modo_oscuro"
+          ]
+        },
+        "encender": {
+          "type": "boolean",
+          "description": "true para encender, false para apagar"
+        }
       },
-      "required": ["funcion", "encender"]
+      "required": [
+        "funcion",
+        "encender"
+      ]
     }
   },
   {
     "name": "accion_sistema",
-    "description": "Hace una acción del sistema: bloquear la pantalla, hacer una captura, abrir las notificaciones o los ajustes rápidos, ver las apps recientes, ir al inicio o volver atrás.",
+    "description": "Hace una acción del sistema: bloquear la pantalla, hacer una captura de pantalla, abrir las notificaciones o los ajustes rápidos, ver las apps recientes, ir al inicio o volver atrás.",
     "parameters": {
       "type": "object",
       "properties": {
-        "accion": {"type": "string", "description": "Cuál", "enum": ["bloquear", "captura", "notificaciones", "ajustes_rapidos", "recientes", "inicio", "atras"]}
+        "accion": {
+          "type": "string",
+          "description": "Cuál",
+          "enum": [
+            "bloquear",
+            "captura",
+            "notificaciones",
+            "ajustes_rapidos",
+            "recientes",
+            "inicio",
+            "atras"
+          ]
+        }
       },
-      "required": ["accion"]
+      "required": [
+        "accion"
+      ]
     }
   },
   {
     "name": "estado_movil",
     "description": "Dice cómo está el móvil: batería, si se está cargando, conexión, espacio libre y modo de sonido.",
-    "parameters": {"type": "object", "properties": {}}
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
   },
   {
     "name": "leer_pantalla",
     "description": "Lee lo que hay ahora en la pantalla (la app que está delante y sus textos). Para «¿qué pone aquí?», «léeme esto» o para resumir lo que se ve.",
-    "parameters": {"type": "object", "properties": {}}
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
   },
   {
     "name": "musica",
-    "description": "Controla la música o pide que suene algo concreto.",
+    "description": "Controla la música: «pausar» para pararla o quitarla, «reproducir» para seguir o poner música sin decir cuál, «siguiente», «anterior», y «buscar» para poner un artista, canción o lista concretos.",
     "parameters": {
       "type": "object",
       "properties": {
-        "accion": {"type": "string", "description": "Qué hacer", "enum": ["reproducir", "pausar", "siguiente", "anterior", "buscar"]},
-        "consulta": {"type": "string", "description": "Qué poner (canción, artista, lista), si la acción es buscar"}
+        "accion": {
+          "type": "string",
+          "description": "Qué hacer",
+          "enum": [
+            "reproducir",
+            "pausar",
+            "siguiente",
+            "anterior",
+            "buscar"
+          ]
+        },
+        "consulta": {
+          "type": "string",
+          "description": "El artista, canción o lista que pide, si la acción es buscar"
+        }
       },
-      "required": ["accion"]
+      "required": [
+        "accion"
+      ]
     }
   },
   {
@@ -254,10 +468,24 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "accion": {"type": "string", "description": "Qué hacer", "enum": ["anadir", "completar", "quitar", "listar"]},
-        "texto": {"type": "string", "description": "Texto del objetivo"}
+        "accion": {
+          "type": "string",
+          "description": "Qué hacer",
+          "enum": [
+            "anadir",
+            "completar",
+            "quitar",
+            "listar"
+          ]
+        },
+        "texto": {
+          "type": "string",
+          "description": "Texto del objetivo"
+        }
       },
-      "required": ["accion"]
+      "required": [
+        "accion"
+      ]
     }
   },
   {
@@ -266,9 +494,14 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "nombre": {"type": "string", "description": "Nombre del espacio"}
+        "nombre": {
+          "type": "string",
+          "description": "Nombre del espacio"
+        }
       },
-      "required": ["nombre"]
+      "required": [
+        "nombre"
+      ]
     }
   },
   {
@@ -277,9 +510,14 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "minutos": {"type": "integer", "description": "Duración en minutos; 0 para terminar"}
+        "minutos": {
+          "type": "integer",
+          "description": "Duración en minutos; 0 para terminar"
+        }
       },
-      "required": ["minutos"]
+      "required": [
+        "minutos"
+      ]
     }
   },
   {
@@ -288,21 +526,36 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "app": {"type": "string", "description": "Nombre de la app"},
-        "minutos": {"type": "integer", "description": "Minutos al día; 0 para quitar el límite"}
+        "app": {
+          "type": "string",
+          "description": "Nombre de la app"
+        },
+        "tiempo": {
+          "type": "string",
+          "description": "Tiempo al día tal como lo dice el usuario («media hora», «1 hora»), o «sin límite» para quitarlo"
+        }
       },
-      "required": ["app", "minutos"]
+      "required": [
+        "app",
+        "tiempo"
+      ]
     }
   },
   {
     "name": "el_tiempo",
     "description": "Dice el tiempo que hace ahora y la previsión de hoy.",
-    "parameters": {"type": "object", "properties": {}}
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
   },
   {
     "name": "uso_del_movil",
     "description": "Resume cuánto se ha usado hoy el móvil y en qué apps.",
-    "parameters": {"type": "object", "properties": {}}
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
   },
   {
     "name": "abrir_ajuste",
@@ -310,20 +563,45 @@
     "parameters": {
       "type": "object",
       "properties": {
-        "ajuste": {"type": "string", "description": "Cuál", "enum": ["wifi", "bluetooth", "datos", "internet", "pantalla", "sonido", "bateria", "ubicacion", "notificaciones", "apps", "modo_avion", "no_molestar", "general"]}
+        "ajuste": {
+          "type": "string",
+          "description": "Cuál",
+          "enum": [
+            "wifi",
+            "bluetooth",
+            "datos",
+            "internet",
+            "pantalla",
+            "sonido",
+            "bateria",
+            "ubicacion",
+            "notificaciones",
+            "apps",
+            "modo_avion",
+            "no_molestar",
+            "general"
+          ]
+        }
       },
-      "required": ["ajuste"]
+      "required": [
+        "ajuste"
+      ]
     }
   },
   {
     "name": "controlar_pantalla",
-    "description": "Usa otras apps por el usuario tocando y escribiendo en la pantalla, paso a paso. Solo para tareas sin herramienta propia: buscar algo dentro de una app, pedir un taxi, cambiar un ajuste concreto, escribir por Telegram…",
+    "description": "Usa otra app por el usuario tocando y escribiendo en su pantalla. Para lo que pide dentro de una app concreta y no tiene herramienta propia: buscar en Amazon, pedir un Cabify, escribir por Telegram, cambiar un ajuste concreto…",
     "parameters": {
       "type": "object",
       "properties": {
-        "tarea": {"type": "string", "description": "Qué hay que conseguir, con todos los datos necesarios"}
+        "tarea": {
+          "type": "string",
+          "description": "Qué hay que conseguir, con todos los datos necesarios"
+        }
       },
-      "required": ["tarea"]
+      "required": [
+        "tarea"
+      ]
     }
   }
 ]

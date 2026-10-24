@@ -57,7 +57,7 @@ object SpanishWhen {
             val min = m.groupValues[5].toIntOrNull() ?: 0
             return if (h != null && h in 0..23 && min in 0..59) date.atTime(h, min) else date.atTime(defaultTime)
         }
-        val q = digits(normalize(raw).replace(Regex("[,.;!?¿¡]"), " "))
+        val q = digits(normalize(raw).replace(PUNCT, " "))
 
         relative(q)?.let { return now.plusMinutes(it).withSecond(0).withNano(0) }
 
@@ -73,6 +73,63 @@ object SpanishWhen {
         val t = resolveHour(time!!, q, now)
         val today = now.toLocalDate().atTime(t)
         return if (today.isAfter(now)) today else today.plusDays(1)
+    }
+
+    private val PUNCT = Regex("[,.;!?¿¡]")
+
+    /**
+     * La hora del día tal como se dice, sin adivinar si es por la mañana o por la tarde salvo que se
+     * diga («a las 7» son las 7:00; «a las 6 y cuarto de la tarde», las 18:15). Para alarmas.
+     */
+    fun timeOfDay(text: String?): Pair<Int, Int>? {
+        val raw = text?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        val q = digits(normalize(raw).replace(PUNCT, " "))
+        val said = timeOf(q) ?: return null
+        return said.hour to said.minute
+    }
+
+    /** Duración en segundos: «10 minutos», «una hora y media», «media hora», «1 h 20 min», «30 segundos». */
+    fun duration(text: String?): Int? {
+        val raw = text?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        val q = digits(normalize(raw).replace(PUNCT, " "))
+        var seconds = 0
+        var found = false
+        Regex("(\\d+)\\s*(?:horas?|h)\\b").find(q)?.let { seconds += it.groupValues[1].toInt() * 3600; found = true }
+        Regex("(\\d+)\\s*(?:minutos?|mins?|m)\\b").find(q)?.let { seconds += it.groupValues[1].toInt() * 60; found = true }
+        Regex("(\\d+)\\s*(?:segundos?|segs?|s)\\b").find(q)?.let { seconds += it.groupValues[1].toInt(); found = true }
+        if (Regex("\\bmedia hora\\b").containsMatchIn(q)) { seconds += 1800; found = true }
+        if (Regex("\\bcuarto de hora\\b").containsMatchIn(q)) { seconds += 900; found = true }
+        if (Regex("^hora y media\\b").containsMatchIn(q)) { seconds += 5400; found = true }
+        else if (Regex("\\bhoras? y media\\b").containsMatchIn(q)) seconds += 1800
+        if (Regex("\\bhoras? y cuarto\\b").containsMatchIn(q)) seconds += 900
+        if (Regex("^minuto y medio\\b").containsMatchIn(q)) { seconds += 90; found = true }
+        else if (Regex("\\bminutos? y medio\\b").containsMatchIn(q)) seconds += 30
+        if (!found) Regex("^(\\d+)$").find(q)?.let { seconds = it.groupValues[1].toInt() * 60; found = true }
+        return seconds.takeIf { found && it > 0 }
+    }
+
+    /**
+     * Qué días mirar en la agenda, como (desde, hasta) sin incluir el último: «hoy», «mañana»,
+     * «el viernes», «esta semana», «el fin de semana», «los próximos 3 días». Sin nada, hoy y mañana.
+     */
+    fun dayRange(text: String?, today: LocalDate = LocalDate.now()): Pair<LocalDate, LocalDate> {
+        val q = digits(normalize(text.orEmpty()).replace(PUNCT, " "))
+        fun one(d: LocalDate) = d to d.plusDays(1)
+        return when {
+            q.isBlank() -> today to today.plusDays(2)
+            Regex("\\bpasado manana\\b").containsMatchIn(q) -> one(today.plusDays(2))
+            Regex("(?<!la )\\bmanana\\b").containsMatchIn(q) -> one(today.plusDays(1))
+            Regex("\\bhoy\\b|\\besta (tarde|noche|manana)\\b").containsMatchIn(q) -> one(today)
+            Regex("\\bfin de semana\\b").containsMatchIn(q) -> today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)).let { it to it.plusDays(2) }
+            Regex("\\b(semana que viene|proxima semana)\\b").containsMatchIn(q) -> today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).let { it to it.plusDays(7) }
+            Regex("\\bsemana\\b").containsMatchIn(q) -> today to today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+            else -> {
+                Regex("\\b(\\d{1,2}) dias\\b").find(q)?.let { return today to today.plusDays(it.groupValues[1].toLong().coerceIn(1, 14)) }
+                dateOf(q, today)?.let { one(it) } ?: (today to today.plusDays(2))
+            }
+        }
     }
 
     /** Minutos desde ahora: «dentro de 20 minutos», «en media hora», «en 2 horas», «en una hora y media». */
@@ -101,6 +158,7 @@ object SpanishWhen {
         val m = Regex("\\b(?:a las|a la|las|la|sobre las|hacia las)\\s+(\\d{1,2})(?:[:h.](\\d{2}))?\\b").find(q)
             ?: Regex("\\b(\\d{1,2})[:h.](\\d{2})\\b").find(q)
             ?: Regex("\\b(\\d{1,2})\\s+(?:de la (?:manana|tarde|noche|madrugada)|en punto)\\b").find(q)
+            ?: Regex("^(\\d{1,2})\\b(?!\\s*(?:minutos?|min|horas?|h|dias?|segundos?|de (?:${MONTHS.joinToString("|")})))").find(q)
         if (m == null) {
             return when {
                 Regex("\\bpor la manana\\b").containsMatchIn(q) -> Said(9, 0, true)

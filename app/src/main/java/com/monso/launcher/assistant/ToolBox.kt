@@ -20,6 +20,8 @@ import com.monso.launcher.system.DeviceActions
 import com.monso.launcher.system.SystemActions
 import com.monso.launcher.wellbeing.Scheduler
 import com.monso.launcher.wellbeing.formatMinutes
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -73,8 +75,8 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             "leer_avisos" -> "Miro tus avisos"
             "responder_aviso" -> "Respondo: «${a.argString("texto").orEmpty().take(60)}»"
             "descartar_avisos" -> "Quito avisos"
-            "poner_alarma" -> "Alarma a las %d:%02d".format(a.argInt("hora") ?: 0, a.argInt("minutos") ?: 0)
-            "poner_temporizador" -> "Temporizador de ${a.argInt("minutos") ?: 0} min"
+            "poner_alarma" -> alarmTime(a)?.let { (h, m) -> "Alarma a las %d:%02d".format(h, m) } ?: "Pongo una alarma"
+            "poner_temporizador" -> timerSeconds(a)?.let { "Temporizador de ${formatDuration(it)}" } ?: "Pongo un temporizador"
             "crear_evento" -> "Creo el evento «${a.argString("titulo").orEmpty()}»"
             "crear_recordatorio" -> "Te lo recuerdo: «${a.argString("texto").orEmpty().take(50)}»"
             "consultar_agenda" -> "Miro tu agenda"
@@ -163,13 +165,12 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
                 }
             }
             "poner_alarma" -> {
-                val h = a.argInt("hora") ?: return ToolOutput("Falta la hora.", true)
-                val m = a.argInt("minutos") ?: 0
+                val (h, m) = alarmTime(a) ?: return ToolOutput("No entiendo a qué hora; dímela como «a las 7 y media».", true)
                 if (DeviceActions.setAlarm(context, h, m, a.argString("etiqueta"))) ToolOutput("Alarma puesta a las %d:%02d.".format(h, m)) else ToolOutput("La app de reloj no ha aceptado la alarma.", true)
             }
             "poner_temporizador" -> {
-                val seconds = (a.argInt("minutos") ?: 0) * 60 + (a.argInt("segundos") ?: 0)
-                if (seconds <= 0) return ToolOutput("Falta la duración.", true)
+                val seconds = timerSeconds(a) ?: 0
+                if (seconds <= 0) return ToolOutput("Falta cuánto dura; dímelo como «10 minutos».", true)
                 if (DeviceActions.setTimer(context, seconds, a.argString("etiqueta"))) ToolOutput("Temporizador de ${formatDuration(seconds)} en marcha.") else ToolOutput("La app de reloj no ha aceptado el temporizador.", true)
             }
             "crear_evento" -> createEvent(a.argString("titulo").orEmpty(), a.argString("inicio"), a.argInt("duracion_minutos") ?: 60, a.argString("lugar"))
@@ -180,7 +181,12 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
                 Scheduler.addReminder(context, at, text)
                 ToolOutput("Te lo recordaré ${formatWhen(at)}.")
             }
-            "consultar_agenda" -> agenda(a.argInt("dias") ?: 1)
+            "consultar_agenda" -> {
+                val (from, to) = a.argInt("dias")?.takeIf { (a["dias"] as? JsonPrimitive)?.isString != true }
+                    ?.let { LocalDate.now() to LocalDate.now().plusDays(it.coerceIn(1, 14).toLong()) }
+                    ?: SpanishWhen.dayRange(a.argString("cuando"))
+                agenda(from, to)
+            }
             "buscar_en_internet" -> {
                 val q = a.argString("consulta") ?: return ToolOutput("Falta qué buscar.", true)
                 SystemActions.webSearch(context, q)
@@ -229,7 +235,12 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             }
             "limite_app" -> {
                 val app = graph.findApp(a.argString("app").orEmpty()) ?: return ToolOutput("No encuentro esa app.", true)
-                val minutes = a.argInt("minutos") ?: 0
+                val said = a.argString("tiempo")
+                val minutes = when {
+                    said != null && Regex("sin|quit|ningun|nada|^0").containsMatchIn(LocalSearch.normalize(said)) -> 0
+                    said != null -> SpanishWhen.duration(said)?.let { (it + 59) / 60 } ?: return ToolOutput("No entiendo cuánto tiempo; dímelo como «media hora».", true)
+                    else -> a.argInt("minutos") ?: 0
+                }
                 graph.config.update { c -> c.copy(limits = if (minutes <= 0) c.limits - app.packageName else c.limits + (app.packageName to minutes)) }
                 val warn = if (!MonsoAccessibility.isEnabled(context)) " Para que funcione, activa el servicio de accesibilidad de Monso." else ""
                 ToolOutput((if (minutes <= 0) "Quitado el límite de ${app.label}." else "Límite de ${formatMinutes(minutes)} al día para ${app.label}.") + warn)
@@ -324,11 +335,11 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
         }
     }
 
-    private fun agenda(days: Int): ToolOutput {
+    private fun agenda(fromDay: LocalDate, toDay: LocalDate): ToolOutput {
         if (!graph.calendar.granted()) return ToolOutput("Necesito permiso de calendario: actívalo en Personalizar › Permisos.", true)
         val zone = ZoneId.systemDefault()
-        val from = LocalDate.now().atStartOfDay(zone).toInstant().toEpochMilli()
-        val to = LocalDate.now().plusDays(days.coerceIn(1, 14).toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+        val from = fromDay.atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = toDay.atStartOfDay(zone).toInstant().toEpochMilli()
         val events = graph.calendar.between(from, to, 25)
         if (events.isEmpty()) return ToolOutput("No hay eventos en ese periodo.")
         val day = DateTimeFormatter.ofPattern("EEEE d", spanish)
@@ -340,7 +351,18 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
         return ToolOutput(lines.joinToString("\n"))
     }
 
-    private fun music(action: String, query: String?): ToolOutput = when (action) {
+    /** «a las 7 y media», «18:15»… (o, por compatibilidad, hora y minutos como números). */
+    private fun alarmTime(a: JsonObject): Pair<Int, Int>? {
+        val hora = a["hora"] as? JsonPrimitive ?: return null
+        if (!hora.isString) return a.argInt("hora")?.takeIf { it in 0..23 }?.let { it to (a.argInt("minutos") ?: 0).coerceIn(0, 59) }
+        return SpanishWhen.timeOfDay(hora.content)?.takeIf { (h, m) -> h in 0..23 && m in 0..59 }
+    }
+
+    private fun timerSeconds(a: JsonObject): Int? =
+        SpanishWhen.duration(a.argString("duracion"))
+            ?: ((a.argInt("minutos") ?: 0) * 60 + (a.argInt("segundos") ?: 0)).takeIf { it > 0 }
+
+    private fun music(action: String, query: String?): ToolOutput = when (if (action == "reproducir" && !query.isNullOrBlank()) "buscar" else action) {
         "pausar" -> if (MediaHub.pause()) ToolOutput("Pausado.") else ToolOutput("No hay nada sonando.", true)
         "siguiente" -> if (MediaHub.next()) ToolOutput("Siguiente.") else ToolOutput("No hay nada sonando.", true)
         "anterior" -> if (MediaHub.previous()) ToolOutput("Anterior.") else ToolOutput("No hay nada sonando.", true)

@@ -17,7 +17,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: ['--parte 1/2 --sin-pantallas', '--parte 2/2 --sin-pantallas', '--sin-casos']
+        parte:
+          - '--parte 1/2 --sin-pantallas'
+          - '--parte 2/2 --sin-pantallas'
+          - '--sin-casos'
+          - '--sin-casos --pensar'
+          - '--sin-casos --pantalla-modo json'
     steps:
       - uses: actions/checkout@v4
 

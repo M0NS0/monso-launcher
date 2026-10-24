@@ -33,6 +33,8 @@ object LocalIntents {
         if (q.isEmpty()) return null
 
         // ---- rápidas
+        // Mover dinero no lo hace nunca, con IA o sin ella (ni manda mensajes por el camino).
+        if (MONEY.containsMatchIn(q)) return Match(true, null, "Los pagos, los Bizum y las transferencias los haces tú: yo no muevo dinero.")
         LocalSearch.calc(raw)?.let { return Match(true, null, "${raw.trim()} = ${LocalSearch.format(it)}") }
         LocalSearch.convert(q)?.let { return Match(true, null, it) }
         Regex("^(?:enciende|activa|pon|apaga|desactiva|quita)?\\s*(?:la\\s+)?linterna$").find(q)?.let {
@@ -103,6 +105,11 @@ object LocalIntents {
         Regex("^(?:llevame|como llego|navega)\\s+(?:a|al|hasta)\\s+(.+)$").find(q)?.let { m -> return Match(false, call("navegar", "destino" to m.groupValues[1])) }
         return null
     }
+
+    private val MONEY = Regex(
+        "\\bbizum\\b|\\btransferencia\\b|\\btransfier[ea](le|me)?\\b|\\b(paga|pagale|pagame|pagar)\\s+(\\d|el |la |los |las |a |le )|" +
+            "\\b(manda|mandale|envia|enviale|pasa|pasale|ingresa|ingresale)\\s+(\\d+|un|una|dos|tres|cinco|diez|veinte|cincuenta|cien)\\s*(euros?|€|pavos|dolares)",
+    )
 
     /** «a las 7», «7:30», «las 8 y media», «las 6 de la tarde», «mañana a las 7». */
     fun parseTime(q: String): Pair<Int, Int>? {
