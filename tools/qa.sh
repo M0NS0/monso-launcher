@@ -32,6 +32,13 @@ tap_text() {
   if [ -n "$xy" ]; then adb shell input tap $xy; echo "toque '$1' -> $xy"; else echo "NO ENCONTRADO: $1"; fi
 }
 
+# Cuántas veces sale un texto (expresión de grep) en la pantalla.
+count_text() {
+  adb shell rm -f /sdcard/ui.xml > /dev/null 2>&1
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -oi -- "$1" | wc -l
+}
+
 # Comprueba si en pantalla hay un texto.
 has_text() {
   # uiautomator a veces no consigue la pantalla «en reposo» a la primera: se reintenta.
@@ -182,13 +189,21 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
     adb shell input text "$1"
     sleep 3
     tap_text "Pedírselo a Monso"
-    local ok=no
-    for _ in $(seq 1 60); do
+    local ok=no t0=$SECONDS
+    # Los errores de antes siguen en la lista: solo cuenta uno nuevo.
+    local errores
+    errores=$(count_text "ha fallado\|no ha podido arrancar\|no ha respondido")
+    for _ in $(seq 1 40); do
       sleep 5
       if has_text "$2"; then ok=yes; break; fi
+      if [ "$(count_text "ha fallado\|no ha podido arrancar\|no ha respondido")" -gt "$errores" ]; then ok=error; break; fi
     done
     shot "$3"
-    if [ "$ok" = yes ]; then echo "OK: cerebro responde ($3)"; else echo "FALLO: el cerebro no responde «$2» ($3)"; fi
+    case "$ok" in
+      yes) echo "OK: cerebro responde ($3) en $((SECONDS - t0)) s" ;;
+      error) echo "FALLO: el cerebro da error ($3) en $((SECONDS - t0)) s" ;;
+      *) echo "FALLO: el cerebro no responde «$2» ($3)" ;;
+    esac
     adb shell input keyevent KEYCODE_BACK
     sleep 1
     adb shell input keyevent KEYCODE_BACK
@@ -215,9 +230,11 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
     sleep 2
     adb shell input keyevent KEYCODE_HOME
     sleep 3
-    ask_monso "pon%suna%salarma%sa%slas%s7%sy%smedia" "7:30" 16-cerebro-alarma
-    ask_monso "cuanta%sbateria%sme%squeda" "100" 17-cerebro-bateria
-    ask_monso "anade%sa%smis%sobjetivos%scomprar%span" "adido\|apuntad" 18-cerebro-objetivo
+    ask_monso "cuanta%sbateria%sme%squeda" "100" 16-cerebro-bateria
+    ask_monso "anade%sa%smis%sobjetivos%scomprar%span" "adido\|apuntad" 17-cerebro-objetivo
+    # Orden clara (sin pasar por el modelo) y después una corrección que sí necesita recordar la conversación.
+    ask_monso "pon%suna%salarma%sa%slas%s7%sy%smedia" "7:30" 18-cerebro-alarma
+    ask_monso "mejor%sa%slas%s8" "8:00" 18b-cerebro-alarma-cambio
     if has_text "comprar pan"; then echo "OK: el objetivo aparece en el inicio"; else echo "AVISO: el objetivo no aparece en el inicio"; fi
     adb shell input swipe 540 600 540 600 1200
     sleep 4
