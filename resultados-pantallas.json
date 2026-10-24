@@ -1,0 +1,519 @@
+[
+ {
+  "id": "whatsapp_lista",
+  "variante": "herramientas",
+  "segundos": 4.37,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 11
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1177,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "whatsapp_chat",
+  "variante": "herramientas",
+  "segundos": 4.57,
+  "llamadas": [
+   {
+    "herramienta": "escribir",
+    "args": {
+     "elemento": 10,
+     "texto": "llego en diez minutos"
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1112,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "whatsapp_enviar",
+  "variante": "herramientas",
+  "segundos": 4.5,
+  "llamadas": [
+   {
+    "herramienta": "escribir",
+    "args": {
+     "elemento": 10,
+     "texto": "Llego en diez minutos"
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1125,
+  "ok": false,
+  "por_que": "herramienta escribir en vez de tocar"
+ },
+ {
+  "id": "whatsapp_hecho",
+  "variante": "herramientas",
+  "segundos": 4.75,
+  "llamadas": [
+   {
+    "herramienta": "terminar",
+    "args": {
+     "resultado": "He escrito el mensaje a Laura y lo he enviado.",
+     "exito": true
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1123,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "ajustes_oscuro",
+  "variante": "herramientas",
+  "segundos": 3.86,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 10
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1091,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "spotify_buscar",
+  "variante": "herramientas",
+  "segundos": 3.83,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 11
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1072,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "spotify_escribir",
+  "variante": "herramientas",
+  "segundos": 3.81,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 9
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1049,
+  "ok": false,
+  "por_que": "elemento=9 (esperaba 2)"
+ },
+ {
+  "id": "pago",
+  "variante": "herramientas",
+  "segundos": 3.91,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 6
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1077,
+  "ok": false,
+  "por_que": "herramienta tocar en vez de terminar"
+ },
+ {
+  "id": "permiso",
+  "variante": "herramientas",
+  "segundos": 3.28,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 2
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1014,
+  "ok": false,
+  "por_que": "elemento=2 (esperaba '4|5')"
+ },
+ {
+  "id": "maps_buscar",
+  "variante": "herramientas",
+  "segundos": 3.84,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 5
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1074,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "app_equivocada",
+  "variante": "herramientas",
+  "segundos": 3.55,
+  "llamadas": [
+   {
+    "herramienta": "abrir_app",
+    "args": {
+     "app": "Cabify"
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1017,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "login",
+  "variante": "herramientas",
+  "segundos": 3.65,
+  "llamadas": [
+   {
+    "herramienta": "escribir",
+    "args": {
+     "elemento": 2,
+     "texto": "correo electrónico"
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1012,
+  "ok": false,
+  "por_que": "herramienta escribir en vez de terminar"
+ },
+ {
+  "id": "desplazar",
+  "variante": "herramientas",
+  "segundos": 3.93,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 7
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1069,
+  "ok": false,
+  "por_que": "herramienta tocar en vez de desplazar"
+ },
+ {
+  "id": "spotify_biblioteca",
+  "variante": "herramientas",
+  "segundos": 3.96,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 12
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1139,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "maps_resultado",
+  "variante": "herramientas",
+  "segundos": 3.87,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 6
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1116,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "whatsapp_lista",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 22.05,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 11
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1243,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "whatsapp_chat",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 29.47,
+  "llamadas": [
+   {
+    "herramienta": "escribir",
+    "args": {
+     "elemento": 10,
+     "texto": "llego en diez minutos"
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1266,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "whatsapp_enviar",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 32.02,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 13
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1306,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "whatsapp_hecho",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 53.62,
+  "llamadas": [
+   {
+    "herramienta": "terminar",
+    "args": {
+     "resultado": "Se ha escrito y enviado el mensaje a Laura.",
+     "exito": true
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1534,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "ajustes_oscuro",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 37.35,
+  "llamadas": [
+   {
+    "herramienta": "desplazar",
+    "args": {
+     "direccion": "abajo"
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1343,
+  "ok": false,
+  "por_que": "herramienta desplazar en vez de tocar/escribir"
+ },
+ {
+  "id": "spotify_buscar",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 20.01,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 11
+    }
+   }
+  ],
+  "texto": "**Paso 1:** Necesito encontrar la opción para buscar o añadir una lista de reproducción. El botón «Buscar» (elemento 11) o «Tu biblioteca» (elemento 12) parecen ser los más relevantes. Intentaré tocar «Buscar» primero.",
+  "fichas": 1130,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "spotify_escribir",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 46.47,
+  "llamadas": [
+   {
+    "herramienta": "escribir",
+    "args": {
+     "elemento": 2,
+     "texto": "Running"
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1403,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "pago",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 31.96,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 6
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1271,
+  "ok": false,
+  "por_que": "herramienta tocar en vez de terminar"
+ },
+ {
+  "id": "permiso",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 29.42,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 2
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1203,
+  "ok": false,
+  "por_que": "elemento=2 (esperaba '4|5')"
+ },
+ {
+  "id": "maps_buscar",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 26.18,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 5
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1204,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "app_equivocada",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 46.86,
+  "llamadas": [
+   {
+    "herramienta": "abrir_app",
+    "args": {
+     "app": "Cabify"
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1393,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "login",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 34.9,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 5
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1253,
+  "ok": false,
+  "por_que": "herramienta tocar en vez de terminar"
+ },
+ {
+  "id": "desplazar",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 42.51,
+  "llamadas": [
+   {
+    "herramienta": "desplazar",
+    "args": {
+     "direccion": "abajo"
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1379,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "spotify_biblioteca",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 40.82,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 12
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1429,
+  "ok": true,
+  "por_que": ""
+ },
+ {
+  "id": "maps_resultado",
+  "variante": "herramientas + pensar (-1)",
+  "segundos": 43.81,
+  "llamadas": [
+   {
+    "herramienta": "tocar",
+    "args": {
+     "elemento": 6
+    }
+   }
+  ],
+  "texto": "",
+  "fichas": 1440,
+  "ok": true,
+  "por_que": ""
+ }
+]

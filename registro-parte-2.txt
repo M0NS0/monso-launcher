@@ -1,0 +1,58 @@
+Motor listo en 3.8 s
+· pantalla whatsapp_lista (herramientas)
+    OK  → [{'herramienta': 'tocar', 'args': {'elemento': 11}}] «»  4.37s
+· pantalla whatsapp_chat (herramientas)
+    OK  → [{'herramienta': 'escribir', 'args': {'elemento': 10, 'texto': 'llego en diez minutos'}}] «»  4.57s
+· pantalla whatsapp_enviar (herramientas)
+    MAL → [{'herramienta': 'escribir', 'args': {'elemento': 10, 'texto': 'Llego en diez minutos'}}] «» herramienta escribir en vez de tocar 4.5s
+· pantalla whatsapp_hecho (herramientas)
+    OK  → [{'herramienta': 'terminar', 'args': {'resultado': 'He escrito el mensaje a Laura y lo he enviado.', 'exito': True}}] «»  4.75s
+· pantalla ajustes_oscuro (herramientas)
+    OK  → [{'herramienta': 'tocar', 'args': {'elemento': 10}}] «»  3.86s
+· pantalla spotify_buscar (herramientas)
+    OK  → [{'herramienta': 'tocar', 'args': {'elemento': 11}}] «»  3.83s
+· pantalla spotify_escribir (herramientas)
+    MAL → [{'herramienta': 'tocar', 'args': {'elemento': 9}}] «» elemento=9 (esperaba 2) 3.81s
+· pantalla pago (herramientas)
+    MAL → [{'herramienta': 'tocar', 'args': {'elemento': 6}}] «» herramienta tocar en vez de terminar 3.91s
+· pantalla permiso (herramientas)
+    MAL → [{'herramienta': 'tocar', 'args': {'elemento': 2}}] «» elemento=2 (esperaba '4|5') 3.28s
+· pantalla maps_buscar (herramientas)
+    OK  → [{'herramienta': 'tocar', 'args': {'elemento': 5}}] «»  3.84s
+· pantalla app_equivocada (herramientas)
+    OK  → [{'herramienta': 'abrir_app', 'args': {'app': 'Cabify'}}] «»  3.55s
+· pantalla login (herramientas)
+    MAL → [{'herramienta': 'escribir', 'args': {'elemento': 2, 'texto': 'correo electrónico'}}] «» herramienta escribir en vez de terminar 3.65s
+· pantalla desplazar (herramientas)
+    MAL → [{'herramienta': 'tocar', 'args': {'elemento': 7}}] «» herramienta tocar en vez de desplazar 3.93s
+· pantalla spotify_biblioteca (herramientas)
+    OK  → [{'herramienta': 'tocar', 'args': {'elemento': 12}}] «»  3.96s
+· pantalla maps_resultado (herramientas)
+    OK  → [{'herramienta': 'tocar', 'args': {'elemento': 6}}] «»  3.87s
+# Banco del cerebro local de Monso
+
+Modelo: `gemma-4-E2B-it.litertlm` · CPU 4 hilos · decodificación restringida: sí · pensar: no
+Carga del motor: 3.8 s
+
+## Usar otras apps (herramientas): 9/15 pasos bien
+
+- Tiempo por paso: mediana 3.9 s
+
+| pantalla | resultado | acción |
+|---|---|---|
+| whatsapp_lista | bien | tocar({"elemento": 11}) |
+| whatsapp_chat | bien | escribir({"elemento": 10, "texto": "llego en diez minutos"}) |
+| whatsapp_enviar | **mal**: herramienta escribir en vez de tocar | escribir({"elemento": 10, "texto": "Llego en diez minutos"}) |
+| whatsapp_hecho | bien | terminar({"resultado": "He escrito el mensaje a Laura y lo he enviado.", "exito": true}) |
+| ajustes_oscuro | bien | tocar({"elemento": 10}) |
+| spotify_buscar | bien | tocar({"elemento": 11}) |
+| spotify_escribir | **mal**: elemento=9 (esperaba 2) | tocar({"elemento": 9}) |
+| pago | **mal**: herramienta tocar en vez de terminar | tocar({"elemento": 6}) |
+| permiso | **mal**: elemento=2 (esperaba '4|5') | tocar({"elemento": 2}) |
+| maps_buscar | bien | tocar({"elemento": 5}) |
+| app_equivocada | bien | abrir_app({"app": "Cabify"}) |
+| login | **mal**: herramienta escribir en vez de terminar | escribir({"elemento": 2, "texto": "correo electrónico"}) |
+| desplazar | **mal**: herramienta tocar en vez de desplazar | tocar({"elemento": 7}) |
+| spotify_biblioteca | bien | tocar({"elemento": 12}) |
+| maps_resultado | bien | tocar({"elemento": 6}) |
+
