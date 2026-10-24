@@ -20,6 +20,7 @@ import com.monso.launcher.system.DeviceActions
 import com.monso.launcher.system.SystemActions
 import com.monso.launcher.wellbeing.Scheduler
 import com.monso.launcher.wellbeing.formatMinutes
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
@@ -228,7 +229,8 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
                 val removed = previous?.let { (ph, pm, _) -> DeviceActions.dismissAlarm(context, ph, pm).also { ok -> if (ok) Thread.sleep(500) } }
                 if (!DeviceActions.setAlarm(context, h, m, a.argString("etiqueta"))) return ToolOutput("La app de reloj no ha aceptado la alarma.", true)
                 lastAlarm = Triple(h, m, System.currentTimeMillis())
-                if (removed == true) leaveClock()
+                // Sin esperar: la respuesta sale ya y el Reloj se cierra en cuanto aparezca.
+                if (removed == true) graph.scope.launch(kotlinx.coroutines.Dispatchers.Default) { leaveClock() }
                 val time = "%d:%02d".format(h, m)
                 val before = previous?.let { (ph, pm, _) -> "%d:%02d".format(ph, pm) }
                 when {
@@ -431,14 +433,25 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
      */
     private suspend fun leaveClock() {
         val service = MonsoAccessibility.instance ?: return
-        repeat(24) {
+        fun clockInFront(): Boolean {
+            val root = runCatching { service.rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            return (root ?: MonsoAccessibility.foreground.value.orEmpty()).contains("clock")
+        }
+        // Tarda un poco en salir (y antes pasan sus pantallas de paso): se espera a verlo y a que se asiente.
+        var seen = false
+        for (i in 0 until 40) {
             kotlinx.coroutines.delay(250)
-            val front = MonsoAccessibility.foreground.value.orEmpty() + " " + runCatching { service.rootInActiveWindow?.packageName }.getOrNull()
-            if (front.contains("clock")) {
-                kotlinx.coroutines.delay(400)
-                service.goBack()
-                return
+            if (clockInFront()) {
+                seen = true
+                break
             }
+        }
+        if (!seen) return
+        repeat(3) {
+            kotlinx.coroutines.delay(900)
+            if (!clockInFront()) return
+            android.util.Log.i("MonsoHerramientas", "Cierro el Reloj tras quitar la alarma")
+            service.goBack()
         }
     }
 
