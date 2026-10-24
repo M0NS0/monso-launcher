@@ -1,0 +1,25 @@
+Archive:  /tmp/modelo.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  2022-08-20 23:12   vosk-model-small-es-0.42/
+        0  2022-08-20 21:18   vosk-model-small-es-0.42/graph/
+        0  2022-08-20 21:18   vosk-model-small-es-0.42/graph/phones/
+     1131  2022-08-20 21:18   vosk-model-small-es-0.42/graph/phones/word_boundary.int
+ 21818215  2022-08-20 22:19   vosk-model-small-es-0.42/graph/Gr.fst
+ 12226498  2022-08-20 22:17   vosk-model-small-es-0.42/graph/HCLr.fst
+       50  2022-08-20 22:17   vosk-model-small-es-0.42/graph/disambig_tid.int
+        0  2022-08-20 21:18   vosk-model-small-es-0.42/am/
+ 16098256  2022-08-09 17:31   vosk-model-small-es-0.42/am/final.mdl
+      483  2022-08-20 23:12   vosk-model-small-es-0.42/README
+        0  2022-08-20 23:01   vosk-model-small-es-0.42/conf/
+      289  2022-08-20 23:01   vosk-model-small-es-0.42/conf/model.conf
+      155  2022-08-20 23:01   vosk-model-small-es-0.42/conf/mfcc.conf
+        0  2022-08-20 22:37   vosk-model-small-es-0.42/ivector/
+   168048  2022-08-08 01:56   vosk-model-small-es-0.42/ivector/final.dubm
+     1081  2022-08-08 01:56   vosk-model-small-es-0.42/ivector/global_cmvn.stats
+  9927287  2022-08-08 06:42   vosk-model-small-es-0.42/ivector/final.ie
+    44975  2022-08-08 01:56   vosk-model-small-es-0.42/ivector/final.mat
+       35  2022-08-20 21:18   vosk-model-small-es-0.42/ivector/splice.conf
+       95  2022-08-20 21:18   vosk-model-small-es-0.42/ivector/online_cmvn.conf
+---------                     -------
+ 60286598                     20 files
