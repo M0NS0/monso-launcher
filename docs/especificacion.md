@@ -1,6 +1,6 @@
 # Monso Launcher — Especificación y estado
 
-*Actualizado: 24 de octubre de 2026 · Estado: cerebro en el móvil (Gemma 4), conversación por voz y control en segundo plano, en pruebas*
+*Actualizado: 24 de octubre de 2026 · Estado: versión 0.1.23 publicada, con el cerebro en el móvil (Gemma 4), la conversación por voz y el control en segundo plano; pendiente de probarla en el POCO*
 
 ## 1. Visión
 Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a medida para el POCO X7 Pro del cliente. Pantalla de inicio limpia en negro y amarillo, información útil de un vistazo y el asistente «Monso»: entiende voz y texto, controla el móvil, resume las notificaciones y ayuda a cumplir los objetivos del día y a usar menos el móvil.
@@ -15,7 +15,7 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
 
 ## 3. Estado
 
-### Hecho (0.1.10, probado en emulador con el APK optimizado y firmado)
+### Hecho (0.1.23, probado en emulador con el APK optimizado y firmado; el cerebro, en el emulador con el procesador)
 - **Inicio:** hora y fecha, el tiempo (Open-Meteo, por ubicación o ciudad), próximo evento y música con controles. Objetivos del día en la cabecera, widgets del espacio, resumen de avisos (con IA si está activada), sugerencias por hora del día (con auriculares, primero la app de música) y favoritas con su aviso debajo (responder, descartar y abrir).
 - **Abecedario** en el borde con efecto ola y vibración. Ventana con las apps de la letra y cajón con todas las apps.
 - **Espacios** Personal, Trabajo y Concentración, cada uno con sus favoritas, su filtro de avisos y sus widgets. Se cambia con dos dedos o tocando el nombre del espacio.
