@@ -111,7 +111,10 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
     }
 }
 
-/** Escucha una frase con el reconocimiento de voz del sistema. */
+/**
+ * Escucha una frase con el reconocimiento de voz del sistema. Si el móvil reconoce la voz por sí
+ * mismo (sin internet), se usa ese; si no, el normal de Google.
+ */
 class VoiceInput(
     private val context: Context,
     private val onPartial: (String) -> Unit,
@@ -125,9 +128,13 @@ class VoiceInput(
 
     fun available(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
-    fun start() {
+    fun start() = start(onDevice = !onDeviceBroken && runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false))
+
+    private fun start(onDevice: Boolean) {
         stop()
-        val r = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
+        val r = runCatching {
+            if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
+        }.getOrNull()
         if (r == null) {
             onFailure("Este móvil no tiene reconocimiento de voz disponible.", false)
             return
@@ -140,6 +147,13 @@ class VoiceInput(
             override fun onEndOfSpeech() = Unit
 
             override fun onError(error: Int) {
+                // El reconocedor del propio móvil no tiene el español (o falla): se usa el normal.
+                if (onDevice && error in ON_DEVICE_UNAVAILABLE) {
+                    onDeviceBroken = true
+                    release()
+                    start(onDevice = false)
+                    return
+                }
                 onListening(false)
                 onFailure(
                     when (error) {
@@ -190,5 +204,19 @@ class VoiceInput(
         runCatching { recognizer?.destroy() }
         recognizer = null
         onListening(false)
+    }
+
+    companion object {
+        @Volatile
+        private var onDeviceBroken = false
+
+        private val ON_DEVICE_UNAVAILABLE = setOf(
+            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
+            SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
+            SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT,
+            SpeechRecognizer.ERROR_SERVER,
+            SpeechRecognizer.ERROR_CLIENT,
+        )
     }
 }

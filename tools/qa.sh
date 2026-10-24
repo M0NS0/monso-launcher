@@ -200,7 +200,7 @@ if [ -n "${QA_MODELO:-}" ] && [ -f "${QA_MODELO}" ]; then
   sleep 4
   tap_text "Monso"
   sleep 3
-  tap_text "En el móvil"
+  tap_text "=En el móvil"
   sleep 5
   shot 15-cerebro-ajustes
   if has_text "Listo"; then echo "OK: cerebro listo en los ajustes"; else echo "AVISO: el cerebro no aparece listo"; fi
@@ -209,8 +209,9 @@ if [ -n "${QA_MODELO:-}" ] && [ -f "${QA_MODELO}" ]; then
   adb shell input keyevent KEYCODE_HOME
   sleep 3
   ask_monso "pon%suna%salarma%sa%slas%s7%sy%smedia" "7:30" 16-cerebro-alarma
-  ask_monso "cuanta%sbateria%sme%squeda" "bater" 17-cerebro-bateria
-  ask_monso "anade%sa%smis%sobjetivos%scomprar%span" "pan" 18-cerebro-objetivo
+  ask_monso "cuanta%sbateria%sme%squeda" "100" 17-cerebro-bateria
+  ask_monso "anade%sa%smis%sobjetivos%scomprar%span" "adido\|apuntad" 18-cerebro-objetivo
+  if has_text "comprar pan"; then echo "OK: el objetivo aparece en el inicio"; else echo "AVISO: el objetivo no aparece en el inicio"; fi
   adb shell input swipe 540 600 540 600 1200
   sleep 4
   tap_text "Monso"

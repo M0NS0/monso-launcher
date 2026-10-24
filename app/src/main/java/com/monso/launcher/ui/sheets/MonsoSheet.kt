@@ -159,7 +159,6 @@ fun MonsoSheet(
     DisposableEffect(Unit) {
         assistant.visibleUis++
         talk.refreshBubble()
-        assistant.prepareBrain()
         onDispose {
             assistant.visibleUis--
             // Si la conversación sigue, aparece la burbuja encima de lo que haya debajo.

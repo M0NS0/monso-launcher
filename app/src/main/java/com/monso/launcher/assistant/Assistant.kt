@@ -216,9 +216,13 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         val text = if (local) withContext(Dispatchers.IO) { withLocalContext(query) } else query
         history += Message(Role.User, listOf(Part.Text(text)))
         val allTools = availableTools()
-        repeat(MAX_ROUNDS) {
+        // La primera vez (o tras un rato sin usarlo) el cerebro del móvil tarda unos segundos en cargarse.
+        val waking = local && !graph.brain.loaded
+        if (waking) addStep(id, "Despierto el cerebro del móvil")
+        repeat(MAX_ROUNDS) { round ->
             val system = if (local) localSystem() else withContext(Dispatchers.IO) { systemPrompt() }
             val reply = provider.complete(system, trimmedHistory(), allTools, fastModel(cfg), if (local) 320 else 1024)
+            if (waking && round == 0) endStep(id, true)
             history += Message(Role.Assistant, reply.parts)
             val calls = reply.calls
             if (calls.isEmpty()) return reply.text.ifBlank { "Hecho." }
@@ -320,6 +324,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
 
     private var lastContext: String? = null
     private var lastContextAt = 0L
+    private var turnsWithoutContext = 0
 
     /** «Contexto: …» + «Petición: …», con el mismo formato que prueba tools/cerebro/banco.py. */
     private fun withLocalContext(query: String): String {
@@ -327,10 +332,15 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         val now = System.currentTimeMillis()
         val withoutClock = block.substringAfter('\n', "")
         val previous = lastContext
-        // Si nada importante ha cambiado y es poco después, la petición va sola.
-        if (previous != null && previous == withoutClock && now - lastContextAt < 5 * 60_000L) return query
+        // Si nada importante ha cambiado y es poco después, la petición va sola (pero cada pocas
+        // peticiones se repite, porque el historial se recorta y podría perderse).
+        if (previous != null && previous == withoutClock && now - lastContextAt < 5 * 60_000L && turnsWithoutContext < 4) {
+            turnsWithoutContext++
+            return query
+        }
         lastContext = withoutClock
         lastContextAt = now
+        turnsWithoutContext = 0
         return "$block\n\nPetición: $query"
     }
 
