@@ -22,7 +22,7 @@ jobs:
 
       - name: Preparar modelo y voces
         run: |
-          pip install --quiet "vosk==0.3.45" "piper-tts==1.8.0" numpy scipy
+          pip install --quiet "vosk==0.3.45" "piper-tts==1.8.0" numpy scipy wordfreq
           mkdir -p /tmp/voz && cd /tmp/voz
           curl -sSfL -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip
           ls -la model.zip
@@ -44,7 +44,7 @@ jobs:
       - name: Probar la frase
         run: |
           mkdir -p /tmp/out
-          python3 tools/voz/probar_frase.py /tmp/voz /tmp/out 2>&1 | grep -v onnxruntime | tee /tmp/out/informe.txt
+          python3 tools/voz/probar_gramatica.py /tmp/voz /tmp/out 2>&1 | grep -v onnxruntime | tee /tmp/out/informe.txt
 
       - name: Publicar el informe en la rama voz-out
         if: always()
@@ -57,6 +57,6 @@ jobs:
           git checkout --orphan voz-out
           git rm -rf --cached . > /dev/null
           cp /tmp/out/* .
-          git add -f status.txt $(ls informe.txt transcripciones.json 2>/dev/null)
+          git add -f status.txt $(ls informe.txt transcripciones.json gramatica.json 2>/dev/null)
           git commit -q -m "Voz ${GITHUB_RUN_NUMBER} (${GITHUB_SHA})"
           git push -f origin voz-out

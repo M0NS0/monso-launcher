@@ -33,6 +33,8 @@ import org.vosk.LibVosk
 import org.vosk.LogLevel
 import org.vosk.Model
 import org.vosk.Recognizer
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -48,7 +50,8 @@ class WakeWordService : Service() {
     @Volatile private var active = true
     @Volatile private var screenOn = true
     private var worker: Thread? = null
-    private val signal = Object()
+    /** Despierta al hilo de escucha cuando cambia algo (pantalla, ajustes, parar). */
+    private val wakeup = Semaphore(0)
     private var receiver: BroadcastReceiver? = null
     private var cooldownUntil = 0L
     private var awaitingUiSince = 0L
@@ -119,9 +122,11 @@ class WakeWordService : Service() {
         super.onDestroy()
     }
 
-    private fun poke() = synchronized(signal) { signal.notifyAll() }
+    private fun poke() = wakeup.release()
 
-    private fun pause(millis: Long) = synchronized(signal) { if (active) signal.wait(millis) }
+    private fun pause(millis: Long) {
+        if (active) wakeup.tryAcquire(millis, TimeUnit.MILLISECONDS)
+    }
 
     private fun listen() {
         wake.statusState.value = WakeStatus.Loading
