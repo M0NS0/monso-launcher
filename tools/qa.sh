@@ -132,6 +132,29 @@ adb shell input keyevent KEYCODE_HOME
 sleep 3
 shot 12-inicio-final
 
+# «Oye Monso»: activarlo descarga el modelo de voz, lo prepara y arranca la escucha.
+adb shell input swipe 540 600 540 600 1200
+sleep 4
+tap_text "Monso"
+sleep 3
+for _ in 1 2 3 4 5 6 7 8; do
+  if has_text "Activar «Oye Monso»"; then break; fi
+  adb shell input swipe 540 1900 540 900 400
+  sleep 2
+done
+tap_text "Activar «Oye Monso»"
+for _ in $(seq 1 45); do
+  sleep 4
+  if has_text "Escuchando"; then echo "OK: «Oye Monso» escuchando"; break; fi
+done
+shot 13-oye-monso
+adb shell dumpsys activity services "$PKG" | grep -iE "WakeWordService|isForeground|foregroundServiceType|types=" > "$OUT/servicio-voz.txt" || true
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+shot 14-inicio-escuchando
+
 adb shell dumpsys accessibility | grep -iE "monso|Bound services|Enabled services" > "$OUT/accesibilidad.txt" || true
 adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky|percentile" > "$OUT/fluidez.txt" || true
 adb logcat -d > "$OUT/logcat.txt"
