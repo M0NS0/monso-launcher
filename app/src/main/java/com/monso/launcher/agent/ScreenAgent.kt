@@ -1,5 +1,6 @@
 package com.monso.launcher.agent
 
+import android.content.Context
 import android.view.accessibility.AccessibilityNodeInfo
 import com.monso.launcher.ai.AiProvider
 import com.monso.launcher.ai.Message
@@ -9,14 +10,17 @@ import com.monso.launcher.ai.argBool
 import com.monso.launcher.ai.argInt
 import com.monso.launcher.ai.argString
 import com.monso.launcher.ai.tool
+import com.monso.launcher.brain.BrainAssets
+import com.monso.launcher.brain.LocalBrain
 import com.monso.launcher.data.AppGraph
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Usa otras apps por el usuario: mira la pantalla, decide una acción con la IA, la hace y repite.
  * Se para antes de pagar, no escribe contraseñas ni códigos y no entra en apps protegidas.
  */
-class ScreenAgent(private val graph: AppGraph) {
+class ScreenAgent(private val context: Context, private val graph: AppGraph) {
 
     data class Outcome(val ok: Boolean, val summary: String)
 
@@ -52,6 +56,7 @@ class ScreenAgent(private val graph: AppGraph) {
     suspend fun run(task: String, provider: AiProvider, model: String, screenshots: Boolean, onStep: (String) -> Unit): Outcome {
         val service = MonsoAccessibility.instance
             ?: return Outcome(false, "Para usar otras apps necesito el servicio de accesibilidad de Monso. Actívalo en Personalizar › Monso.")
+        if (LocalBrain.isLocal(provider)) return runLocal(service, task, provider, onStep)
         service.watchContent(true)
         try {
             val messages = ArrayList<Message>()
@@ -92,6 +97,55 @@ class ScreenAgent(private val graph: AppGraph) {
                     }
                 }
                 messages += Message(Role.User, parts)
+            }
+            return Outcome(false, "He llegado al máximo de pasos sin terminar la tarea.")
+        } finally {
+            service.watchContent(false)
+        }
+    }
+
+    /**
+     * Con el cerebro del móvil: en cada paso ve solo la tarea, los pasos ya hechos y la pantalla actual
+     * en forma breve (sin coordenadas), y elige una acción. Así no se lía con conversaciones largas.
+     */
+    private suspend fun runLocal(service: MonsoAccessibility, task: String, provider: AiProvider, onStep: (String) -> Unit): Outcome {
+        val system = BrainAssets.text(context, BrainAssets.SCREEN)
+        val tools = BrainAssets.tools(context, BrainAssets.SCREEN_TOOLS)
+        val done = ArrayList<String>()
+        var lastKey = ""
+        var repeats = 0
+        var failures = 0
+        service.watchContent(true)
+        try {
+            for (step in 1..MAX_LOCAL_STEPS) {
+                val screen = service.readScreen(withImage = false, compact = true)
+                protectedStop(screen.packageName)?.let { return it }
+                val message = buildString {
+                    append("Tarea: ").append(task).append('\n')
+                    append("Pasos hechos:\n")
+                    if (done.isEmpty()) append("ninguno\n") else done.takeLast(10).forEachIndexed { i, d -> append(i + 1).append(". ").append(d).append('\n') }
+                    append("Pantalla actual:\n").append(screen.description)
+                }
+                val reply = provider.complete(system, listOf(Message(Role.User, listOf(Part.Text(message)))), tools, "", 160)
+                val raw = reply.calls.firstOrNull()
+                    ?: return Outcome(false, reply.text.ifBlank { "No he sabido cómo seguir en esta pantalla." })
+                // Las herramientas del cerebro llaman «elemento» al número; el resto del agente usa «id».
+                val call = raw.args["elemento"]?.let { n -> raw.copy(args = JsonObject(raw.args + ("id" to n))) } ?: raw
+                if (call.name == "terminar") {
+                    return Outcome(call.args.argBool("exito") ?: true, call.args.argString("resultado") ?: "Hecho.")
+                }
+                val key = call.name + call.args.toString() + screen.description.hashCode()
+                repeats = if (key == lastKey) repeats + 1 else 0
+                lastKey = key
+                if (repeats >= 2) return Outcome(false, "No consigo avanzar: repito lo mismo y la pantalla no cambia.")
+                val label = describe(call, screen)
+                onStep(label)
+                val result = execute(service, call, screen)
+                if (result.stop != null) return result.stop
+                if (!result.ok) failures++ else failures = 0
+                if (failures >= 3) return Outcome(false, "No consigo avanzar: ${result.message}")
+                done += label + if (!result.ok) " (no ha funcionado: ${result.message})" else ""
+                service.waitForIdle()
             }
             return Outcome(false, "He llegado al máximo de pasos sin terminar la tarea.")
         } finally {
@@ -237,6 +291,7 @@ class ScreenAgent(private val graph: AppGraph) {
 
     companion object {
         private const val MAX_STEPS = 25
+        private const val MAX_LOCAL_STEPS = 16
         private const val PAY_STOP = "He llegado hasta el pago y me he parado: los pagos los confirmas tú."
         private val PAY = Regex(
             "\\b(pagar|pago|comprar|compra ahora|confirmar (el )?pedido|realizar (el )?pedido|tramitar (el )?pedido|finalizar (la )?compra|" +

@@ -14,5 +14,13 @@ class MonsoApp : Application() {
         graph = AppGraph(this)
         Notifier.ensureChannels(this)
         runCatching { Scheduler.rearmAll(this, graph.config.current) }
+        graph.brain.model.refresh()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // El cerebro del móvil ocupa mucho: si Android pide memoria y no se está usando, se suelta.
+        @Suppress("DEPRECATION")
+        if (level >= TRIM_MEMORY_BACKGROUND && ::graph.isInitialized) graph.brain.releaseIfIdle()
     }
 }

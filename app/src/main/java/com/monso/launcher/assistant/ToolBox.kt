@@ -9,7 +9,7 @@ import com.monso.launcher.ai.argBool
 import com.monso.launcher.ai.argInt
 import com.monso.launcher.ai.argString
 import com.monso.launcher.ai.argStrings
-import com.monso.launcher.ai.tool
+import com.monso.launcher.brain.BrainAssets
 import com.monso.launcher.data.AppGraph
 import com.monso.launcher.data.media.MediaHub
 import com.monso.launcher.data.notifications.NotifItem
@@ -36,96 +36,8 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
     /** Números de aviso que ve la IA → clave real de la notificación. */
     private val notifIds = HashMap<Int, String>()
 
-    val screenTool = tool(
-        "controlar_pantalla",
-        "Usa otras apps por el usuario tocando y escribiendo en la pantalla, paso a paso. Para tareas que no tienen herramienta propia: buscar algo dentro de una app, reservar, cambiar un ajuste concreto, mandar algo por Telegram… Describe la tarea con todo detalle.",
-    ) {
-        string("tarea", "Qué hay que conseguir, con todos los datos necesarios")
-    }
-
-    val definitions: List<Tool> = listOf(
-        tool("abrir_app", "Abre una app instalada.") { string("app", "Nombre de la app") },
-        tool("llamar", "Llama por teléfono a un contacto o a un número.") { string("contacto", "Nombre del contacto o número") },
-        tool(
-            "enviar_mensaje",
-            "Envía un mensaje a un contacto por WhatsApp o SMS. Si hay un aviso suyo con opción de responder, usa mejor responder_aviso.",
-        ) {
-            string("contacto", "Nombre del contacto o número")
-            string("texto", "Mensaje exacto que hay que enviar")
-            string("app", "Por dónde enviarlo", optional = true, options = listOf("whatsapp", "sms", "auto"))
-        },
-        tool("leer_avisos", "Lista los avisos (notificaciones) que hay ahora, con su número."),
-        tool("responder_aviso", "Responde a un aviso de mensajería sin abrir la app.") {
-            integer("aviso", "Número del aviso")
-            string("texto", "Respuesta")
-        },
-        tool("descartar_avisos", "Quita avisos de la lista.") {
-            stringList("avisos", "Números de los avisos que hay que quitar", optional = true)
-            boolean("todos", "Quitar todos", optional = true)
-        },
-        tool("poner_alarma", "Pone una alarma en el reloj.") {
-            integer("hora", "Hora de 0 a 23")
-            integer("minutos", "Minutos de 0 a 59")
-            string("etiqueta", "Nombre de la alarma", optional = true)
-        },
-        tool("poner_temporizador", "Pone un temporizador.") {
-            integer("minutos", "Minutos", optional = true)
-            integer("segundos", "Segundos adicionales", optional = true)
-            string("etiqueta", "Para qué es", optional = true)
-        },
-        tool("crear_evento", "Crea un evento en el calendario.") {
-            string("titulo", "Título del evento")
-            string("inicio", "Fecha y hora de inicio, formato AAAA-MM-DD HH:MM")
-            integer("duracion_minutos", "Duración en minutos (60 si no se dice)", optional = true)
-            string("lugar", "Dónde", optional = true)
-        },
-        tool("crear_recordatorio", "Programa un aviso de Monso a una hora concreta.") {
-            string("texto", "Qué hay que recordar")
-            string("cuando", "Fecha y hora, formato AAAA-MM-DD HH:MM")
-        },
-        tool("consultar_agenda", "Lee los eventos del calendario de los próximos días.") {
-            integer("dias", "Cuántos días mirar, desde hoy (1 = solo hoy)", optional = true)
-        },
-        tool("buscar_en_internet", "Abre el navegador con una búsqueda.") { string("consulta", "Qué buscar") },
-        tool("navegar", "Abre la navegación de Google Maps hacia un destino.") {
-            string("destino", "Dirección o lugar")
-            string("modo", "Cómo ir", optional = true, options = listOf("coche", "andando", "bici", "transporte"))
-        },
-        tool("linterna", "Enciende o apaga la linterna.") { boolean("encender", "true para encender") },
-        tool("volumen", "Cambia el volumen de la música y los vídeos.") {
-            string("accion", "Qué hacer", options = listOf("subir", "bajar", "silenciar", "activar", "nivel"))
-            integer("nivel", "Porcentaje de 0 a 100 si la acción es nivel", optional = true)
-        },
-        tool("no_molestar", "Activa o desactiva No molestar.") { boolean("activar", "true para activarlo") },
-        tool("musica", "Controla la música o pide que suene algo.") {
-            string("accion", "Qué hacer", options = listOf("reproducir", "pausar", "siguiente", "anterior", "buscar"))
-            string("consulta", "Qué poner, si la acción es buscar", optional = true)
-        },
-        tool("objetivos", "Gestiona los objetivos del día del usuario.") {
-            string("accion", "Qué hacer", options = listOf("anadir", "completar", "quitar", "listar"))
-            string("texto", "Texto del objetivo", optional = true)
-        },
-        tool("cambiar_espacio", "Cambia el espacio de la pantalla de inicio (Personal, Trabajo, Concentración…).") {
-            string("nombre", "Nombre del espacio")
-        },
-        tool("concentracion", "Empieza el modo concentración durante unos minutos, o lo termina con 0.") {
-            integer("minutos", "Duración en minutos; 0 para terminar")
-        },
-        tool("limite_app", "Pone o quita un límite diario de uso a una app.") {
-            string("app", "Nombre de la app")
-            integer("minutos", "Minutos al día; 0 para quitar el límite")
-        },
-        tool("el_tiempo", "Dice el tiempo que hace ahora y la previsión de hoy."),
-        tool("uso_del_movil", "Resume cuánto se ha usado hoy el móvil y en qué apps."),
-        tool("abrir_ajuste", "Abre una pantalla de ajustes del sistema.") {
-            string(
-                "ajuste",
-                "Cuál",
-                options = listOf("wifi", "bluetooth", "datos", "internet", "pantalla", "sonido", "bateria", "ubicacion", "notificaciones", "apps", "modo_avion", "no_molestar", "general"),
-            )
-        },
-        screenTool,
-    )
+    /** Las herramientas, compartidas con el banco de pruebas del cerebro (assets/cerebro/herramientas.json). */
+    val definitions: List<Tool> by lazy { BrainAssets.tools(context, BrainAssets.TOOLS) }
 
     // ------------------------------------------------------------ contexto para la IA
 
@@ -190,6 +102,29 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             "el_tiempo" -> "Miro el tiempo"
             "uso_del_movil" -> "Miro tu uso de hoy"
             "abrir_ajuste" -> "Abro los ajustes"
+            "modo_sonido" -> when (a.argString("modo")) {
+                "silencio" -> "Pongo el móvil en silencio"
+                "vibracion" -> "Pongo el móvil en vibración"
+                else -> "Pongo el sonido normal"
+            }
+            "brillo" -> when (a.argString("accion")) {
+                "subir" -> "Subo el brillo"
+                "bajar" -> "Bajo el brillo"
+                "automatico" -> "Brillo automático"
+                else -> "Brillo al ${a.argInt("nivel") ?: 50} %"
+            }
+            "interruptor" -> (if (a.argBool("encender") == false) "Apago " else "Enciendo ") + (TOGGLE_NAMES[a.argString("funcion")] ?: a.argString("funcion").orEmpty())
+            "accion_sistema" -> when (a.argString("accion")) {
+                "bloquear" -> "Bloqueo la pantalla"
+                "captura" -> "Hago una captura"
+                "notificaciones" -> "Abro las notificaciones"
+                "ajustes_rapidos" -> "Abro los ajustes rápidos"
+                "recientes" -> "Abro las apps recientes"
+                "inicio" -> "Vuelvo al inicio"
+                else -> "Vuelvo atrás"
+            }
+            "estado_movil" -> "Miro cómo está el móvil"
+            "leer_pantalla" -> "Leo la pantalla"
             "controlar_pantalla" -> "Uso las apps por ti"
             else -> call.name
         }
@@ -239,7 +174,7 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             }
             "crear_evento" -> createEvent(a.argString("titulo").orEmpty(), a.argString("inicio"), a.argInt("duracion_minutos") ?: 60, a.argString("lugar"))
             "crear_recordatorio" -> {
-                val at = parseDateTime(a.argString("cuando")) ?: return ToolOutput("No entiendo la fecha; usa AAAA-MM-DD HH:MM.", true)
+                val at = parseDateTime(a.argString("cuando")) ?: return ToolOutput("No entiendo cuándo; dímelo como «mañana a las 9» o «dentro de 20 minutos».", true)
                 if (at <= System.currentTimeMillis()) return ToolOutput("Esa hora ya ha pasado.", true)
                 val text = a.argString("texto") ?: return ToolOutput("Falta qué recordar.", true)
                 Scheduler.addReminder(context, at, text)
@@ -309,6 +244,12 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
                 DeviceActions.openSetting(context, a.argString("ajuste") ?: "general")
                 ToolOutput("Abiertos los ajustes.")
             }
+            "modo_sonido" -> DeviceActions.setRinger(context, a.argString("modo") ?: "normal").let { (ok, text) -> ToolOutput(text, !ok) }
+            "brillo" -> DeviceActions.brightness(context, a.argString("accion") ?: "nivel", a.argInt("nivel")).let { (ok, text) -> ToolOutput(text, !ok) }
+            "interruptor" -> toggle(a.argString("funcion").orEmpty(), a.argBool("encender") ?: true)
+            "accion_sistema" -> systemAction(a.argString("accion").orEmpty())
+            "estado_movil" -> ToolOutput(DeviceActions.phoneStatus(context))
+            "leer_pantalla" -> readScreen()
             else -> ToolOutput("No conozco esa herramienta.", true)
         }
     }
@@ -372,7 +313,7 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
 
     private fun createEvent(title: String, start: String?, minutes: Int, place: String?): ToolOutput {
         if (title.isBlank()) return ToolOutput("Falta el título.", true)
-        val begin = parseDateTime(start) ?: return ToolOutput("No entiendo la fecha; usa AAAA-MM-DD HH:MM.", true)
+        val begin = parseDateTime(start) ?: return ToolOutput("No entiendo cuándo es; dímelo como «el martes a las 17:00».", true)
         val end = begin + minutes.coerceIn(5, 24 * 60) * 60_000L
         val id = DeviceActions.insertEvent(context, title, begin, end, place)
         return if (id != null) {
@@ -433,13 +374,59 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
         return ToolOutput("Hoy: ${formatMinutes(day.totalMinutes)} de pantalla y ${day.unlocks} desbloqueos. Más usadas: $top.")
     }
 
+    // ------------------------------------------------------------ el móvil en segundo plano
+
+    /** Wifi, bluetooth, datos…: Android no deja tocarlos a las apps, así que se usan los ajustes rápidos. */
+    private suspend fun toggle(function: String, on: Boolean): ToolOutput {
+        val name = TOGGLE_NAMES[function] ?: return ToolOutput("No sé encender o apagar eso.", true)
+        if (function == "rotacion") return DeviceActions.setAutoRotate(context, on).let { (ok, text) -> ToolOutput(text, !ok) }
+        val service = MonsoAccessibility.instance
+        if (service != null) {
+            graph.assistant.closeUi()
+            when (service.toggleQuickSetting(TOGGLE_LABELS[function].orEmpty(), on)) {
+                MonsoAccessibility.QuickToggle.Done -> return ToolOutput((if (on) "Encendido: " else "Apagado: ") + name + ".")
+                MonsoAccessibility.QuickToggle.Already -> return ToolOutput("${name.replaceFirstChar { it.uppercaseChar() }} ya estaba ${if (on) "encendido" else "apagado"}.")
+                MonsoAccessibility.QuickToggle.NotFound -> Unit
+            }
+        }
+        DeviceActions.openToggleSettings(context, function)
+        return ToolOutput(
+            "Android no deja a las apps cambiar $name directamente, así que he abierto sus ajustes para que lo cambies tú" +
+                if (service == null) " (con el servicio de accesibilidad de Monso lo haría yo)." else ".",
+        )
+    }
+
+    private suspend fun systemAction(action: String): ToolOutput {
+        val service = MonsoAccessibility.instance
+            ?: return ToolOutput("Para eso necesito el servicio de accesibilidad de Monso: actívalo en Personalizar › Monso.", true)
+        if (action != "bloquear") graph.assistant.closeUi()
+        val ok = when (action) {
+            "bloquear" -> service.lockScreen()
+            "captura" -> service.takeScreenshotNow()
+            "notificaciones" -> service.openNotificationShade()
+            "ajustes_rapidos" -> service.openQuickSettings()
+            "recientes" -> service.openRecents()
+            "inicio" -> service.goHome()
+            else -> service.goBack()
+        }
+        return if (ok) ToolOutput("Hecho.") else ToolOutput("Android no me ha dejado hacerlo.", true)
+    }
+
+    private suspend fun readScreen(): ToolOutput {
+        val service = MonsoAccessibility.instance
+            ?: return ToolOutput("Para leer la pantalla necesito el servicio de accesibilidad de Monso: actívalo en Personalizar › Monso.", true)
+        graph.assistant.closeUi()
+        val (pkg, text) = service.screenText() ?: return ToolOutput("Ahora no puedo leer la pantalla.", true)
+        if (pkg.isNotBlank() && graph.isProtected(pkg)) return ToolOutput("Delante está ${graph.labelFor(pkg)}, que es una app protegida: no la leo.", true)
+        if (text.isBlank()) return ToolOutput("En la pantalla de ${graph.labelFor(pkg)} no hay texto que pueda leer.")
+        return ToolOutput("App delante: ${graph.labelFor(pkg)}. Textos: $text")
+    }
+
     // ------------------------------------------------------------ fechas
 
+    /** «2026-10-27 17:00», «mañana a las 5 de la tarde», «dentro de 20 minutos»… */
     fun parseDateTime(value: String?): Long? {
-        val v = value?.trim()?.replace(' ', 'T') ?: return null
-        val dt = runCatching { LocalDateTime.parse(v) }.getOrNull()
-            ?: runCatching { LocalDateTime.parse(v + ":00") }.getOrNull()
-            ?: return null
+        val dt = SpanishWhen.parse(value) ?: return null
         return dt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
 
@@ -459,5 +446,39 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
         seconds < 60 -> "$seconds s"
         seconds % 60 == 0 -> formatMinutes(seconds / 60)
         else -> "${seconds / 60} min ${seconds % 60} s"
+    }
+
+    companion object {
+        const val SCREEN_TOOL = "controlar_pantalla"
+
+        /** Herramientas que solo funcionan con el servicio de accesibilidad de Monso activo. */
+        val NEEDS_ACCESSIBILITY = setOf(SCREEN_TOOL, "leer_pantalla", "accion_sistema")
+
+        /** Todas las que sabe hacer [execute] (lo comprueba una prueba contra herramientas.json). */
+        val KNOWN = setOf(
+            "abrir_app", "llamar", "enviar_mensaje", "leer_avisos", "responder_aviso", "descartar_avisos", "poner_alarma",
+            "poner_temporizador", "crear_evento", "crear_recordatorio", "consultar_agenda", "buscar_en_internet", "navegar",
+            "linterna", "volumen", "modo_sonido", "no_molestar", "brillo", "interruptor", "accion_sistema", "estado_movil",
+            "leer_pantalla", "musica", "objetivos", "cambiar_espacio", "concentracion", "limite_app", "el_tiempo",
+            "uso_del_movil", "abrir_ajuste", SCREEN_TOOL,
+        )
+
+        val TOGGLE_NAMES = mapOf(
+            "wifi" to "el wifi", "bluetooth" to "el bluetooth", "datos" to "los datos móviles", "modo_avion" to "el modo avión",
+            "ubicacion" to "la ubicación", "rotacion" to "la rotación automática", "ahorro_bateria" to "el ahorro de batería",
+            "punto_acceso" to "el punto de acceso", "modo_oscuro" to "el modo oscuro",
+        )
+
+        /** Cómo se llaman los botones de los ajustes rápidos (HyperOS y Android, en español e inglés). */
+        val TOGGLE_LABELS = mapOf(
+            "wifi" to listOf("Wi-Fi", "Wifi", "WLAN", "Internet"),
+            "bluetooth" to listOf("Bluetooth"),
+            "datos" to listOf("Datos móviles", "Datos", "Datos de red móvil", "Mobile data"),
+            "modo_avion" to listOf("Modo avión", "Modo de vuelo", "Airplane mode"),
+            "ubicacion" to listOf("Ubicación", "GPS", "Location"),
+            "ahorro_bateria" to listOf("Ahorro de batería", "Ahorro de energía", "Ahorro batería", "Battery saver"),
+            "punto_acceso" to listOf("Punto de acceso", "Punto de acceso móvil", "Zona Wi-Fi", "Hotspot"),
+            "modo_oscuro" to listOf("Modo oscuro", "Tema oscuro", "Dark mode", "Dark theme"),
+        )
     }
 }

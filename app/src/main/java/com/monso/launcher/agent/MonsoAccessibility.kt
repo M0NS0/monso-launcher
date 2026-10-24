@@ -37,11 +37,14 @@ import com.monso.launcher.MonsoApp
 import com.monso.launcher.R
 import com.monso.launcher.data.AppGraph
 import com.monso.launcher.ui.theme.colorsFor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
 import kotlin.math.max
@@ -113,6 +116,7 @@ class MonsoAccessibility : AccessibilityService() {
     private fun cleanup() {
         hideNudge()
         hideAgent()
+        hideTalk()
         if (instance === this) instance = null
         runningState.value = false
     }
@@ -124,6 +128,94 @@ class MonsoAccessibility : AccessibilityService() {
     fun openNotificationShade(): Boolean = performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
     fun openQuickSettings(): Boolean = performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
     fun lockScreen(): Boolean = performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+    fun takeScreenshotNow(): Boolean = performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+    fun openRecents(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
+    fun closeShade(): Boolean = performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+
+    /** Resultado de tocar un interruptor de los ajustes rápidos. */
+    enum class QuickToggle { Done, Already, NotFound }
+
+    /**
+     * Enciende o apaga una función desde los ajustes rápidos (wifi, bluetooth, datos…), lo que Android
+     * no deja hacer directamente a las apps: los abre, busca el botón por su nombre y los cierra.
+     */
+    suspend fun toggleQuickSetting(labels: List<String>, on: Boolean): QuickToggle {
+        if (!performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)) return QuickToggle.NotFound
+        try {
+            var tile: AccessibilityNodeInfo? = null
+            for (attempt in 0 until 4) {
+                delay(if (attempt == 0) 900L else 500L)
+                tile = findTile(labels)
+                if (tile != null) break
+            }
+            val found = tile ?: return QuickToggle.NotFound
+            if (tileState(found) == on) return QuickToggle.Already
+            val ok = click(found)
+            delay(700)
+            return if (ok) QuickToggle.Done else QuickToggle.NotFound
+        } finally {
+            closeShade()
+        }
+    }
+
+    private fun norm(text: CharSequence?): String =
+        java.text.Normalizer.normalize(text?.toString().orEmpty(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "").lowercase().replace('-', ' ').trim()
+
+    private fun findTile(labels: List<String>): AccessibilityNodeInfo? {
+        val wanted = labels.map { norm(it) }
+        fun matches(n: AccessibilityNodeInfo): Boolean {
+            val label = norm(n.contentDescription ?: n.text)
+            return label.isNotEmpty() && wanted.any { w -> label == w || label.startsWith("$w,") || label.startsWith("$w ") || label.startsWith("$w.") }
+        }
+        val roots = (windows ?: emptyList()).mapNotNull { it.root }.filter { it.packageName?.toString() == "com.android.systemui" || it.packageName?.toString()?.contains("systemui") == true }
+        for (root in roots.ifEmpty { listOfNotNull(rootInActiveWindow) }) {
+            val queue = ArrayDeque<AccessibilityNodeInfo>()
+            queue.add(root)
+            var seen = 0
+            while (queue.isNotEmpty() && seen < 600) {
+                val n = queue.removeFirst()
+                seen++
+                if (n.isVisibleToUser && matches(n)) return n
+                for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+            }
+        }
+        return null
+    }
+
+    /** true encendido, false apagado, null si no se sabe. Mira el botón y los que lo contienen. */
+    private fun tileState(node: AccessibilityNodeInfo): Boolean? {
+        var current: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (current != null && depth < 3) {
+            if (current.isCheckable) return current.isChecked
+            val words = norm(listOfNotNull(current.stateDescription, current.contentDescription, current.text).joinToString(" "))
+            when {
+                Regex("\\b(desactivad[oa]|apagad[oa]|off|desconectad[oa])\\b").containsMatchIn(words) -> return false
+                Regex("\\b(activad[oa]|encendid[oa]|on|conectad[oa])\\b").containsMatchIn(words) -> return true
+            }
+            current = current.parent
+            depth++
+        }
+        return null
+    }
+
+    /** Lo que se lee ahora en la pantalla (para «¿qué pone aquí?»): la app y sus textos, en orden. */
+    fun screenText(maxChars: Int = 1600): Pair<String, String>? {
+        val root = rootInActiveWindow ?: return null
+        val pkg = root.packageName?.toString().orEmpty()
+        val texts = LinkedHashSet<String>()
+        var total = 0
+        fun walk(n: AccessibilityNodeInfo, depth: Int) {
+            if (total > maxChars || depth > 40 || !n.isVisibleToUser) return
+            if (n.isPassword) return
+            val t = (n.text ?: n.contentDescription)?.toString()?.trim()?.replace('\n', ' ').orEmpty()
+            if (t.length > 1 && texts.add(t.take(300))) total += t.length.coerceAtMost(300)
+            for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        walk(root, 0)
+        return pkg to texts.joinToString(" · ").take(maxChars)
+    }
 
     // ------------------------------------------------------------ lectura de la pantalla
 
@@ -149,17 +241,22 @@ class MonsoAccessibility : AccessibilityService() {
         return bounds.width() to bounds.height()
     }
 
-    suspend fun readScreen(withImage: Boolean, maxSide: Int = 1024): ScreenState {
+    suspend fun readScreen(withImage: Boolean, maxSide: Int = 1024, compact: Boolean = false): ScreenState {
         val (w, h) = screenSize()
         val scale = (maxSide.toFloat() / max(w, h)).coerceAtMost(1f)
         val root = rootInActiveWindow ?: windows?.firstOrNull { it.isActive }?.root
         val nodes = ArrayList<AccessibilityNodeInfo>()
         val lines = ArrayList<String>()
         val pkg = root?.packageName?.toString().orEmpty()
-        if (root != null) walk(root, nodes, lines, scale)
+        if (root != null) walk(root, nodes, lines, scale, if (compact) COMPACT_NODES else MAX_NODES, !compact)
         val label = graph()?.labelFor(pkg) ?: pkg
         val text = buildString {
             append("App delante: ").append(label.ifBlank { "desconocida" })
+            if (compact) {
+                append(".\n")
+                if (lines.isEmpty()) append("No hay elementos legibles.") else lines.forEach { append(it).append('\n') }
+                return@buildString
+            }
             if (pkg.isNotBlank()) append(" (").append(pkg).append(")")
             append(". Pantalla de ").append((w * scale).roundToInt()).append("×").append((h * scale).roundToInt()).append(".\n")
             if (lines.isEmpty()) {
@@ -173,8 +270,15 @@ class MonsoAccessibility : AccessibilityService() {
         return ScreenState(pkg, text.trimEnd(), nodes, scale, image)
     }
 
-    private fun walk(node: AccessibilityNodeInfo, out: MutableList<AccessibilityNodeInfo>, lines: MutableList<String>, scale: Float) {
-        if (out.size >= MAX_NODES) return
+    private fun walk(
+        node: AccessibilityNodeInfo,
+        out: MutableList<AccessibilityNodeInfo>,
+        lines: MutableList<String>,
+        scale: Float,
+        limit: Int,
+        coords: Boolean,
+    ) {
+        if (out.size >= limit) return
         if (!node.isVisibleToUser) return
         val text = node.text?.toString()?.trim().orEmpty()
         val desc = node.contentDescription?.toString()?.trim().orEmpty()
@@ -206,11 +310,12 @@ class MonsoAccessibility : AccessibilityService() {
             if (!node.isEnabled) actions += "desactivado"
             val x = (r.exactCenterX() * scale).roundToInt()
             val y = (r.exactCenterY() * scale).roundToInt()
-            lines += "[$id] $kind ${parts.joinToString(" ")} ${if (actions.isEmpty()) "" else actions.joinToString(",")} @$x,$y".replace("  ", " ")
+            val where = if (coords) " @$x,$y" else ""
+            lines += "[$id] $kind ${parts.joinToString(" ")} ${if (actions.isEmpty()) "" else actions.joinToString(",")}$where".replace("  ", " ").trimEnd()
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            walk(child, out, lines, scale)
+            walk(child, out, lines, scale, limit, coords)
         }
     }
 
@@ -290,7 +395,26 @@ class MonsoAccessibility : AccessibilityService() {
     suspend fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 380L): Boolean =
         gesture(Path().apply { moveTo(x1, y1); lineTo(x2, y2) }, durationMs)
 
-    private suspend fun gesture(path: Path, duration: Long): Boolean = suspendCancellableCoroutine { cont ->
+    private suspend fun gesture(path: Path, duration: Long): Boolean {
+        // La píldora y la burbuja de Monso dejan pasar los toques mientras dura el gesto.
+        withContext(Dispatchers.Main) { setOverlaysTouchable(false) }
+        try {
+            return dispatch(path, duration)
+        } finally {
+            withContext(Dispatchers.Main + NonCancellable) { setOverlaysTouchable(true) }
+        }
+    }
+
+    private fun setOverlaysTouchable(touchable: Boolean) {
+        val wm = getSystemService(WindowManager::class.java)
+        for (view in listOfNotNull(agentView, talkView)) {
+            val lp = view.layoutParams as? WindowManager.LayoutParams ?: continue
+            lp.flags = if (touchable) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv() else lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            runCatching { wm.updateViewLayout(view, lp) }
+        }
+    }
+
+    private suspend fun dispatch(path: Path, duration: Long): Boolean = suspendCancellableCoroutine { cont ->
         val stroke = GestureDescription.StrokeDescription(path, 0L, duration)
         val description = GestureDescription.Builder().addStroke(stroke).build()
         val sent = dispatchGesture(
@@ -338,15 +462,15 @@ class MonsoAccessibility : AccessibilityService() {
     // ------------------------------------------------------------ captura
 
     private suspend fun screenshotJpeg(scale: Float): String? {
-        val agent = agentView
-        if (agent != null) {
-            main.post { agent.visibility = View.INVISIBLE }
+        val overlays = listOfNotNull(agentView, talkView)
+        if (overlays.isNotEmpty()) {
+            main.post { overlays.forEach { it.visibility = View.INVISIBLE } }
             delay(120)
         }
         val bitmap = try {
             capture()
         } finally {
-            if (agent != null) main.post { agent.visibility = View.VISIBLE }
+            if (overlays.isNotEmpty()) main.post { overlays.forEach { it.visibility = View.VISIBLE } }
         } ?: return null
         return try {
             val w = (bitmap.width * scale).roundToInt().coerceAtLeast(1)
@@ -565,6 +689,72 @@ class MonsoAccessibility : AccessibilityService() {
         main.post { runCatching { getSystemService(WindowManager::class.java).removeView(view) } }
     }
 
+    private var talkView: View? = null
+    private var talkLabel: TextView? = null
+    private var talkDot: View? = null
+
+    /** Burbuja abajo mientras hablas con Monso encima de otra app: qué oye o dice, y un botón para terminar. */
+    fun showTalk(text: String, listening: Boolean, onOpen: () -> Unit, onStop: () -> Unit) = main.post {
+        val existing = talkLabel
+        if (talkView != null && existing != null) {
+            existing.text = text
+            talkDot?.alpha = if (listening) 1f else 0.45f
+            return@post
+        }
+        val p = palette()
+        val status = label(text, 15f, p.paper).apply {
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val dot = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(p.accent)
+            }
+            alpha = if (listening) 1f else 0.45f
+        }
+        val close = label("×", 22f, p.muted).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(2), dp(12), dp(4))
+            contentDescription = "Terminar la conversación"
+            setOnClickListener { onStop() }
+        }
+        val pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(12), dp(6), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(30).toFloat()
+                setColor(p.ink2)
+                setStroke(dp(1), p.line)
+            }
+            addView(dot, LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginEnd = dp(14) })
+            addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(close, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            isClickable = true
+            setOnClickListener { onOpen() }
+        }
+        val frame = FrameLayout(this).apply {
+            setPadding(dp(14), 0, dp(14), dp(28))
+            addView(pill)
+        }
+        val params = overlayParams(fullScreen = false).apply { gravity = Gravity.BOTTOM }
+        runCatching { getSystemService(WindowManager::class.java).addView(frame, params) }
+            .onSuccess {
+                talkView = frame
+                talkLabel = status
+                talkDot = dot
+            }
+    }
+
+    fun hideTalk() {
+        val view = talkView ?: return
+        talkView = null
+        talkLabel = null
+        talkDot = null
+        main.post { runCatching { getSystemService(WindowManager::class.java).removeView(view) } }
+    }
+
     companion object {
         @Volatile
         var instance: MonsoAccessibility? = null
@@ -578,6 +768,8 @@ class MonsoAccessibility : AccessibilityService() {
 
         private const val BASE_EVENTS = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
         private const val MAX_NODES = 160
+        /** El cerebro del móvil ve menos elementos: le cuesta más elegir entre muchos. */
+        private const val COMPACT_NODES = 70
         private val IGNORED = setOf("com.android.systemui", "android")
 
         fun isEnabled(context: Context): Boolean {

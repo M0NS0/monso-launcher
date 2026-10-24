@@ -308,4 +308,127 @@ object DeviceActions {
 
     fun isXiaomi(): Boolean = android.os.Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
         android.os.Build.BRAND.lowercase() in setOf("xiaomi", "redmi", "poco")
+
+    // ---------------------------------------------------------- sonido, brillo y estado del móvil
+
+    /** normal, vibracion o silencio. Devuelve el texto para el usuario (y si ha ido bien). */
+    fun setRinger(context: Context, mode: String): Pair<Boolean, String> {
+        val audio = context.getSystemService(AudioManager::class.java) ?: return false to "No puedo cambiar el sonido."
+        val target = when (mode) {
+            "silencio" -> AudioManager.RINGER_MODE_SILENT
+            "vibracion" -> AudioManager.RINGER_MODE_VIBRATE
+            else -> AudioManager.RINGER_MODE_NORMAL
+        }
+        return try {
+            audio.ringerMode = target
+            true to when (target) {
+                AudioManager.RINGER_MODE_SILENT -> "Móvil en silencio."
+                AudioManager.RINGER_MODE_VIBRATE -> "Móvil en vibración."
+                else -> "Sonido normal."
+            }
+        } catch (e: SecurityException) {
+            false to "Para silenciar el móvil necesito el permiso de No molestar: actívalo en Personalizar › Permisos."
+        }
+    }
+
+    fun ringerLabel(context: Context): String = when (context.getSystemService(AudioManager::class.java)?.ringerMode) {
+        AudioManager.RINGER_MODE_SILENT -> "silencio"
+        AudioManager.RINGER_MODE_VIBRATE -> "vibración"
+        else -> "sonido normal"
+    }
+
+    /** Cambiar el brillo o la rotación necesita el permiso «Modificar ajustes del sistema». */
+    fun canWriteSettings(context: Context): Boolean = Settings.System.canWrite(context)
+
+    fun openWriteSettings(context: Context): Boolean =
+        SystemActions.start(context, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)))
+
+    /** Brillo máximo que acepta el ajuste (algunos Xiaomi usan más de 255 pasos). */
+    private fun brightnessMax(): Int = runCatching {
+        val res = android.content.res.Resources.getSystem()
+        val id = res.getIdentifier("config_screenBrightnessSettingMaximum", "integer", "android")
+        if (id != 0) res.getInteger(id) else 255
+    }.getOrDefault(255).coerceAtLeast(1)
+
+    /** accion: subir, bajar, nivel (0-100, como el control de la pantalla) o automatico. */
+    fun brightness(context: Context, action: String, level: Int?): Pair<Boolean, String> {
+        if (!canWriteSettings(context)) {
+            return false to "Para cambiar el brillo necesito el permiso «Modificar ajustes del sistema»: actívalo en Personalizar › Permisos."
+        }
+        val cr = context.contentResolver
+        return try {
+            if (action == "automatico") {
+                Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC)
+                return true to "Brillo automático."
+            }
+            val max = brightnessMax()
+            val current = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, max / 2).coerceIn(0, max)
+            // El control de Android no es lineal: el porcentaje que ves es más o menos la raíz del valor real.
+            val shown = (Math.sqrt(current.toDouble() / max) * 100).toInt()
+            val target = when {
+                level != null -> level.coerceIn(1, 100)
+                action == "subir" -> (shown + 20).coerceAtMost(100)
+                action == "bajar" -> (shown - 20).coerceAtLeast(3)
+                else -> shown
+            }
+            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, ((target / 100.0) * (target / 100.0) * max).toInt().coerceIn(1, max))
+            true to "Brillo al $target %."
+        } catch (e: Exception) {
+            false to "Android no me deja cambiar el brillo."
+        }
+    }
+
+    fun setAutoRotate(context: Context, on: Boolean): Pair<Boolean, String> {
+        if (!canWriteSettings(context)) {
+            return false to "Para cambiar la rotación necesito el permiso «Modificar ajustes del sistema»: actívalo en Personalizar › Permisos."
+        }
+        return try {
+            Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (on) 1 else 0)
+            true to if (on) "Rotación automática activada." else "Rotación automática desactivada."
+        } catch (e: Exception) {
+            false to "Android no me deja cambiar la rotación."
+        }
+    }
+
+    /** Batería, carga, conexión, espacio libre y sonido, en una frase. */
+    fun phoneStatus(context: Context): String {
+        val parts = ArrayList<String>()
+        val battery = context.getSystemService(android.os.BatteryManager::class.java)
+        val level = battery?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        if (level != null) parts += "Batería al $level %" + if (battery.isCharging) ", cargando" else ", sin cargar"
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = runCatching { cm?.getNetworkCapabilities(cm.activeNetwork) }.getOrNull()
+        parts += when {
+            caps == null -> "sin conexión a internet"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "conectado por wifi"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "conectado con datos móviles"
+            else -> "conectado a internet"
+        }
+        runCatching {
+            val stat = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+            parts += "%.0f GB libres".format(stat.availableBytes / 1e9)
+        }
+        parts += ringerLabel(context)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (nm != null && nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) parts += "No molestar activado"
+        return parts.joinToString(", ").replaceFirstChar { it.uppercaseChar() } + "."
+    }
+
+    /** Pantalla de ajustes (o panel rápido) para lo que Android no deja cambiar a las apps. */
+    fun openToggleSettings(context: Context, function: String): Boolean {
+        val action = when (function) {
+            "wifi" -> Settings.Panel.ACTION_WIFI
+            "datos" -> Settings.Panel.ACTION_INTERNET_CONNECTIVITY
+            "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+            "modo_avion" -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
+            "ubicacion" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+            "ahorro_bateria" -> Settings.ACTION_BATTERY_SAVER_SETTINGS
+            "punto_acceso" -> Settings.ACTION_WIRELESS_SETTINGS
+            "modo_oscuro" -> Settings.ACTION_DISPLAY_SETTINGS
+            "rotacion" -> Settings.ACTION_DISPLAY_SETTINGS
+            else -> Settings.ACTION_SETTINGS
+        }
+        return SystemActions.start(context, Intent(action)) || SystemActions.start(context, Intent(Settings.ACTION_SETTINGS))
+    }
 }

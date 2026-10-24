@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,7 +55,7 @@ import com.monso.launcher.assistant.AssistantEvent
 import com.monso.launcher.assistant.AssistantRun
 import com.monso.launcher.assistant.RunStatus
 import com.monso.launcher.assistant.StepState
-import com.monso.launcher.assistant.VoiceInput
+import com.monso.launcher.assistant.TalkPhase
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.config.LauncherConfig
 import com.monso.launcher.search.LocalSearch
@@ -116,16 +115,24 @@ fun MonsoSheet(
     val host = LocalHost.current
     val focusManager = LocalFocusManager.current
     val assistant = vm.assistant
+    val talk = vm.talk
     val runs by assistant.runs.collectAsStateWithLifecycle()
     val log by assistant.log.collectAsStateWithLifecycle()
+    val talkState by talk.state.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf(SearchResults.EMPTY) }
-    var listening by remember { mutableStateOf(false) }
-    var level by remember { mutableFloatStateOf(0f) }
-    var voiceError by remember { mutableStateOf<String?>(null) }
+    val listening = talkState.phase == TalkPhase.Listening
+    val level = talkState.level
+    val voiceError = talkState.error
     val focus = remember { FocusRequester() }
-    val aiReady = remember(cfg.ai.provider) { assistant.aiReady() }
+    val brainFile by vm.brain.model.states.collectAsStateWithLifecycle()
+    val aiReady = remember(cfg.ai.provider, brainFile) { assistant.aiReady() }
     val busy = runs.any { it.status == RunStatus.Running }
+    // Cerrar Monso a mano termina la conversación; si lo cierra Monso para usar otra app, sigue.
+    val close = {
+        talk.stop()
+        onDismiss()
+    }
 
     fun submit(text: String, viaVoice: Boolean) {
         val clean = text.trim()
@@ -140,33 +147,28 @@ fun MonsoSheet(
         vm.ask(clean, viaVoice)
     }
 
-    val voice = remember {
-        VoiceInput(
-            context = context,
-            onPartial = { query = it },
-            onFinal = { text -> submit(text, viaVoice = true) },
-            onFailure = { voiceError = it },
-            onListening = { listening = it },
-            onLevel = { level = it },
-        )
-    }
-
     fun startVoice() {
-        voiceError = null
         if (!granted(context, Manifest.permission.RECORD_AUDIO)) {
             host?.askPermissions(arrayOf(Manifest.permission.RECORD_AUDIO))
             return
         }
         query = ""
-        voice.start()
+        talk.listen()
     }
 
     DisposableEffect(Unit) {
         assistant.visibleUis++
+        talk.refreshBubble()
+        assistant.prepareBrain()
         onDispose {
             assistant.visibleUis--
-            voice.stop()
+            // Si la conversación sigue, aparece la burbuja encima de lo que haya debajo.
+            talk.refreshBubble()
         }
+    }
+    LaunchedEffect(talkState.phase, talkState.partial) {
+        if (talkState.phase == TalkPhase.Listening) query = talkState.partial
+        if (talkState.phase == TalkPhase.Thinking) query = ""
     }
     LaunchedEffect(Unit) {
         assistant.events.collect { if (it is AssistantEvent.CloseUi) onDismiss() }
@@ -187,10 +189,10 @@ fun MonsoSheet(
     LaunchedEffect(ask?.id) {
         val request = ask ?: return@LaunchedEffect
         delay(150)
-        submit(request.text, viaVoice = true)
+        talk.ask(request.text)
     }
 
-    SheetScaffold(onDismiss = onDismiss) {
+    SheetScaffold(onDismiss = close) {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -200,7 +202,8 @@ fun MonsoSheet(
             Column(Modifier.weight(1f)) {
                 T("Monso", size = 17.sp, weight = FontWeight.SemiBold)
                 val sub = when {
-                    listening -> "Te escucho…"
+                    listening -> if (talkState.turns > 0) "Te escucho… (di «gracias» para terminar)" else "Te escucho…"
+                    talkState.phase == TalkPhase.Speaking -> "Hablando…"
                     busy -> "Trabajando. Puedes cerrar esto y seguir con lo tuyo."
                     voiceError != null -> voiceError.orEmpty()
                     aiReady -> "Busca, pide o habla: Monso lo hace por ti."
@@ -208,7 +211,7 @@ fun MonsoSheet(
                 }
                 T(sub, size = 12.sp, color = if (voiceError != null && !listening) c.accent else c.muted, maxLines = 2)
             }
-            GlyphButton("x", "Cerrar", onClick = onDismiss)
+            GlyphButton("x", "Cerrar", onClick = close)
         }
 
         val shape = RoundedCornerShape(26.dp)
@@ -240,7 +243,9 @@ fun MonsoSheet(
             if (query.isNotEmpty() && !listening) {
                 GlyphButton("x", "Borrar") { query = "" }
             }
-            MicButton(listening = listening, level = level) { if (listening) voice.stop() else startVoice() }
+            MicButton(listening = listening || talkState.phase == TalkPhase.Speaking, level = level) {
+                if (talk.busy) talk.stop() else startVoice()
+            }
         }
 
         LazyColumn(

@@ -33,7 +33,7 @@ data class LauncherConfig(
 
 @Serializable
 data class AiConfig(
-    /** none, anthropic o gemini */
+    /** none, local (en el móvil, gratis), anthropic o gemini */
     val provider: String = "none",
     val anthropicModel: String = "claude-haiku-5-5",
     val anthropicAgentModel: String = "claude-sonnet-5-5",
@@ -53,6 +53,10 @@ data class AiConfig(
     val wakeScreenOff: Boolean = false,
     /** Cómo suena «Oye Monso» con tu voz, aprendido al enseñárselo (huellas fonéticas). */
     val wakeLearned: List<String> = emptyList(),
+    /** Conversación seguida: tras contestar por voz, vuelve a escuchar hasta que le das las gracias o callas. */
+    val conversation: Boolean = true,
+    /** Descargar el cerebro del móvil también con datos móviles (si no, solo con wifi). */
+    val brainMobileData: Boolean = false,
 )
 
 @Serializable

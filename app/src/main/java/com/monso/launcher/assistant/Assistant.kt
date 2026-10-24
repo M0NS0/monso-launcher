@@ -10,6 +10,8 @@ import com.monso.launcher.ai.Message
 import com.monso.launcher.ai.Part
 import com.monso.launcher.ai.Role
 import com.monso.launcher.ai.argString
+import com.monso.launcher.brain.BrainAssets
+import com.monso.launcher.brain.LocalBrain
 import com.monso.launcher.data.AppGraph
 import com.monso.launcher.data.config.AiConfig
 import com.monso.launcher.data.config.SecretStore
@@ -100,6 +102,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     // ------------------------------------------------------------ proveedor de IA
 
     fun provider(cfg: AiConfig = graph.config.current.ai): AiProvider? = when (cfg.provider) {
+        "local" -> graph.brain.provider()
         "anthropic" -> graph.secrets.get(SecretStore.ANTHROPIC)?.takeIf { it.isNotBlank() }?.let { AnthropicProvider(it) }
         "gemini" -> graph.secrets.get(SecretStore.GEMINI)?.takeIf { it.isNotBlank() }?.let { GeminiProvider(it) }
         else -> null
@@ -109,6 +112,28 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     private fun agentModel(cfg: AiConfig) = if (cfg.provider == "gemini") cfg.geminiAgentModel else cfg.anthropicAgentModel
 
     fun aiReady(): Boolean = provider() != null
+
+    /** Con el cerebro del móvil, lo va cargando mientras hablas para que conteste antes. */
+    fun prepareBrain() {
+        val cfg = graph.config.current.ai
+        if (cfg.provider != "local" || !graph.brain.model.isReady()) return
+        graph.brain.prepare(localSystem(), availableTools())
+    }
+
+    /** Cierra el panel de Monso para que una acción vea (o use) la app de debajo. */
+    suspend fun closeUi() {
+        if (visibleUis == 0) return
+        eventsFlow.tryEmit(AssistantEvent.CloseUi)
+        delay(550)
+    }
+
+    /** Las herramientas que se pueden usar ahora (algunas necesitan el servicio de accesibilidad). */
+    private fun availableTools(): List<com.monso.launcher.ai.Tool> {
+        val canControl = MonsoAccessibility.instance != null
+        return tools.definitions.filter { canControl || it.name !in ToolBox.NEEDS_ACCESSIBILITY }
+    }
+
+    private fun localSystem(): String = BrainAssets.text(context, BrainAssets.SYSTEM)
 
     // ------------------------------------------------------------ peticiones
 
@@ -162,7 +187,10 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             return runLocalCall(id, call)
         }
         if (provider == null) {
-            return "Para eso necesito la IA. Elige Claude o Gemini y pon tu clave en Personalizar › Monso. Mientras, entiendo cosas como «abre Spotify», «alarma a las 7:30», «llama a Laura» o «concentración 1 hora»."
+            if (cfg.provider == "local") {
+                return "Para eso necesito el cerebro del móvil, y aún no está descargado: hazlo en Personalizar › Monso. Mientras, entiendo cosas como «abre Spotify», «alarma a las 7:30», «llama a Laura» o «concentración 1 hora»."
+            }
+            return "Para eso necesito la IA. Elige «En el móvil» (gratis) o pon tu clave de Claude o Gemini en Personalizar › Monso. Mientras, entiendo cosas como «abre Spotify», «alarma a las 7:30», «llama a Laura» o «concentración 1 hora»."
         }
         return runAi(id, query, provider, cfg)
     }
@@ -177,13 +205,20 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
 
     private suspend fun runAi(id: Long, query: String, provider: AiProvider, cfg: AiConfig): String {
         val now = System.currentTimeMillis()
-        if (now - lastAsk > 10 * 60_000L) history.clear()
+        if (now - lastAsk > 10 * 60_000L) {
+            history.clear()
+            lastContext = null
+        }
         lastAsk = now
-        history += Message(Role.User, listOf(Part.Text(query)))
-        val allTools = tools.definitions
+        val local = LocalBrain.isLocal(provider)
+        // El cerebro del móvil recibe siempre las mismas instrucciones (así no relee nada) y el
+        // contexto del momento delante de la petición, solo cuando ha cambiado.
+        val text = if (local) withContext(Dispatchers.IO) { withLocalContext(query) } else query
+        history += Message(Role.User, listOf(Part.Text(text)))
+        val allTools = availableTools()
         repeat(MAX_ROUNDS) {
-            val system = withContext(Dispatchers.IO) { systemPrompt() }
-            val reply = provider.complete(system, trimmedHistory(), allTools, fastModel(cfg), 1024)
+            val system = if (local) localSystem() else withContext(Dispatchers.IO) { systemPrompt() }
+            val reply = provider.complete(system, trimmedHistory(), allTools, fastModel(cfg), if (local) 320 else 1024)
             history += Message(Role.Assistant, reply.parts)
             val calls = reply.calls
             if (calls.isEmpty()) return reply.text.ifBlank { "Hecho." }
@@ -191,7 +226,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             for (call in calls) {
                 val label = tools.describe(call)
                 addStep(id, label)
-                val out = if (call.name == tools.screenTool.name) {
+                val out = if (call.name == ToolBox.SCREEN_TOOL) {
                     runScreenAgent(id, call.args.argString("tarea").orEmpty(), provider, cfg)
                 } else {
                     runCatching { withContext(Dispatchers.IO) { tools.execute(call) } }
@@ -283,6 +318,53 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         }
     }
 
+    private var lastContext: String? = null
+    private var lastContextAt = 0L
+
+    /** «Contexto: …» + «Petición: …», con el mismo formato que prueba tools/cerebro/banco.py. */
+    private fun withLocalContext(query: String): String {
+        val block = localContext()
+        val now = System.currentTimeMillis()
+        val withoutClock = block.substringAfter('\n', "")
+        val previous = lastContext
+        // Si nada importante ha cambiado y es poco después, la petición va sola.
+        if (previous != null && previous == withoutClock && now - lastContextAt < 5 * 60_000L) return query
+        lastContext = withoutClock
+        lastContextAt = now
+        return "$block\n\nPetición: $query"
+    }
+
+    private fun localContext(): String {
+        val c = graph.config.current
+        val spanish = Locale.forLanguageTag("es-ES")
+        val now = LocalDateTime.now()
+        val lines = ArrayList<String>()
+        lines += "Ahora es " + now.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy, HH:mm", spanish)) + "."
+        c.spaces.getOrNull(c.activeSpace)?.let { space ->
+            val others = c.spaces.filter { it !== space }.map { it.name }
+            lines += "Espacio de inicio: ${space.name}" + (if (others.isNotEmpty()) " (hay también ${others.joinToString(", ")})" else "") +
+                (if (graph.focus.isActive()) ", con la concentración en marcha" else "") + "."
+        }
+        graph.calendar.upcoming(1).firstOrNull()?.let { e ->
+            val t = LocalDateTime.ofInstant(Instant.ofEpochMilli(e.begin), ZoneId.systemDefault())
+            lines += "Próximo evento: " + t.format(DateTimeFormatter.ofPattern("EEEE d 'a las' HH:mm", spanish)) + ": ${e.title}."
+        }
+        graph.weather.weather.value?.let { w -> lines += "Tiempo: ${w.temp}°, ${weatherLabel(w.code).lowercase()} (máx. ${w.max}°, mín. ${w.min}°)." }
+        MediaHub.now.value?.let { m ->
+            lines += "Suena: «${m.title}»" + (if (m.artist.isNotBlank()) " de ${m.artist}" else "") + (if (m.playing) "" else " (en pausa)") + "."
+        }
+        if (DeviceActions.headsetConnected(context)) lines += "Hay auriculares conectados."
+        MonsoAccessibility.foreground.value?.takeIf { it != context.packageName }?.let { pkg -> lines += "App delante: ${graph.labelFor(pkg)}." }
+        val notifications = tools.notificationLines(6)
+        if (notifications.isEmpty()) {
+            lines += "Avisos: ninguno."
+        } else {
+            lines += "Avisos:"
+            lines += notifications
+        }
+        return "Contexto:\n" + lines.joinToString("\n")
+    }
+
     // ------------------------------------------------------------ estado de las peticiones
 
     private fun updateRun(id: Long, transform: (AssistantRun) -> AssistantRun) {
@@ -308,9 +390,17 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
                 steps = run.steps.map { if (it.state == StepState.Doing) it.copy(state = if (status == RunStatus.Done) StepState.Done else StepState.Failed) else it },
             )
         }
-        val speak = graph.config.current.ai.speak
-        if (status != RunStatus.Stopped && (speak == "always" || (speak == "voice" && voice))) speaker.speak(answer)
-        if (visibleUis == 0 && status != RunStatus.Stopped) {
+        val speakCfg = graph.config.current.ai.speak
+        val speak = speakCfg == "always" || (speakCfg == "voice" && voice)
+        if (status == RunStatus.Stopped) {
+            if (voice) graph.talk.stop()
+        } else if (voice) {
+            graph.talk.onAnswer(answer, ok = status == RunStatus.Done, speak = speak)
+        } else if (speak) {
+            speaker.speak(answer)
+        }
+        // Si no hay ninguna pantalla de Monso ni conversación en marcha, el resultado llega como aviso.
+        if (visibleUis == 0 && status != RunStatus.Stopped && !graph.talk.busy) {
             Notifier.post(context, Notifier.ASSISTANT, Notifier.ID_ASSISTANT, "Monso", answer)
         }
     }
@@ -342,7 +432,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     fun refreshSummary(items: List<NotifItem>) {
         val cfg = graph.config.current.ai
         val provider = provider(cfg)
-        if (!cfg.summary || provider == null) {
+        if (!cfg.summary || provider == null || LocalBrain.isLocal(provider)) {
             summaryState.value = null
             return
         }

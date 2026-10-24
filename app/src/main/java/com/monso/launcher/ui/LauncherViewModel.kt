@@ -16,6 +16,8 @@ import androidx.lifecycle.viewModelScope
 import com.monso.launcher.MonsoApp
 import com.monso.launcher.agent.MonsoAccessibility
 import com.monso.launcher.assistant.Assistant
+import com.monso.launcher.assistant.Talk
+import com.monso.launcher.brain.LocalBrain
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.apps.IconPack
 import com.monso.launcher.data.config.SecretStore
@@ -126,6 +128,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
         // Con Monso a la vista es cuando Android deja empezar a escuchar «Oye Monso».
         graph.wake.sync(app)
+        graph.brain.model.refresh()
     }
 
     fun onPermissionsChanged() {
@@ -156,6 +159,34 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         graph.wake.sync(app)
         graph.wake.model.delete()
     }
+
+    // ---------- conversación y cerebro del móvil ----------
+
+    val talk: Talk = graph.talk
+    val brain: LocalBrain = graph.brain
+
+    fun setConversation(on: Boolean) = graph.config.update { it.copy(ai = it.ai.copy(conversation = on)) }
+
+    fun setBrainMobileData(on: Boolean) = graph.config.update { it.copy(ai = it.ai.copy(brainMobileData = on)) }
+
+    /** Elige el cerebro del móvil y, si falta, empieza a descargarlo. */
+    fun useLocalBrain() {
+        graph.config.update { it.copy(ai = it.ai.copy(provider = "local")) }
+        if (!graph.brain.model.isReady()) graph.brain.model.start(allowMobileData = config.value.ai.brainMobileData)
+    }
+
+    fun downloadBrain() = graph.brain.model.start(allowMobileData = config.value.ai.brainMobileData)
+
+    fun cancelBrainDownload() = graph.brain.model.cancel()
+
+    fun deleteBrain() {
+        graph.brain.release()
+        graph.brain.model.delete()
+    }
+
+    fun canWriteSettings(): Boolean = DeviceActions.canWriteSettings(app)
+
+    fun openWriteSettings() = DeviceActions.openWriteSettings(app)
 
     /** Termina la bienvenida y, si los espacios están vacíos, les pone unas favoritas de partida. */
     fun completeOnboarding() {

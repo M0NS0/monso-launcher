@@ -2,49 +2,112 @@ package com.monso.launcher.assistant
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
-/** Monso hablando: síntesis de voz del sistema, en español de España. */
+/** Monso hablando: síntesis de voz del sistema, en español de España, bajando la música mientras habla. */
 class Speaker(context: Context) : TextToSpeech.OnInitListener {
     private val appContext = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
     private var ready = false
-    private var pending: String? = null
+    private var pending: Pair<String, (() -> Unit)?>? = null
+    private val callbacks = ConcurrentHashMap<String, () -> Unit>()
+    private val counter = AtomicInteger()
+    private val audio = appContext.getSystemService(AudioManager::class.java)
+    private val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(attributes)
+        .build()
 
-    fun speak(text: String) {
+    @Volatile var speaking = false
+        private set
+
+    /** Dice el texto; [onDone] se llama al acabar (no si se para antes). */
+    fun speak(text: String, onDone: (() -> Unit)? = null) {
         val clean = text.replace(Regex("[*_#`]"), "").trim()
-        if (clean.isEmpty()) return
+        if (clean.isEmpty()) {
+            onDone?.let { main.post(it) }
+            return
+        }
         val engine = tts
         when {
             engine == null -> {
-                pending = clean
+                pending = clean to onDone
                 tts = TextToSpeech(appContext, this)
             }
-            ready -> say(engine, clean)
-            else -> pending = clean
+            ready -> say(engine, clean, onDone)
+            else -> pending = clean to onDone
         }
     }
 
     override fun onInit(status: Int) {
         val engine = tts ?: return
         ready = status == TextToSpeech.SUCCESS
-        if (!ready) return
-        engine.setLanguage(Locale.forLanguageTag("es-ES"))
-        pending?.let { say(engine, it) }
+        val waiting = pending
         pending = null
+        if (!ready) {
+            waiting?.second?.let { main.post(it) }
+            return
+        }
+        engine.setLanguage(Locale.forLanguageTag("es-ES"))
+        engine.setAudioAttributes(attributes)
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                speaking = true
+            }
+
+            override fun onDone(utteranceId: String?) = finished(utteranceId)
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) = finished(utteranceId)
+
+            override fun onError(utteranceId: String?, errorCode: Int) = finished(utteranceId)
+
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                speaking = false
+                utteranceId?.let { callbacks.remove(it) }
+                runCatching { audio?.abandonAudioFocusRequest(focus) }
+            }
+        })
+        waiting?.let { say(engine, it.first, it.second) }
     }
 
-    private fun say(engine: TextToSpeech, text: String) {
-        engine.speak(text.take(500), TextToSpeech.QUEUE_FLUSH, null, "monso-" + System.currentTimeMillis())
+    private fun finished(id: String?) {
+        speaking = false
+        runCatching { audio?.abandonAudioFocusRequest(focus) }
+        id?.let { callbacks.remove(it) }?.let { main.post(it) }
+    }
+
+    private fun say(engine: TextToSpeech, text: String, onDone: (() -> Unit)?) {
+        val id = "monso-" + counter.incrementAndGet()
+        if (onDone != null) callbacks[id] = onDone
+        runCatching { audio?.requestAudioFocus(focus) }
+        val result = engine.speak(text.take(500), TextToSpeech.QUEUE_FLUSH, null, id)
+        if (result != TextToSpeech.SUCCESS) finished(id)
     }
 
     fun stop() {
+        callbacks.clear()
+        pending = null
+        speaking = false
         runCatching { tts?.stop() }
+        runCatching { audio?.abandonAudioFocusRequest(focus) }
     }
 }
 
@@ -53,7 +116,8 @@ class VoiceInput(
     private val context: Context,
     private val onPartial: (String) -> Unit,
     private val onFinal: (String) -> Unit,
-    private val onFailure: (String) -> Unit,
+    /** El mensaje para enseñar y si ha sido solo silencio (no se ha oído nada o nada claro). */
+    private val onFailure: (String, Boolean) -> Unit,
     private val onListening: (Boolean) -> Unit,
     private val onLevel: (Float) -> Unit,
 ) {
@@ -65,7 +129,7 @@ class VoiceInput(
         stop()
         val r = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
         if (r == null) {
-            onFailure("Este móvil no tiene reconocimiento de voz disponible.")
+            onFailure("Este móvil no tiene reconocimiento de voz disponible.", false)
             return
         }
         r.setRecognitionListener(object : RecognitionListener {
@@ -86,6 +150,7 @@ class VoiceInput(
                         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "El micrófono está ocupado."
                         else -> "No he podido escucharte."
                     },
+                    error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
                 )
                 release()
             }
@@ -93,7 +158,7 @@ class VoiceInput(
             override fun onResults(results: Bundle?) {
                 onListening(false)
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                if (text.isNotBlank()) onFinal(text) else onFailure("No te he entendido. Prueba otra vez.")
+                if (text.isNotBlank()) onFinal(text) else onFailure("No te he entendido. Prueba otra vez.", true)
                 release()
             }
 
@@ -111,7 +176,7 @@ class VoiceInput(
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         recognizer = r
         runCatching { r.startListening(intent) }.onFailure {
-            onFailure("No he podido usar el micrófono.")
+            onFailure("No he podido usar el micrófono.", false)
             release()
         }
     }

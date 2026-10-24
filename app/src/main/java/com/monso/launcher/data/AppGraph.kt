@@ -3,6 +3,8 @@ package com.monso.launcher.data
 import android.app.Application
 import com.monso.launcher.agent.ScreenAgent
 import com.monso.launcher.assistant.Assistant
+import com.monso.launcher.assistant.Talk
+import com.monso.launcher.brain.LocalBrain
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.apps.AppsRepository
 import com.monso.launcher.data.apps.IconCache
@@ -36,8 +38,10 @@ class AppGraph(private val app: Application) {
     val focus = FocusController(app, config)
     val widgets = WidgetRepository(app)
     val wellbeing = WellbeingEngine(app, this)
-    val agent = ScreenAgent(this)
+    val agent = ScreenAgent(app, this)
+    val brain = LocalBrain(app, scope)
     val assistant = Assistant(app, this)
+    val talk = Talk(app, this)
     val wake = WakeWord(app, this)
 
     /** Nombre visible de una app a partir de su paquete. */

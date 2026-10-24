@@ -36,10 +36,16 @@
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- «Oye Monso»: escuchar la frase con el micrófono desde un servicio en primer plano -->
+    <!-- «Oye Monso» y la conversación: el micrófono desde un servicio en primer plano -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Control del móvil en segundo plano: brillo y rotación, estado de la conexión -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <queries>
         <intent>
@@ -63,6 +69,14 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Monso">
+
+        <!-- El cerebro del móvil (LiteRT-LM) usa la GPU con OpenCL si el móvil la tiene -->
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
+        <uses-native-library
+            android:name="libvndksupport.so"
+            android:required="false" />
 
         <activity
             android:name=".MainActivity"
@@ -152,6 +166,11 @@
 
         <service
             android:name=".voice.WakeWordService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <service
+            android:name=".assistant.TalkService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 

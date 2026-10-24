@@ -247,6 +247,8 @@ class WakeWordService : Service() {
     private fun pauseReason(): String? {
         val ai = graph.config.current.ai
         if (!screenOn && !ai.wakeScreenOff) return "Pantalla apagada"
+        // En plena conversación el micrófono es de Monso.
+        if (graph.talk.busy) return "Hablando con Monso"
         if (wake.assistantVisible()) {
             awaitingUiSince = 0L
             return "Monso está abierto"
