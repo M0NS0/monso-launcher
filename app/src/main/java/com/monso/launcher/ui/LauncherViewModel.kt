@@ -224,6 +224,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (!graph.apps.startShortcut(shortcut.info)) toast("No se ha podido abrir el acceso directo")
     }
 
+    fun unpinShortcut(shortcut: ShortcutUi): Boolean = graph.apps.unpin(shortcut.info).also { ok ->
+        toast(if (ok) "Acceso quitado" else "No se ha podido quitar")
+    }
+
     /** Acción de un gesto lateral: camera, dialer, monso, none o app:<clave>. */
     fun runGesture(action: String): Boolean = when {
         action == "camera" -> SystemActions.openCamera(app)

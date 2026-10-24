@@ -131,10 +131,24 @@ class AppsRepository(private val context: Context, private val scope: CoroutineS
                     LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
             )
         val list: List<ShortcutInfo> = runCatching { launcherApps.getShortcuts(query, app.user) }.getOrNull() ?: emptyList()
+        // Primero los que has fijado tú (p. ej. un chat de WhatsApp), luego los de la app.
         return list
             .filter { it.isEnabled }
-            .sortedWith(compareBy<ShortcutInfo>({ if (it.isDeclaredInManifest) 0 else 1 }, { it.rank }))
-            .take(5)
+            .distinctBy { it.id }
+            .sortedWith(compareBy<ShortcutInfo>({ if (it.isPinned) 0 else if (it.isDeclaredInManifest) 1 else 2 }, { it.rank }))
+            .take(6)
+    }
+
+    /** Quita un acceso fijado («Añadir a la pantalla de inicio» desde otra app). */
+    fun unpin(shortcut: ShortcutInfo): Boolean = try {
+        val query = LauncherApps.ShortcutQuery()
+            .setPackage(shortcut.`package`)
+            .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        val pinned = launcherApps.getShortcuts(query, shortcut.userHandle).orEmpty().map { it.id }
+        launcherApps.pinShortcuts(shortcut.`package`, pinned.filter { it != shortcut.id }, shortcut.userHandle)
+        true
+    } catch (e: Exception) {
+        false
     }
 
     fun startShortcut(shortcut: ShortcutInfo): Boolean = try {

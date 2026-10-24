@@ -55,6 +55,7 @@ import com.monso.launcher.ui.ShortcutUi
 import com.monso.launcher.ui.WidgetChoice
 import com.monso.launcher.ui.home.AppIcon
 import com.monso.launcher.ui.theme.Glyph
+import com.monso.launcher.ui.theme.GlyphButton
 import com.monso.launcher.ui.theme.Glyphs
 import com.monso.launcher.ui.theme.Label
 import com.monso.launcher.ui.theme.LocalMonso
@@ -250,7 +251,12 @@ fun AppMenu(
                                         Glyph(Glyphs.get("chevron"), c.accent, 16.dp)
                                     }
                                     Spacer(Modifier.width(10.dp))
-                                    T(s.label, size = 15.sp, maxLines = 1)
+                                    T(s.label, size = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                                    if (s.info.isPinned) {
+                                        GlyphButton("x", "Quitar acceso", size = 30.dp) {
+                                            if (vm.unpinShortcut(s)) shortcuts = shortcuts.filter { it.info.id != s.info.id }
+                                        }
+                                    }
                                 }
                             }
                         }

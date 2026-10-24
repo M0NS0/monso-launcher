@@ -101,6 +101,21 @@
             </intent-filter>
         </activity>
 
+        <!-- «Añadir a la pantalla de inicio» desde otras apps (accesos y widgets) -->
+        <activity
+            android:name=".pin.PinActivity"
+            android:autoRemoveFromRecents="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:taskAffinity="com.monso.launcher.pin"
+            android:theme="@style/Theme.Monso.Assist">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".service.MonsoNotificationListener"
             android:exported="true"

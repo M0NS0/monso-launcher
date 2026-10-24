@@ -30,9 +30,11 @@ for m in re.finditer(r'<node [^>]*>', xml):
         if b:
             x1, y1, x2, y2 = map(int, b.groups())
             print((x1 + x2) // 2, (y1 + y2) // 2)
+            sys.stderr.write("nodo: " + label.strip()[:80] + " " + b.group(0) + "\n")
             break
 PY
 )
+  cp "$OUT/ui.xml" "$OUT/ui-ultimo.txt" 2>/dev/null || true
   if [ -n "$xy" ]; then adb shell input tap $xy; echo "toque '$1' -> $xy"; else echo "NO ENCONTRADO: $1"; fi
 }
 
