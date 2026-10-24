@@ -78,7 +78,7 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     fun stop() = main.post {
         stopInput()
         speaker.stop()
-        finish(farewell = false)
+        finish()
     }
 
     private fun startListening(continuing: Boolean) {
@@ -114,7 +114,7 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         input = null
         val s = stateFlow.value
         if (s.turns > 0 && isGoodbye(text)) {
-            finish(farewell = true)
+            finish(farewellFor(text))
             return
         }
         stateFlow.value = s.copy(phase = TalkPhase.Thinking, partial = text, level = 0f, turns = s.turns + 1, error = null)
@@ -126,7 +126,7 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         input = null
         // En mitad de una conversación, el silencio la termina sin más.
         if (silent && stateFlow.value.turns > 0) {
-            finish(farewell = false)
+            finish()
             return
         }
         stateFlow.value = TalkState(error = message)
@@ -161,17 +161,17 @@ class Talk(private val app: Application, private val graph: AppGraph) {
             // Un respiro para que el altavoz suelte el audio antes de abrir el micrófono.
             main.postDelayed({ if (id == generation && stateFlow.value.phase != TalkPhase.Idle) startListening(continuing = true) }, 350)
         } else {
-            finish(farewell = false)
+            finish()
         }
     }
 
-    private fun finish(farewell: Boolean) {
+    private fun finish(farewell: String? = null) {
         generation++
         stopInput()
         stateFlow.value = TalkState()
         TalkService.stop(app)
         refreshBubble()
-        if (farewell) speaker.speak(FAREWELLS.random())
+        if (farewell != null) speaker.speak(farewell)
     }
 
     private fun stopInput() {
@@ -213,7 +213,18 @@ class Talk(private val app: Application, private val graph: AppGraph) {
             "^(muchas )?gracias( monso)?$|^(vale |ok |perfecto )?gracias$|^nada( mas)?( gracias)?$|^ya esta( gracias)?$|^eso es todo$|" +
                 "^adios$|^hasta luego$|^hasta manana$|^para$|^dejalo$|^nada mas$|^listo gracias$|^no gracias$|^no nada$",
         )
-        private val FAREWELLS = listOf("¡A ti!", "Aquí estoy para lo que necesites.", "¡Hasta luego!")
+        private val THANKS = listOf("¡A ti!", "De nada.", "Aquí estoy para lo que necesites.")
+
+        /** Lo que contesta al despedirse: a las gracias, «de nada»; a «para» o «déjalo», nada. */
+        fun farewellFor(text: String): String? {
+            val t = LocalSearch.normalize(text)
+            return when {
+                "gracias" in t -> THANKS.random()
+                t.startsWith("adios") || t.startsWith("hasta") -> "¡Hasta luego!"
+                t.startsWith("para") || t.startsWith("dejalo") -> null
+                else -> "Vale."
+            }
+        }
 
         fun isGoodbye(text: String): Boolean = GOODBYES.matches(LocalSearch.normalize(text).trimEnd('.', '!', '?', ',').replace(Regex("[,.!¡¿?]"), "").trim())
     }

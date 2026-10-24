@@ -39,7 +39,8 @@ contiene ninguna. Sin ese secreto el código se compila igual, pero el APK sale 
 2. Da acceso a las notificaciones. Si Android dice que es un «ajuste restringido», abre la
    información de Monso, toca ⋮ y «Permitir ajustes restringidos».
 3. En Personalizar › Monso: elige la IA («En el móvil» descarga el cerebro, 2,6 GB, mejor con wifi; o pega
-   tu clave de Claude o Gemini) y activa el servicio de accesibilidad.
+   tu clave de Claude o Gemini), activa el servicio de accesibilidad (para usar apps, los interruptores y la
+   burbuja de la conversación) y permite «Modificar ajustes del sistema» (brillo y rotación).
 4. En Personalizar › Bienestar: da acceso al uso y pon tus límites.
 5. Para «Oye Monso»: en Personalizar › Monso, actívalo (descarga el modelo de voz, 39 MB),
    toca «Enséñale cómo lo dices» y deja la batería de Monso «Sin restricciones».
