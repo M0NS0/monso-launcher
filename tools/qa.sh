@@ -68,6 +68,20 @@ escribir() {
   done
 }
 
+# A veces una app de Google del emulador se cuelga y su aviso («… isn't responding») tapa la pantalla: se cierra.
+cerrar_cuelgues() {
+  local i
+  for i in 1 2 3; do
+    if has_text "isn't responding\|no responde"; then
+      tap_text "Close app" || true
+      tap_text "Cerrar aplicación" || true
+      sleep 2
+    else
+      return 0
+    fi
+  done
+}
+
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -90,6 +104,7 @@ sleep 8
 adb shell settings put secure enabled_accessibility_services "$PKG/$PKG.agent.MonsoAccessibility" || true
 adb shell settings put secure accessibility_enabled 1 || true
 sleep 3
+cerrar_cuelgues
 shot 01-bienvenida
 tap_text "Empezar"
 sleep 5
@@ -113,6 +128,7 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   sleep 3
 
   # Deslizar hacia arriba: Monso
+  cerrar_cuelgues
   adb shell input swipe 540 1900 540 900 500
   sleep 5
   shot 04-monso
@@ -139,6 +155,7 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   # Mantener pulsado en un hueco: Personalizar
   adb shell input swipe 540 600 540 600 1200
   sleep 4
+  cerrar_cuelgues
   shot 07-personalizar
   tap_text "Monso"
   sleep 3
