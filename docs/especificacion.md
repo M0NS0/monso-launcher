@@ -37,7 +37,8 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
 - **Cerebro en el móvil** (Personalizar › Monso › «En el móvil»):
   - Gemma 4 E2B de Google (licencia Apache 2.0) con LiteRT-LM 0.18.1, funcionando dentro del móvil: gratis, privado y sin conexión.
   - El archivo (2,6 GB) lo descarga el gestor de descargas de Android: sigue aunque se cierre Monso, se reanuda si se corta, espera al wifi salvo que se permitan los datos móviles, y se comprueba su huella SHA-256 antes de usarlo.
-  - Usa la GPU (OpenCL) con decodificación especulativa (varias palabras de una vez) y, si no puede, el procesador. Si algo falla, lo va quitando por orden hasta la siguiente versión de Monso: primero la decodificación especulativa, luego el formato forzado de las llamadas y, por último, la GPU. En el emulador va siempre con el procesador.
+  - Usa la GPU (OpenCL) con decodificación especulativa (varias palabras de una vez) y, si no puede, el procesador (con 6 núcleos en el POCO). Si algo falla, lo va quitando por orden hasta la siguiente versión de Monso: primero la decodificación especulativa, luego el formato forzado de las llamadas y, por último, la GPU. Si Monso se cierra mientras carga con la GPU, a la primera se vuelve a intentar (pudo ser Android liberando memoria) y a la segunda se usa el procesador. En el emulador va siempre con el procesador.
+  - En Personalizar › Monso se ve por qué no va con la GPU (el error exacto) y hay un botón «Probar con la GPU» que olvida el fallo y lo vuelve a cargar.
   - Se carga al abrir Monso o al empezar a hablarle (lee sus instrucciones, lo más largo, mientras escribes o hablas) y se queda en la memoria con ellas ya leídas hasta media hora sin uso o hasta que Android pida memoria. En Personalizar › Monso se ve si va con la GPU, cuánto tardó en cargarse y cuánto tardó la última respuesta, y hay un botón para cargarlo ya.
   - Mantiene viva la conversación para no releer lo ya dicho (y otra para el agente que usa apps): lo que haya pasado mientras tanto (órdenes hechas al momento, respuestas ya dichas) se le cuenta junto con la petición siguiente, en vez de empezar de nuevo. El contexto del momento (fecha y hora, espacio, próximo evento, tiempo, música, app delante y avisos) va delante de la petición, solo cuando ha cambiado.
   - Una orden sencilla que ha hecho el modelo se contesta en cuanto está hecha, con su resultado, sin esperar a que el modelo lo cuente. Si dice que hace algo sin hacerlo («pongo la alarma»), se le pide una vez que lo haga.
@@ -84,9 +85,10 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
   - **Copia de seguridad:** exportar e importar toda la configuración en un archivo.
   - **Permisos:** centro de permisos.
 - **Bienvenida** en tres pasos: pantalla de inicio, notificaciones y permisos de información.
+- **Diagnóstico** (Personalizar › Monso, al final): «Compartir el diagnóstico» prepara un informe con la versión, el móvil y su chip, la memoria, cómo va el cerebro (GPU o procesador y por qué), si el móvil ofrece OpenCL, el reconocimiento de voz y el registro de Monso (Android solo deja leer el de la propia app; no lleva claves ni mensajes), y abre «Compartir» para mandarlo.
 
 ### Pendiente
-- Probar el cerebro del móvil y la conversación en el POCO (velocidad con la GPU de verdad, calidad en español). Si va con el procesador, averiguar por qué la GPU no puede.
+- En el POCO, la 0.1.40 cargó el cerebro con el procesador porque la GPU falló: averiguar por qué con el error que ahora enseña Personalizar › Monso o con el diagnóstico compartido, y arreglarlo.
 - Probar en el POCO la escucha continua: que la cancelación de eco quite la voz de Monso por el altavoz (para poder interrumpirle) y que el reconocedor de HyperOS admita la sesión continua.
 - Afinar «Oye Monso» con la voz real del cliente (con lo que diga en «Enséñale cómo lo dices»).
 - Modo avanzado con Shizuku: usar apps de verdad en segundo plano (en una pantalla virtual, sin tapar lo que estás usando) y gestos de HyperOS.
