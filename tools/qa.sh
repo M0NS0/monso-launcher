@@ -149,14 +149,21 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
     adb shell input swipe 540 1900 540 900 1500
     sleep 2
   done
-  tap_text "Compartir el diagnóstico"
-  sleep 6
+  # La lista sigue moviéndose un rato en el emulador: si el toque no acierta, se vuelve a buscar y tocar.
+  compartido=no
+  for _ in 1 2 3; do
+    sleep 3
+    tap_text "Compartir el diagnóstico"
+    sleep 6
+    if adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | grep -qi "chooser\|intentresolver\|resolver"; then compartido=si; break; fi
+  done
   shot 08b-diagnostico
-  if adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | grep -qi "chooser\|intentresolver\|resolver"; then
+  if [ "$compartido" = si ]; then
     echo "OK: el diagnóstico se puede compartir"
   else
     echo "FALLO: compartir el diagnóstico no abre «Compartir» ($(adb shell dumpsys activity activities | grep -m1 topResumedActivity))"
   fi
+  adb logcat -d | grep "MonsoDiagnostico" -A 3 > "$OUT/diagnostico-logcat.txt" || true
   adb shell input keyevent KEYCODE_BACK
   sleep 3
   tap_text "Bienestar"

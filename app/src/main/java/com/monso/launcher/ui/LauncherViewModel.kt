@@ -191,8 +191,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun shareDiagnostics() {
         val app = getApplication<Application>()
         viewModelScope.launch {
-            val file = withContext(Dispatchers.IO) { runCatching { com.monso.launcher.system.Diagnostics.build(app, graph) }.getOrNull() } ?: return@launch
+            val file = withContext(Dispatchers.IO) {
+                runCatching { com.monso.launcher.system.Diagnostics.build(app, graph) }
+                    .onFailure { android.util.Log.w("MonsoDiagnostico", "No se ha podido preparar", it) }
+                    .getOrNull()
+            } ?: return@launch
+            android.util.Log.i("MonsoDiagnostico", "Informe listo (${file.length()} bytes)")
             runCatching { com.monso.launcher.system.Diagnostics.share(app, file) }
+                .onFailure { android.util.Log.w("MonsoDiagnostico", "No se ha podido compartir", it) }
         }
     }
 
