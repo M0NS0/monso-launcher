@@ -20,7 +20,11 @@ object ScreenCommands {
     }
 
     private val TAP = Regex("^(?:toca|tocame|pulsa|pulsame|presiona|dale a|dale al|selecciona|elige|entra en|abre el chat de|abre la conversacion con)(?: en)? (?:el |la |los |las |al |a )?(?:boton |opcion |enlace )?(.+)$")
-    private val TYPE = Regex("^(?:escribe|escribeme|teclea|pon el texto|pon escrito)(?: el texto)? (.+?)( y (?:envialo|mandalo|enviar|mandar|dale a enviar))?$")
+    private val TYPE = Regex("^(?:escribe|escribeme|teclea|pon el texto|pon escrito)(?: el texto)? (.+?)( y (?:luego |despues )?(?:envialo|mandalo|enviar|mandar|dale a enviar))?$")
+    /** «Escribe a Laura que…», «escribe un correo a…»: es un mensaje que hay que componer, no escribir esto tal cual. */
+    private val COMPOSE = Regex(
+        "^a (?:mi |mis |tu |la |el |los |las )?\\S+(?: (?:que|diciendo)\\b|$)|^(?:un|una|otro|otra) (?:mensaje|correo|email|e mail|mail|whatsapp|sms|nota|recordatorio|tuit|tweet|post|carta)\\b|\\bdiciendo\\b",
+    )
     private val SEND = Regex("^(?:envia|envialo|enviar|manda|mandalo|mandar|dale a enviar|pulsa enviar|toca enviar)$")
     private val DOWN = Regex("^(?:baja|bajale|desliza(?: hacia)? abajo|mas abajo|sigue bajando|scroll abajo|ve abajo|deslizar abajo)$")
     private val UP = Regex("^(?:sube|subele|desliza(?: hacia)? arriba|mas arriba|sigue subiendo|scroll arriba|ve arriba|deslizar arriba)$")
@@ -36,8 +40,8 @@ object ScreenCommands {
         if (RIGHT.matches(q)) return Command.Scroll("derecha")
         if (BACK.matches(q)) return Command.Back
         TYPE.find(q)?.let { m ->
-            // «Escribe a Laura que…» es un mensaje, no escribir en la pantalla.
-            if (Regex("^a \\S+ (?:que|diciendo) ").containsMatchIn(m.groupValues[1])) return null
+            // «Escribe a Laura que…» es un mensaje, no escribir en la pantalla; «… y luego…», varias cosas.
+            if (COMPOSE.containsMatchIn(m.groupValues[1]) || Regex("\\b(?:luego|despues)\\b").containsMatchIn(m.groupValues[1])) return null
             val send = m.groupValues[2].isNotEmpty()
             val said = m.groupValues[1]
             val text = originalTail(raw, said, dropLastWords = if (send) m.groupValues[2].trim().split(' ').size else 0) ?: said
@@ -62,10 +66,10 @@ object ScreenCommands {
 
     /**
      * El elemento de la pantalla (por su posición en [labels]) que mejor encaja con lo dicho, o null si
-     * ninguno se parece lo bastante. Primero lo que coincide entero, luego lo que empieza igual, luego lo que
-     * contiene esas palabras.
+     * ninguno se parece lo bastante. Primero lo que coincide entero (100), luego lo que empieza igual (90),
+     * luego lo que contiene esas palabras (80 o menos). [minScore] 90: solo si está tal cual.
      */
-    fun best(target: String, labels: List<String>): Int? {
+    fun best(target: String, labels: List<String>, minScore: Int = 50): Int? {
         val t = norm(target)
         if (t.isEmpty()) return null
         val tWords = t.split(' ').toSet()
@@ -91,6 +95,6 @@ object ScreenCommands {
                 bestIndex = i
             }
         }
-        return bestIndex.takeIf { bestScore >= 50 }
+        return bestIndex.takeIf { bestScore >= minScore.coerceAtLeast(1) }
     }
 }

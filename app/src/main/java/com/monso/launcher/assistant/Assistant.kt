@@ -222,7 +222,13 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         // Órdenes para la app de delante («toca Ajustes», «escribe hola», «envía», «baja», «atrás»): al momento,
         // sin modelo, como Voice Access.
         MonsoAccessibility.instance?.let { service ->
-            ScreenCommands.parse(LocalIntents.clean(query), query)?.let { command -> return runScreenCommand(id, service, command) }
+            val said = LocalIntents.clean(query)
+            ScreenCommands.parse(said, query)?.let { command ->
+                // «Entra en el chat de Laura y dile que…» son varias cosas: las hace el modelo. Salvo que lo nombrado esté
+                // tal cual en la pantalla («toca Privacidad y seguridad»).
+                val plain = command !is ScreenCommands.Command.Tap || LocalIntents.simple(said) || onScreen(service, command.target)
+                if (plain) return runScreenCommand(id, service, command)
+            }
         }
         if (provider == null) {
             if (cfg.provider == "local") {
@@ -254,6 +260,15 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         // «Pon algo de…» puede seguir con el nombre de un artista.
         if (call.name == "musica" && call.args.argString("accion") == "buscar") return false
         return call.name in INSTANT
+    }
+
+    /** Si en la app de delante hay algo que se llama tal cual [target] (o empieza así). */
+    private suspend fun onScreen(service: MonsoAccessibility, target: String): Boolean {
+        // Para ver la app de debajo, Monso se aparta (la orden es para ella de todas formas).
+        closeUi()
+        val screen = service.readScreen(withImage = false, compact = true)
+        val labels = screen.nodes.map { (it.text ?: it.contentDescription ?: it.hintText)?.toString().orEmpty() }
+        return ScreenCommands.best(target, labels, minScore = 90) != null
     }
 
     /** Hace una orden de pantalla sobre la app de delante. Si va bien no dice nada (lo hecho se ve); si no, explica qué pasa. */
