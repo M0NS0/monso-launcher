@@ -316,7 +316,9 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
         is BrainFile.Checking -> "Comprobando que el archivo está bien… ${(f.progress * 100).toInt()} %"
         is BrainFile.Failed -> f.message
         BrainFile.Ready -> when (val st = status) {
-            BrainStatus.Off -> "Listo. Se carga al abrir Monso y se queda en la memoria media hora sin usarlo."
+            BrainStatus.Off ->
+                if (ai.brainKeep) "Listo. Se carga al abrir Monso y se queda en la memoria media hora sin usarlo."
+                else "Listo. Se carga solo cuando hace falta y se libera al poco de terminar, para que el móvil vaya fluido."
             BrainStatus.Loading -> "Cargándolo en la memoria…"
             is BrainStatus.Ready ->
                 (if (st.gpu) "Cargado y pensando con la GPU." else "Cargado con el procesador, así que irá más lento." + (gpuProblem?.let { " La GPU no ha podido: $it." } ?: "")) +
@@ -341,6 +343,12 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
     }
     if (file !is BrainFile.Ready) {
         ToggleRow("Descargar también con datos móviles", ai.brainMobileData, "Si no, la descarga espera a que tengas wifi") { vm.setBrainMobileData(it) }
+    } else {
+        ToggleRow(
+            "Tenerlo siempre listo",
+            ai.brainKeep,
+            "Contesta antes, pero ocupa unos 2 GB de memoria hasta media hora después de usarlo. Apagado, se carga solo cuando hace falta (tarda unos segundos más) y se libera al terminar, para que el móvil vaya fluido.",
+        ) { vm.setBrainKeep(it) }
     }
 }
 

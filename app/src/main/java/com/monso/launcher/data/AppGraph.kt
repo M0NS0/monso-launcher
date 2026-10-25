@@ -44,6 +44,13 @@ class AppGraph(private val app: Application) {
     val talk = Talk(app, this)
     val wake = WakeWord(app, this)
 
+    init {
+        // El cerebro del móvil se libera al poco de dejar de usarlo (salvo «siempre listo»), y nunca mientras Monso
+        // está a la vista, hay una conversación o una petición en marcha.
+        brain.keepLoaded = { config.current.ai.brainKeep }
+        brain.inUse = { assistant.visibleUis > 0 || talk.busy || assistant.working }
+    }
+
     /** Nombre visible de una app a partir de su paquete. */
     fun labelFor(pkg: String): String {
         val cfg = config.current

@@ -171,6 +171,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setBrainMobileData(on: Boolean) = graph.config.update { it.copy(ai = it.ai.copy(brainMobileData = on)) }
 
+    fun setBrainKeep(on: Boolean) {
+        graph.config.update { it.copy(ai = it.ai.copy(brainKeep = on)) }
+        // Al apagarlo, si no se está usando, se libera la memoria ya.
+        if (!on) graph.brain.releaseIfIdle()
+    }
+
     /** Elige el cerebro del móvil y, si falta, empieza a descargarlo. */
     fun useLocalBrain() {
         graph.config.update { it.copy(ai = it.ai.copy(provider = "local")) }

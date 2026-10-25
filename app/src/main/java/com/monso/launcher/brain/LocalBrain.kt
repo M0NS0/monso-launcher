@@ -87,6 +87,15 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
     /** Conversaciones vivas por instrucciones (la del asistente y la del agente que usa apps). */
     private val chats = LinkedHashMap<String, Chat>(4, 0.75f, true)
     private var idle: Job? = null
+
+    /**
+     * Siempre listo (media hora en la memoria tras usarlo, y con la conversación del agente aparte) o ligero (se
+     * libera al poco de dejar de usarlo, para que el móvil vaya fluido). Lo decide un ajuste.
+     */
+    @Volatile var keepLoaded: () -> Boolean = { false }
+
+    /** Si ahora mismo se está usando (Monso a la vista, una conversación, una petición en marcha): no se libera. */
+    @Volatile var inUse: () -> Boolean = { false }
     private val ids = AtomicLong()
 
     /** Una conversación del motor y los mensajes que ya ha leído (para mandarle solo lo nuevo). */
@@ -440,13 +449,18 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
     private fun scheduleIdle() {
         idle?.cancel()
         idle = scope.launch {
-            delay(IDLE_MS)
+            delay(if (keepLoaded()) IDLE_MS else LIGHT_IDLE_MS)
+            // Mientras se esté usando, se espera (se vuelve a mirar cada poco).
+            while (inUse()) delay(CHECK_MS)
+            if (engine == null) return@launch
+            Log.i(TAG, "Libero el cerebro de la memoria (sin usar)")
             lock.withLock { withContext(worker) { closeAll() } }
         }
     }
 
     private fun newChat(e: Engine, key: String, system: String, tools: List<Tool>, history: List<Message>, prefill: Boolean, thinking: Int? = null): Chat {
-        while (chats.size >= MAX_CHATS) closeChat(chats.keys.first())
+        // En modo ligero, una sola conversación viva (la del agente que usa apps ocupa memoria aparte).
+        while (chats.size >= if (keepLoaded()) MAX_CHATS else 1) closeChat(chats.keys.first())
         val conversation = try {
             e.createConversation(config(system, tools, history, prefill, thinking))
         } catch (first: Exception) {
@@ -585,8 +599,11 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
          * 6. El Dimensity 8400 del POCO tiene 8 núcleos grandes: leer las instrucciones va bastante más rápido con 6.
          */
         fun cpuThreads(): Int = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(4, 6)
-        /** Se queda cargado (con las instrucciones ya leídas) media hora sin uso, para responder al momento. */
+        /** Siempre listo: se queda cargado (con las instrucciones ya leídas) media hora sin uso, para responder al momento. */
         private const val IDLE_MS = 30 * 60_000L
+        /** Ligero: se libera medio minuto después de dejar de usarlo (Monso cerrado, sin conversación ni peticiones). */
+        private const val LIGHT_IDLE_MS = 30_000L
+        private const val CHECK_MS = 10_000L
         private const val KEY_GPU_LOADING_MODE = "gpu_loading_mode"
         private const val LOADING_SPECULATIVE = 1
         private const val LOADING_PLAIN = 2

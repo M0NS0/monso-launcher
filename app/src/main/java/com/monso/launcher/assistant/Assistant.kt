@@ -107,6 +107,9 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     /** Cuántas pantallas de Monso hay abiertas (si no hay ninguna, el resultado llega como notificación). */
     @Volatile var visibleUis = 0
 
+    /** Si hay alguna petición en marcha. */
+    val working: Boolean get() = jobs.isNotEmpty()
+
     // ------------------------------------------------------------ proveedor de IA
 
     fun provider(cfg: AiConfig = graph.config.current.ai): AiProvider? = when (cfg.provider) {
@@ -121,10 +124,14 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
 
     fun aiReady(): Boolean = provider() != null
 
-    /** Con el cerebro del móvil, lo va cargando mientras hablas para que conteste antes. */
-    fun prepareBrain() {
+    /**
+     * Con el cerebro del móvil, lo va cargando mientras hablas para que conteste antes. Al abrir Monso ([onOpen]),
+     * solo si está «siempre listo»: si no, se carga cuando hace falta, para no ocupar la memoria sin necesidad.
+     */
+    fun prepareBrain(onOpen: Boolean = false) {
         val cfg = graph.config.current.ai
         if (cfg.provider != "local" || !graph.brain.model.isReady()) return
+        if (onOpen && !cfg.brainKeep) return
         graph.brain.prepare(localSystem(), availableTools())
     }
 

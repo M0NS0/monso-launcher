@@ -61,6 +61,11 @@ data class AiConfig(
     val liveListening: Boolean = true,
     /** Descargar el cerebro del móvil también con datos móviles (si no, solo con wifi). */
     val brainMobileData: Boolean = false,
+    /**
+     * Tener el cerebro del móvil siempre listo: se carga al abrir Monso y se queda en la memoria media hora (contesta
+     * antes). Si no, se carga solo cuando hace falta y se libera al poco de terminar, para que el móvil vaya fluido.
+     */
+    val brainKeep: Boolean = false,
 )
 
 @Serializable
