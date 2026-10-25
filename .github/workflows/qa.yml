@@ -6,8 +6,10 @@ on:
     branches: ['claude/qa']
   workflow_dispatch:
 
-# Dos máquinas a la vez: «base» (pantallas y «Oye Monso», informe en qa-out) y «cerebro» (el cerebro
-# del móvil con el modelo copiado al emulador, informe en qa-cerebro-out). Si una falla, la otra sigue.
+# Tres máquinas a la vez: «base» (pantallas y «Oye Monso», informe en qa-out), «cerebro» (el cerebro
+# del móvil con el modelo copiado al emulador, informe en qa-cerebro-out) y «voz» (una conversación hablada
+# de verdad: frases sintetizadas que suenan en el micrófono del emulador, informe en qa-voz-out). Si una
+# falla, las otras siguen.
 jobs:
   emulator:
     runs-on: ubuntu-latest
@@ -17,10 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [base, cerebro]
+        parte: [base, cerebro, voz]
     env:
       QA_PARTE: ${{ matrix.parte }}
-      QA_RAMA: ${{ matrix.parte == 'base' && 'qa-out' || 'qa-cerebro-out' }}
+      QA_RAMA: ${{ matrix.parte == 'base' && 'qa-out' || matrix.parte == 'cerebro' && 'qa-cerebro-out' || 'qa-voz-out' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -103,6 +105,29 @@ jobs:
           mkdir -p qa-out
           { free -m; echo; df -h; } > qa-out/maquina.txt
 
+      # Un micrófono de mentira para el emulador: lo que suena en el altavoz virtual «microfono» le llega al
+      # emulador como si se lo dijeran (y lo que dice Monso va a otro altavoz, para que no se oiga a sí mismo).
+      - name: Micrófono virtual y frases habladas
+        if: matrix.parte == 'voz'
+        run: |
+          sudo apt-get update -qq > /dev/null
+          sudo apt-get install -y -qq pulseaudio pulseaudio-utils > /dev/null
+          pulseaudio --start --exit-idle-time=-1 || pulseaudio -D --exit-idle-time=-1 || true
+          sleep 2
+          pactl load-module module-null-sink sink_name=altavoz
+          pactl load-module module-null-sink sink_name=microfono
+          pactl set-default-sink altavoz
+          pactl set-default-source microfono.monitor
+          mkdir -p qa-out
+          pactl info > qa-out/audio.txt 2>&1 || true
+          python3 -m venv "$RUNNER_TEMP/piper"
+          "$RUNNER_TEMP/piper/bin/pip" install --quiet "piper-tts==1.8.0"
+          mkdir -p "$RUNNER_TEMP/frases"
+          curl -sSfL -o "$RUNNER_TEMP/frases/voz.onnx" https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx
+          curl -sSfL -o "$RUNNER_TEMP/frases/voz.onnx.json" https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json
+          "$RUNNER_TEMP/piper/bin/python" tools/qa_frases.py "$RUNNER_TEMP/frases/voz.onnx" "$RUNNER_TEMP/frases" 2>&1 | grep -v onnxruntime | tee qa-out/frases.txt
+          echo "QA_FRASES=$RUNNER_TEMP/frases" >> "$GITHUB_ENV"
+
       - name: Habilitar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -113,6 +138,9 @@ jobs:
         id: emulador
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # El emulador usa PulseAudio para el micrófono (solo cuenta en la parte «voz»).
+          QEMU_AUDIO_DRV: pa
         with:
           api-level: 35
           target: google_apis
@@ -121,7 +149,7 @@ jobs:
           ram-size: 6144M
           disk-size: 8G
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect ${{ matrix.parte == 'voz' && '-allow-host-audio' || '-noaudio' }} -no-boot-anim -camera-back none
           script: bash tools/qa.sh
 
       - name: Publicar capturas en la rama qa-out

@@ -324,6 +324,46 @@ PY
 
 fi
 
+# ---------- Conversación hablada de verdad ----------
+# Frases sintetizadas (tools/qa_frases.py) que suenan en el micrófono virtual del emulador: Monso las oye con la
+# escucha continua, sin tocar nada entre una y otra, como en el móvil.
+if [ "${QA_PARTE:-base}" = "voz" ]; then
+  decir() {  # $1: nombre de la frase (QA_FRASES/$1.wav)
+    echo "digo: $(grep "^$1:" "$OUT/frases.txt" 2>/dev/null | cut -d'«' -f2 | cut -d'»' -f1)"
+    paplay --device=microfono "${QA_FRASES:-/tmp/frases}/$1.wav" || echo "AVISO: no se ha podido reproducir $1"
+  }
+  # Monso hablando (como con el botón de encendido): empieza la conversación con la escucha continua.
+  adb shell am start -W -a android.intent.action.ASSIST -n "$PKG/.assist.AssistActivity"
+  sleep 8
+  shot 30-voz-escuchando
+  decir alarma
+  sleep 10
+  shot 31-voz-alarma
+  if has_text "7:30"; then echo "OK: por voz, alarma a las 7:30"; else echo "FALLO: por voz no ha puesto la alarma"; fi
+  # Sin tocar nada: sigue escuchando tras contestar.
+  sleep 4
+  decir ajustes
+  sleep 10
+  shot 32-voz-ajustes
+  if has_text "Search settings\|Buscar en Ajustes\|Buscar ajustes"; then echo "OK: por voz, abre Ajustes (sigue escuchando tras contestar)"; else echo "FALLO: por voz no ha abierto Ajustes"; fi
+  # Ya con Monso en la burbuja, encima de Ajustes: manejar la app con la voz.
+  decir google
+  sleep 10
+  shot 33-voz-toca
+  if ! has_text "Search settings\|Buscar en Ajustes\|Buscar ajustes" && has_text "Google"; then echo "OK: por voz, «toca Google» entra en la opción"; else echo "FALLO: por voz, «toca Google» no ha entrado"; fi
+  decir atras
+  sleep 8
+  shot 34-voz-atras
+  if has_text "Search settings\|Buscar en Ajustes\|Buscar ajustes"; then echo "OK: por voz, «atrás» vuelve"; else echo "AVISO: por voz, «atrás» no ha vuelto a Ajustes"; fi
+  decir gracias
+  sleep 8
+  shot 35-voz-gracias
+  if adb shell dumpsys activity services "$PKG" | grep -q "TalkService"; then echo "AVISO: la conversación sigue tras «gracias»"; else echo "OK: «gracias» termina la conversación"; fi
+  adb logcat -d | grep -E "MonsoEscucha|SpeechRecogni|RecognitionService|SodaSpeech|NetworkSpeech|AiAiSpeech|AudioRecord|audio_hw|AudioFlinger.*record" | tail -400 > "$OUT/voz-logcat.txt" || true
+  adb shell input keyevent KEYCODE_HOME
+  sleep 2
+fi
+
 adb shell dumpsys accessibility | grep -iE "monso|Bound services|Enabled services" > "$OUT/accesibilidad.txt" || true
 adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky|percentile" > "$OUT/fluidez.txt" || true
 adb logcat -d > "$OUT/logcat.txt"
