@@ -283,6 +283,9 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
     escribir "$1"
     tap_text "Pedírselo a Monso"
     local ok=no t0=$SECONDS
+    # Leer la pantalla con uiautomator desconecta un momento la accesibilidad (con la que Monso, por ejemplo,
+    # cierra el Reloj tras cambiar una alarma): se le deja trabajar un rato antes de empezar a mirar.
+    sleep 12
     # Los errores de antes siguen en la lista: solo cuenta uno nuevo.
     local errores
     errores=$(count_text "ha fallado\|no ha podido arrancar\|no ha respondido")
