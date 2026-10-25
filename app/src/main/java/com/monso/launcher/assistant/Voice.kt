@@ -88,6 +88,10 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
         val waiting = pending
         pending = null
         if (!ready) {
+            // Sin voz: lo que esperaba se da por dicho (para que la conversación siga) y se vuelve a intentar
+            // la próxima vez que haya algo que decir.
+            runCatching { engine.shutdown() }
+            tts = null
             waiting?.second?.let { main.post(it) }
             return
         }

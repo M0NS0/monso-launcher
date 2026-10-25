@@ -55,8 +55,11 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
   - El resumen de avisos con IA queda para Claude y Gemini (con el cerebro del móvil gastaría batería con cada aviso).
 - **Conversación por voz** (Personalizar › Monso › Voz › «Conversación seguida», encendida de serie):
   - Tras contestar en voz alta, Monso vuelve a escuchar; recuerda lo dicho («pon una alarma a las 7» → «mejor a las 7 y media» cambia esa alarma en vez de poner otra; si la app de reloj no deja quitar la anterior, lo dice).
-  - Termina al darle las gracias («gracias», «nada más», «ya está», «adiós»…), si te quedas callado, con «Terminar» en el aviso fijo o cerrando Monso a mano.
-  - Mientras habla, baja el volumen de la música.
+  - **Escucha continua** (Android 13 o más, «Escucha continua», encendida de serie): el micrófono queda abierto toda la conversación, sin cortes entre frases, con cancelación de eco y supresión de ruido. Se le puede interrumpir: si le hablas mientras habla, se calla y te escucha (lo que queda de esa respuesta ya no lo dice); lo que digas mientras piensa lo atiende al acabar. Su propia voz colándose por el micrófono no cuenta como orden. Si el reconocimiento continuo no funciona en el móvil, vuelve solo a la escucha por turnos.
+  - **Respuestas en tiempo real:** dice cada frase de la respuesta en cuanto el modelo la ha escrito, sin esperar al final, y en Monso se ve la respuesta mientras se escribe.
+  - **La app de delante, con la voz y al momento** (sin modelo, como Voice Access): «toca Ajustes», «pulsa enviar», «entra en el chat de Laura», «escribe hola qué tal» (y «…y envíalo»), «envía», «baja», «sube», «desliza a la izquierda» y «atrás». Busca en la pantalla lo que más se parece a lo dicho; no toca botones de pago, no escribe contraseñas y no actúa en apps protegidas.
+  - Termina al darle las gracias («gracias», «nada más», «ya está», «adiós»…), tras 30 segundos callado, con «Terminar» en el aviso fijo o cerrando Monso a mano.
+  - Mientras habla, baja el volumen de la música (hasta que acaba de decirlo todo).
   - Si el móvil puede reconocer la voz por sí mismo, se usa ese reconocedor (sin internet); si no, el de Google.
 - **Segundo plano:**
   - La conversación sigue aunque Monso se cierre para usar otra app o lo dejes: aparece una burbuja abajo, encima de cualquier app, con lo que oye o dice y una × para terminar (tocarla abre Monso). Un servicio en primer plano mantiene el micrófono disponible.
@@ -84,6 +87,7 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
 
 ### Pendiente
 - Probar el cerebro del móvil y la conversación en el POCO (velocidad con la GPU de verdad, calidad en español). Si va con el procesador, averiguar por qué la GPU no puede.
+- Probar en el POCO la escucha continua: que la cancelación de eco quite la voz de Monso por el altavoz (para poder interrumpirle) y que el reconocedor de HyperOS admita la sesión continua.
 - Afinar «Oye Monso» con la voz real del cliente (con lo que diga en «Enséñale cómo lo dices»).
 - Modo avanzado con Shizuku: usar apps de verdad en segundo plano (en una pantalla virtual, sin tapar lo que estás usando) y gestos de HyperOS.
 - Si hace falta más cabeza para usar apps: Gemma 4 E4B (3,7 GB) como opción para móviles con 12 GB de RAM.
@@ -99,6 +103,9 @@ Negro cálido #0B0B0A y superficies #141412 / #201F1C. Bordes #3A3832, texto #EF
 - **Voz sin conexión:** Vosk 0.3.75 (con JNA) solo para arm64, modelo `vosk-model-small-es-0.42`.
 - **Cerebro del móvil:** LiteRT-LM 0.18.1 (`com.google.ai.edge.litertlm:litertlm-android`) con Gemma 4 E2B (`gemma-4-E2B-it.litertlm`, 2 588 147 712 bytes, SHA-256 `181938…a63c`, de `litert-community` en Hugging Face fijado a una versión). `BrainModel` (descarga y huella), `LocalBrain` (motor en un único hilo, GPU con reserva en procesador, conversaciones vivas, descarga de memoria) y un proveedor más de `AiProvider`, así que el asistente y el agente funcionan igual con cualquier IA.
 - **Conversación:** `Talk` (escuchar → pensar → hablar → escuchar) con `TalkService` (primer plano, tipo micrófono) y la burbuja del servicio de accesibilidad.
+  - `LiveListener`: escucha continua con la sesión segmentada del reconocedor de Android 13 (`EXTRA_SEGMENTED_SESSION`), alimentada con audio propio (`AudioRecord` de comunicación con `AcousticEchoCanceler` y `NoiseSuppressor`, por una tubería). Si en 5 segundos no arranca, o si oye voz sin entender nada, prueba con el reconocedor de Google y, si tampoco, vuelve a la escucha por turnos.
+  - `SentenceStream`: corta en frases lo que el modelo escribe (sin cortar en «3.5», «p. m.» o «p. ej.», y sin leer nunca una llamada escrita como texto) para decir cada una en cuanto está completa; `Speaker` las pone en cola y avisa cuando acaba todo.
+  - `ScreenCommands`: las órdenes de pantalla y el elemento que mejor encaja con lo dicho (igual, empieza igual, contiene esas palabras…).
 - **Compilación y pruebas (GitHub Actions):**
   - `main` compila, pasa las pruebas unitarias y publica la versión en Releases. La firma se deriva del secreto `MONSO_SIGNING_PASSPHRASE` (siempre la misma clave, que nunca está en el repositorio).
   - `claude/compilar` solo comprueba que compila; `claude/qa` prueba el APK firmado en un emulador (capturas, errores y activación de «Oye Monso»).
@@ -107,6 +114,7 @@ Negro cálido #0B0B0A y superficies #141412 / #201F1C. Bordes #3A3832, texto #EF
   - `claude/cerebro` es el banco del cerebro: Gemma 4 con LiteRT-LM en el procesador del servidor, con las mismas instrucciones y herramientas de la app, contra órdenes en español (`tools/cerebro/casos.json`, también conversaciones de varios turnos) y pantallas de apps (`tools/cerebro/pantallas.json`). Se reparte en tres máquinas a la vez y deja el informe en `cerebro-out`.
   - La prueba en emulador va en dos máquinas: una con las pantallas y «Oye Monso» (`qa-out`) y otra que copia el modelo al emulador, elige «En el móvil» y le pide por escrito la batería, un objetivo, una alarma y después cambiarla («mejor a las 8»), y mira el Reloj (`qa-cerebro-out`). En el emulador el modelo va con el procesador y tarda unos dos minutos por petición; en el móvil, con la GPU, son segundos.
   - Resultado del banco (24 de octubre, Gemma 4 E2B): 56 de 60 turnos de conversación bien (93 %); los cuatro que fallan («para la música», «pon una alarma» sin hora, «a las seis y cuarto de la tarde» y «ahora pon algo de música») los hacen las órdenes claras de la app sin pasar por el modelo. Usando otras apps, 11 de 15 pasos bien pensando antes de cada paso (9 de 15 sin pensar); de los cuatro fallos, el pago, el permiso y el inicio de sesión los resuelve la app por su cuenta.
+  - Tiempo real por voz, lo investigado (25 de octubre): la voz en directo de Gemini (Live API) no es una opción gratis aquí, porque sus condiciones solo permiten los servicios de pago a quien da servicio a usuarios del Espacio Económico Europeo, Suiza o el Reino Unido; la NPU que LiteRT sabe usar con MediaTek es la de los Dimensity 9500 y Kompanio Ultra, no la del Dimensity 8400 del POCO; y los reconocedores de voz continuos libres para el español (Kroko) fallan en torno a una de cada cinco palabras, así que se usa el reconocimiento del propio móvil. Por eso el tiempo real se ha hecho con lo que ya hay en el móvil: órdenes al momento sin modelo, escucha continua con cancelación de eco, poder interrumpirle y respuestas dichas frase a frase mientras se escriben.
   - Otros modelos (24 de octubre, rama `claude/modelos`, informe en `modelos-out`): Qwen3 0.6B, LFM2.5 1.2B y LFM2.5 230M no pueden con las instrucciones de Monso (31 herramientas, unas 3.500 fichas): no les caben en la memoria de conversación de sus archivos para LiteRT-LM, y el único que llegó a contestar (Qwen3) tardó 86 s en el mismo procesador en el que Gemma 4 E2B tarda 23 s, y se equivocó. Según las pruebas publicadas, Gemma 4 E2B con la GPU es además igual o más rápido que ellos (en un Galaxy S26 Ultra empieza a responder en 0,3 s y escribe 52 fichas por segundo), así que se queda Gemma 4 E2B.
 
 ## 6. Limitaciones conocidas
@@ -118,7 +126,7 @@ Negro cálido #0B0B0A y superficies #141412 / #201F1C. Bordes #3A3832, texto #EF
   - Ocupa 2,6 GB de almacenamiento y unos 2 GB de memoria mientras está cargado; la primera carga tarda más (prepara la GPU) y las siguientes son más rápidas.
   - Es un modelo pequeño: va muy bien con órdenes del día a día, pero en tareas largas dentro de otras apps se equivoca más que Claude o Gemini.
   - Android no deja que una app use otra en segundo plano mientras tú usas una tercera en la misma pantalla: para eso haría falta el modo con Shizuku.
-- **Conversación:** el reconocimiento de voz es el del sistema (gratis; el de Google necesita internet salvo que tenga el español sin conexión). Mientras dura, Android muestra el aviso fijo y el punto verde del micrófono.
+- **Conversación:** el reconocimiento de voz es el del sistema (gratis; el de Google necesita internet salvo que tenga el español sin conexión). Mientras dura, Android muestra el aviso fijo y el punto verde del micrófono. Con la escucha continua, interrumpirle con el altavoz alto depende de lo bien que cancele el eco el móvil (con auriculares no hay problema).
 - **Botón de encendido:** que abra Monso depende de que HyperOS respete el asistente digital elegido.
 - **«Oye Monso»:**
   - Android exige un aviso fijo y enseña el punto verde del micrófono mientras escucha.

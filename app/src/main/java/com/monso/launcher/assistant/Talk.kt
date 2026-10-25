@@ -60,7 +60,7 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     @Volatile private var liveBroken = false
     /** Lo que está diciendo Monso, para no tomar su propia voz por la del usuario. */
     private var spokenText = ""
-    private var spokenUntil = 0L
+    @Volatile private var spokenUntil = 0L
     /** Lo que dijo el usuario mientras Monso pensaba: se atiende al acabar. */
     private var pending: String? = null
     /** Lo que ya se hizo antes de acabar de oírlo, para no hacerlo dos veces cuando llegue la frase entera. */
@@ -113,6 +113,9 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         }
         speaker.stop()
         stopInput()
+        // Si se le ha cortado hablando, su voz solo puede colarse un instante más.
+        val now = SystemClock.uptimeMillis()
+        if (spokenUntil > now + ECHO_TAIL_MS) spokenUntil = now + ECHO_TAIL_MS
         // Si vuelves a pedir que escuche mientras contestaba, lo que quedaba de esa respuesta ya no se dice.
         if (!continuing) {
             interrupted = inFlight
@@ -314,6 +317,7 @@ class Talk(private val app: Application, private val graph: AppGraph) {
             onSegment = { text -> if (id == generation) liveSegment(text) },
             onLevel = { level -> if (id == generation && stateFlow.value.phase == TalkPhase.Listening) stateFlow.update { it.copy(level = level) } },
             onFailure = { message -> if (id == generation) liveFailed(message) },
+            selfTalking = { speaker.speaking || SystemClock.uptimeMillis() < spokenUntil },
         )
         if (!listener.start()) {
             liveBroken = true
@@ -433,6 +437,8 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         inFlight = false
         interrupted = false
         speakingAhead = false
+        spokenText = ""
+        spokenUntil = 0L
         early?.let { main.removeCallbacks(it) }
         early = null
         silenceCheck?.let { main.removeCallbacks(it) }

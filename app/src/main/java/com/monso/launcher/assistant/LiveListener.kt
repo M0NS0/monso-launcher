@@ -45,6 +45,8 @@ class LiveListener(
     private val onSegment: (String) -> Unit,
     private val onLevel: (Float) -> Unit,
     private val onFailure: (String) -> Unit,
+    /** Si Monso está hablando (su voz por el altavoz no cuenta para saber si el reconocedor nos oye). */
+    private val selfTalking: () -> Boolean = { false },
 ) {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var running = false
@@ -165,7 +167,7 @@ class LiveListener(
                 val rms = sqrt(energy / samples.coerceAtLeast(1))
                 val db = 20 * log10(max(rms, 1.0) / 32768.0)
                 // Voz clara en el micrófono: sirve para saber si el reconocedor está oyendo lo que le pasamos.
-                if (db > LOUD_DB) loudMs += 100
+                if (db > LOUD_DB && !selfTalking()) loudMs += 100
                 val level = ((db + 55) / 40).coerceIn(0.0, 1.0).toFloat()
                 main.post { if (running) onLevel(level) }
                 energy = 0.0
