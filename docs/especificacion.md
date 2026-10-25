@@ -1,6 +1,6 @@
 # Monso Launcher — Especificación y estado
 
-*Actualizado: 25 de octubre de 2026 · Estado: versión 0.1.43 publicada, con conversación por voz en tiempo real (escucha continua, se le puede interrumpir, respuestas dichas frase a frase y manejo de la app de delante con la voz), probada hablando en el emulador. En el POCO la GPU falló con la 0.1.40: la 0.1.43 enseña por qué y permite reintentarla y compartir un diagnóstico*
+*Actualizado: 25 de octubre de 2026 · Estado: versión 0.1.47 publicada, con conversación por voz en tiempo real (escucha continua, se le puede interrumpir, respuestas dichas frase a frase y manejo de la app de delante con la voz), probada hablando en el emulador. En el POCO el cerebro ya va con la GPU; la 0.1.47 lo libera de la memoria al poco de usarlo para que el móvil vaya fluido*
 
 ## 1. Visión
 Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a medida para el POCO X7 Pro del cliente. Pantalla de inicio limpia en negro y amarillo, información útil de un vistazo y el asistente «Monso»: entiende voz y texto, controla el móvil, resume las notificaciones y ayuda a cumplir los objetivos del día y a usar menos el móvil.
@@ -15,7 +15,7 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
 
 ## 3. Estado
 
-### Hecho (0.1.43, probado en emulador con el APK optimizado y firmado; el cerebro, en el emulador con el procesador; la conversación hablada, con la versión de depuración)
+### Hecho (0.1.47, probado en emulador con el APK optimizado y firmado; el cerebro, en el emulador con el procesador; la conversación hablada, con la versión de depuración)
 - **Inicio:** hora y fecha, el tiempo (Open-Meteo, por ubicación o ciudad), próximo evento y música con controles. Objetivos del día en la cabecera, widgets del espacio, resumen de avisos (con IA si está activada), sugerencias por hora del día (con auriculares, primero la app de música) y favoritas con su aviso debajo (responder, descartar y abrir).
 - **Abecedario** en el borde con efecto ola y vibración. Ventana con las apps de la letra y cajón con todas las apps.
 - **Espacios** Personal, Trabajo y Concentración, cada uno con sus favoritas, su filtro de avisos y sus widgets. Se cambia con dos dedos o tocando el nombre del espacio.
