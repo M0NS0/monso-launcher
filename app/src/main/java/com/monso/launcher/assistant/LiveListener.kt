@@ -23,6 +23,8 @@ import android.system.Os
 import android.system.OsConstants
 import android.util.Log
 import androidx.annotation.RequiresApi
+import com.monso.launcher.BuildConfig
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import kotlin.math.log10
@@ -51,6 +53,8 @@ class LiveListener(
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var running = false
     private var recorder: AudioRecord? = null
+    /** Solo en la prueba de voz del emulador: el «micrófono» son archivos (ver [TestMic]). */
+    private var testMic: TestMic? = null
     private val effects = ArrayList<AudioEffect>()
     @Volatile private var sink: OutputStream? = null
     private var source: ParcelFileDescriptor? = null
@@ -68,10 +72,12 @@ class LiveListener(
     /** Arranca el micrófono y el reconocedor. false si no se puede (sin permiso o micrófono ocupado). */
     fun start(): Boolean {
         if (running) return true
-        val r = openRecorder() ?: return false
+        val fake = openTestMic()
+        val r = if (fake == null) openRecorder() ?: return false else null
         recorder = r
+        testMic = fake
         running = true
-        Thread({ pump(r) }, "monso-escucha").start()
+        Thread({ pump(r, fake) }, "monso-escucha").start()
         startSession()
         main.postDelayed(::checkDeaf, DEAF_CHECK_MS)
         return true
@@ -110,6 +116,15 @@ class LiveListener(
         effects.forEach { runCatching { it.release() } }
         effects.clear()
         recorder = null
+        testMic = null
+    }
+
+    /** En la versión de depuración, si la prueba ha preparado la carpeta files/microfono. */
+    private fun openTestMic(): TestMic? {
+        if (!BuildConfig.DEBUG) return null
+        val dir = context.getExternalFilesDir(null)?.let { File(it, "microfono") }?.takeIf { it.isDirectory } ?: return null
+        Log.i(TAG, "Micrófono de prueba: ${dir.absolutePath}")
+        return TestMic(dir, RATE)
     }
 
     // ------------------------------------------------------------ micrófono
@@ -139,7 +154,7 @@ class LiveListener(
     }
 
     /** Lee el micrófono en trozos de 20 ms y se los pasa al reconocedor que esté escuchando. */
-    private fun pump(r: AudioRecord) {
+    private fun pump(r: AudioRecord?, fake: TestMic?) {
         val frame = ShortArray(RATE / 50)
         val bytes = ByteArray(frame.size * 2)
         var tick = 0
@@ -147,7 +162,7 @@ class LiveListener(
         var samples = 0
         while (running) {
             val n = try {
-                r.read(frame, 0, frame.size)
+                fake?.read(frame) ?: r?.read(frame, 0, frame.size) ?: -1
             } catch (e: Exception) {
                 -1
             }
@@ -180,6 +195,7 @@ class LiveListener(
                 samples = 0
             }
         }
+        fake?.close()
     }
 
     // ------------------------------------------------------------ reconocedor

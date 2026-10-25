@@ -52,7 +52,8 @@ jobs:
         env:
           MONSO_SIGNING_PASSPHRASE: ${{ secrets.MONSO_SIGNING_PASSPHRASE }}
         run: |
-          if [ -z "$MONSO_SIGNING_PASSPHRASE" ]; then
+          # La prueba de voz usa la versión de depuración: es la que trae el micrófono de prueba (TestMic).
+          if [ -z "$MONSO_SIGNING_PASSPHRASE" ] || [ "$QA_PARTE" = "voz" ]; then
             echo "QA_VARIANT=debug" >> "$GITHUB_ENV"
             exit 0
           fi
@@ -126,7 +127,7 @@ jobs:
           mkdir -p qa-out
           pactl info > qa-out/audio.txt 2>&1 || true
           python3 -m venv "$RUNNER_TEMP/piper"
-          "$RUNNER_TEMP/piper/bin/pip" install --quiet "piper-tts==1.8.0"
+          "$RUNNER_TEMP/piper/bin/pip" install --quiet "piper-tts==1.8.0" numpy
           mkdir -p "$RUNNER_TEMP/frases"
           curl -sSfL -o "$RUNNER_TEMP/frases/voz.onnx" https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx
           curl -sSfL -o "$RUNNER_TEMP/frases/voz.onnx.json" https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json

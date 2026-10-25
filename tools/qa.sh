@@ -325,14 +325,20 @@ PY
 fi
 
 # ---------- Conversación hablada de verdad ----------
-# Frases sintetizadas (tools/qa_frases.py) que suenan en el micrófono virtual del emulador: Monso las oye con la
-# escucha continua, sin tocar nada entre una y otra, como en el móvil.
+# Frases sintetizadas (tools/qa_frases.py) que Monso oye con la escucha continua, sin tocar nada entre una y
+# otra, como en el móvil. El emulador no deja pasar el audio del ordenador a su micrófono, así que la versión
+# de depuración de Monso las «oye» de archivos (TestMic): todo lo demás (reconocedor de voz del sistema,
+# conversación, órdenes y voz de Monso) es lo de verdad.
 if [ "${QA_PARTE:-base}" = "voz" ]; then
-  # El emulador le pasa silencio al micrófono salvo que se le permita usar el audio del ordenador.
-  adb emu avd hostmicon > "$OUT/microfono-ordenador.txt" 2>&1 || true
-  decir() {  # $1: nombre de la frase (QA_FRASES/$1.wav)
+  MIC=/sdcard/Android/data/$PKG/files/microfono
+  adb shell mkdir -p "$MIC"
+  n=0
+  decir() {  # $1: nombre de la frase (QA_FRASES/$1.pcm)
+    n=$((n + 1))
     echo "digo: $(sed -n "s/^$1: «\(.*\)».*/\1/p" "$OUT/frases.txt" 2>/dev/null)"
-    paplay --device=microfono "${QA_FRASES:-/tmp/frases}/$1.wav" || echo "AVISO: no se ha podido reproducir $1"
+    adb push "${QA_FRASES:-/tmp/frases}/$1.pcm" "$MIC/subiendo" > /dev/null 2>&1 \
+      && adb shell mv "$MIC/subiendo" "$MIC/$(printf %02d $n)-$1.pcm" \
+      || echo "AVISO: no se ha podido pasar $1 al micrófono de prueba"
   }
   hablando() { adb shell dumpsys activity services "$PKG" | grep -q "TalkService"; }
   # La pantalla de delante sin uiautomator (que mientras lee la pantalla desconecta los servicios de accesibilidad,
@@ -342,8 +348,6 @@ if [ "${QA_PARTE:-base}" = "voz" ]; then
   adb shell am start -W -a android.intent.action.ASSIST -n "$PKG/.assist.AssistActivity"
   sleep 8
   shot 30-voz-escuchando
-  # Quién graba del audio del ordenador (el emulador, si le llega el micrófono).
-  pactl list source-outputs > "$OUT/audio-grabando.txt" 2>&1 || true
   decir alarma
   sleep 10
   shot 31-voz-alarma
