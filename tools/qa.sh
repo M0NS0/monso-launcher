@@ -166,18 +166,19 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   sleep 3
   shot 12-inicio-final
 
-  # Manejar la app de delante con órdenes, sin IA (como Voice Access): en Ajustes, «toca Pantalla» entra en
-  # esa opción y «atrás» vuelve. Monso se abre encima, como con el botón de encendido.
+  # Manejar la app de delante con órdenes, sin IA (como Voice Access): en Ajustes, «toca Batería» entra en
+  # esa opción y «atrás» vuelve. Monso se abre encima, como con el botón de encendido. (Se usa una opción que
+  # se ve sin deslizar; el emulador puede estar en inglés.)
   adb shell am start -W -a android.settings.SETTINGS > /dev/null 2>&1
   sleep 6
   shot 12a-ajustes
-  orden="toca%spantalla"
-  dentro="Brillo\|Tema oscuro"
-  fuera="Red e Internet\|Conexiones\|Aplicaciones"
-  if has_text 'text="Display"'; then
-    orden="toca%sdisplay"
-    dentro="Brightness\|Dark theme"
-    fuera="Network\|Connected devices\|Apps"
+  orden="toca%sbateria"
+  dentro="Uso de batería\|Uso de la batería\|Ahorro de batería\|Porcentaje de batería"
+  fuera="Red e Internet\|Dispositivos conectados"
+  if has_text 'text="Battery"'; then
+    orden="toca%sbattery"
+    dentro="Battery usage\|Battery Saver\|Battery percentage"
+    fuera="Connected devices\|Search settings"
   fi
   adb shell am start -W -n "$PKG/.assist.AssistActivity" > /dev/null 2>&1
   sleep 5
