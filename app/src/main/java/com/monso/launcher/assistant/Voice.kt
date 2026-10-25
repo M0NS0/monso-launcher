@@ -25,6 +25,8 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
     private var ready = false
     private var pending: Pair<String, (() -> Unit)?>? = null
     private val callbacks = ConcurrentHashMap<String, () -> Unit>()
+    /** Lo que tiene en cola por decir (la música sigue bajada hasta que acaba todo). */
+    private val active: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val counter = AtomicInteger()
     private val audio = appContext.getSystemService(AudioManager::class.java)
     private val attributes = AudioAttributes.Builder()
@@ -38,21 +40,45 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
     @Volatile var speaking = false
         private set
 
-    /** Dice el texto; [onDone] se llama al acabar (no si se para antes). */
-    fun speak(text: String, onDone: (() -> Unit)? = null) {
+    /**
+     * Dice el texto; [onDone] se llama al acabar (no si se para antes). Con [queue], lo dice después de lo
+     * que esté diciendo (para ir diciendo una respuesta frase a frase mientras se escribe).
+     */
+    fun speak(text: String, onDone: (() -> Unit)? = null, queue: Boolean = false) {
         val clean = text.replace(Regex("[*_#`]"), "").trim()
         if (clean.isEmpty()) {
             onDone?.let { main.post(it) }
             return
         }
         val engine = tts
+        val waiting = pending
         when {
             engine == null -> {
                 pending = clean to onDone
                 tts = TextToSpeech(appContext, this)
             }
-            ready -> say(engine, clean, onDone)
+            ready -> say(engine, clean, onDone, queue)
+            queue && waiting != null -> pending = (waiting.first + " " + clean) to (onDone ?: waiting.second)
             else -> pending = clean to onDone
+        }
+    }
+
+    /** [onDone] cuando acabe todo lo que tiene por decir. */
+    fun afterQueue(onDone: () -> Unit) {
+        val engine = tts
+        val waiting = pending
+        when {
+            engine != null && ready -> {
+                val id = "monso-" + counter.incrementAndGet()
+                callbacks[id] = onDone
+                active += id
+                if (engine.playSilentUtterance(1, TextToSpeech.QUEUE_ADD, id) != TextToSpeech.SUCCESS) finished(id)
+            }
+            waiting != null -> pending = waiting.first to {
+                waiting.second?.invoke()
+                onDone()
+            }
+            else -> main.post(onDone)
         }
     }
 
@@ -80,30 +106,45 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
             override fun onError(utteranceId: String?, errorCode: Int) = finished(utteranceId)
 
             override fun onStop(utteranceId: String?, interrupted: Boolean) {
-                speaking = false
-                utteranceId?.let { callbacks.remove(it) }
-                runCatching { audio?.abandonAudioFocusRequest(focus) }
+                utteranceId?.let {
+                    callbacks.remove(it)
+                    active.remove(it)
+                }
+                if (active.isEmpty()) {
+                    speaking = false
+                    runCatching { audio?.abandonAudioFocusRequest(focus) }
+                }
             }
         })
         waiting?.let { say(engine, it.first, it.second) }
     }
 
     private fun finished(id: String?) {
-        speaking = false
-        runCatching { audio?.abandonAudioFocusRequest(focus) }
+        id?.let { active.remove(it) }
+        if (active.isEmpty()) {
+            speaking = false
+            runCatching { audio?.abandonAudioFocusRequest(focus) }
+        }
         id?.let { callbacks.remove(it) }?.let { main.post(it) }
     }
 
-    private fun say(engine: TextToSpeech, text: String, onDone: (() -> Unit)?) {
+    private fun say(engine: TextToSpeech, text: String, onDone: (() -> Unit)?, queue: Boolean = false) {
         val id = "monso-" + counter.incrementAndGet()
+        // Sin cola, lo que estuviera diciendo se corta (y su aviso de fin ya no llega).
+        if (!queue) {
+            active.clear()
+            callbacks.clear()
+        }
+        active += id
         if (onDone != null) callbacks[id] = onDone
         runCatching { audio?.requestAudioFocus(focus) }
-        val result = engine.speak(text.take(500), TextToSpeech.QUEUE_FLUSH, null, id)
+        val result = engine.speak(text.take(500), if (queue) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, null, id)
         if (result != TextToSpeech.SUCCESS) finished(id)
     }
 
     fun stop() {
         callbacks.clear()
+        active.clear()
         pending = null
         speaking = false
         runCatching { tts?.stop() }

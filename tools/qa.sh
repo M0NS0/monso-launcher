@@ -51,6 +51,23 @@ has_text() {
   return 1
 }
 
+# Escribe en el cuadro que tenga el foco ($1 con «%s» por espacios). El teclado del emulador pierde letras si
+# le llega una frase entera de golpe: se escribe palabra a palabra, con su espacio, y se espera a que esté entera.
+escribir() {
+  local palabra primera=1
+  for palabra in ${1//%s/ }; do
+    if [ $primera = 0 ]; then adb shell input keyevent 62; sleep 0.4; fi
+    adb shell input text "$palabra"
+    sleep 1.2
+    primera=0
+  done
+  local ultima="${1##*%s}"
+  for _ in 1 2 3; do
+    sleep 3
+    if has_text "${ultima}»"; then break; fi
+  done
+}
+
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -149,6 +166,36 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   sleep 3
   shot 12-inicio-final
 
+  # Manejar la app de delante con órdenes, sin IA (como Voice Access): en Ajustes, «toca Pantalla» entra en
+  # esa opción y «atrás» vuelve. Monso se abre encima, como con el botón de encendido.
+  adb shell am start -W -a android.settings.SETTINGS > /dev/null 2>&1
+  sleep 6
+  shot 12a-ajustes
+  orden="toca%spantalla"
+  dentro="Brillo\|Tema oscuro"
+  fuera="Red e Internet\|Conexiones\|Aplicaciones"
+  if has_text 'text="Display"'; then
+    orden="toca%sdisplay"
+    dentro="Brightness\|Dark theme"
+    fuera="Network\|Connected devices\|Apps"
+  fi
+  adb shell am start -W -n "$PKG/.assist.AssistActivity" > /dev/null 2>&1
+  sleep 5
+  escribir "$orden"
+  tap_text "Pedírselo a Monso"
+  sleep 6
+  shot 12b-orden-toca
+  if has_text "$dentro"; then echo "OK: «toca» entra en la opción de la app de delante"; else echo "FALLO: «toca» no ha entrado en la opción"; fi
+  adb shell am start -W -n "$PKG/.assist.AssistActivity" > /dev/null 2>&1
+  sleep 5
+  escribir "atras"
+  tap_text "Pedírselo a Monso"
+  sleep 5
+  shot 12c-orden-atras
+  if has_text "$fuera"; then echo "OK: «atrás» vuelve en la app de delante"; else echo "AVISO: «atrás» no ha vuelto a la lista de Ajustes"; fi
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+
   # «Oye Monso»: activarlo descarga el modelo de voz, lo prepara y arranca la escucha.
   adb shell input swipe 540 600 540 600 1200
   sleep 4
@@ -186,20 +233,7 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
   ask_monso() {  # $1 texto para «input text» (%s = espacio), $2 texto esperado en la respuesta, $3 nombre de la captura
     adb shell input swipe 540 1900 540 900 500
     sleep 5
-    # El teclado del emulador pierde letras si le llega una frase entera de golpe: se escribe palabra a
-    # palabra, con su espacio, y después se comprueba que la frase está entera.
-    local palabra primera=1
-    for palabra in ${1//%s/ }; do
-      if [ $primera = 0 ]; then adb shell input keyevent 62; sleep 0.4; fi
-      adb shell input text "$palabra"
-      sleep 1.2
-      primera=0
-    done
-    local ultima="${1##*%s}"
-    for _ in 1 2 3; do
-      sleep 3
-      if has_text "${ultima}»"; then break; fi
-    done
+    escribir "$1"
     tap_text "Pedírselo a Monso"
     local ok=no t0=$SECONDS
     # Los errores de antes siguen en la lista: solo cuenta uno nuevo.

@@ -124,9 +124,17 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
 
     /**
      * [thinking]: si no es null, piensa antes de responder (más lento, más acertado), con ese máximo de
-     * fichas para pensar (-1: sin máximo propio, solo el de [maxTokens], que lo incluye).
+     * fichas para pensar (-1: sin máximo propio, solo el de [maxTokens], que lo incluye). [onText] recibe el
+     * texto escrito hasta el momento cada vez que crece (desde el hilo del motor).
      */
-    suspend fun complete(system: String, messages: List<Message>, tools: List<Tool>, maxTokens: Int, thinking: Int? = null): Reply {
+    suspend fun complete(
+        system: String,
+        messages: List<Message>,
+        tools: List<Tool>,
+        maxTokens: Int,
+        thinking: Int? = null,
+        onText: ((String) -> Unit)? = null,
+    ): Reply {
         if (messages.isEmpty()) return Reply(emptyList(), null)
         idle?.cancel()
         try {
@@ -153,7 +161,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                         }
                         val pending = if (extend) messages.subList(known, messages.size) else listOf(messages.last())
                         try {
-                            val reply = send(chatNow, if (pending.size == 1) toLite(pending[0]) else LiteMessage.user(fold(pending)), maxTokens)
+                            val reply = send(chatNow, if (pending.size == 1) toLite(pending[0]) else LiteMessage.user(fold(pending)), maxTokens, onText)
                             chatNow.sent = messages + Message(Role.Assistant, reply.parts)
                             result = reply
                         } catch (failure: AiException) {
@@ -304,7 +312,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         )
     }
 
-    private suspend fun send(chat: Chat, message: LiteMessage, maxTokens: Int): Reply = suspendCancellableCoroutine { cont ->
+    private suspend fun send(chat: Chat, message: LiteMessage, maxTokens: Int, onText: ((String) -> Unit)?): Reply = suspendCancellableCoroutine { cont ->
         val text = StringBuilder()
         val calls = ArrayList<ToolCall>()
         val start = System.nanoTime()
@@ -319,8 +327,10 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                 object : MessageCallback {
                     override fun onMessage(message: LiteMessage) {
                         if (first == 0L) first = System.nanoTime()
+                        val before = text.length
                         message.contents.contents.forEach { if (it is Content.Text) text.append(it.text) }
                         calls += message.toolCalls
+                        if (onText != null && text.length > before && calls.isEmpty()) runCatching { onText(text.toString()) }
                     }
 
                     override fun onDone() {
@@ -514,7 +524,12 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         override val name = "Monso en el móvil"
         /** model «pensar:256» pide pensar antes de responder (lo usa el agente que maneja apps). */
         override suspend fun complete(system: String, messages: List<Message>, tools: List<Tool>, model: String, maxTokens: Int): Reply =
-            brain.complete(system, messages, tools, maxTokens, model.takeIf { it.startsWith(THINK) }?.removePrefix(THINK)?.toIntOrNull())
+            brain.complete(system, messages, tools, maxTokens, thinkingOf(model))
+
+        override suspend fun stream(system: String, messages: List<Message>, tools: List<Tool>, model: String, maxTokens: Int, onText: (String) -> Unit): Reply =
+            brain.complete(system, messages, tools, maxTokens, thinkingOf(model), onText)
+
+        private fun thinkingOf(model: String): Int? = model.takeIf { it.startsWith(THINK) }?.removePrefix(THINK)?.toIntOrNull()
         override suspend fun models(): List<String> = listOf(BrainModel.FILE_NAME)
     }
 

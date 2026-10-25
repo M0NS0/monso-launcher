@@ -46,6 +46,14 @@ class AiException(message: String) : Exception(message)
 interface AiProvider {
     val name: String
     suspend fun complete(system: String, messages: List<Message>, tools: List<Tool>, model: String, maxTokens: Int): Reply
+
+    /**
+     * Como [complete], pero pasa a [onText] todo el texto escrito hasta el momento según lo va escribiendo
+     * (para empezar a decirlo en voz alta antes de que acabe). Si el proveedor no sabe, lo da al final.
+     */
+    suspend fun stream(system: String, messages: List<Message>, tools: List<Tool>, model: String, maxTokens: Int, onText: (String) -> Unit): Reply =
+        complete(system, messages, tools, model, maxTokens)
+
     suspend fun models(): List<String>
 }
 

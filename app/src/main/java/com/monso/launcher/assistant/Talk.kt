@@ -67,6 +67,15 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     private var committed = ""
     private var lastVoiceAt = 0L
 
+    /** La petición cuya respuesta se espera (las respuestas a otras anteriores ya no se dicen). */
+    private var waitingFor = 0L
+    /** Aún se está atendiendo esa petición. */
+    private var inFlight = false
+    /** Ya ha empezado a decir la respuesta mientras el modelo la escribía. */
+    private var speakingAhead = false
+    /** Le has interrumpido mientras contestaba: lo que quede de esa respuesta ya no se dice. */
+    private var interrupted = false
+
     val busy: Boolean get() = stateFlow.value.phase != TalkPhase.Idle
 
     private val speaker get() = graph.assistant.speaker
@@ -87,7 +96,7 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         stateFlow.value = TalkState(phase = TalkPhase.Thinking, active = conversation, partial = clean, turns = 1)
         if (conversation) TalkService.start(app)
         refreshBubble()
-        graph.assistant.ask(clean, viaVoice = true)
+        startRun(clean)
     }
 
     fun stop() = main.post {
@@ -104,6 +113,11 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         }
         speaker.stop()
         stopInput()
+        // Si vuelves a pedir que escuche mientras contestaba, lo que quedaba de esa respuesta ya no se dice.
+        if (!continuing) {
+            interrupted = inFlight
+            speakingAhead = false
+        }
         val previous = stateFlow.value
         val conversation = graph.config.current.ai.conversation
         stateFlow.value = TalkState(
@@ -167,9 +181,41 @@ class Talk(private val app: Application, private val graph: AppGraph) {
             finish(farewellFor(text))
             return
         }
+        if (inFlight) {
+            // Le has interrumpido mientras aún acababa la respuesta anterior: se atiende en cuanto termine.
+            pending = text
+            stateFlow.value = s.copy(phase = TalkPhase.Thinking, partial = text, level = 0f, error = null)
+            refreshBubble()
+            return
+        }
         stateFlow.value = s.copy(phase = TalkPhase.Thinking, partial = text, level = 0f, turns = s.turns + 1, error = null)
         refreshBubble()
-        graph.assistant.ask(text, viaVoice = true)
+        startRun(text)
+    }
+
+    private fun startRun(text: String) {
+        interrupted = false
+        speakingAhead = false
+        inFlight = true
+        waitingFor = graph.assistant.ask(text, viaVoice = true)
+    }
+
+    /**
+     * Una frase de la respuesta que el modelo aún está escribiendo: se dice ya y lo siguiente se pone
+     * detrás, sin esperar a que acabe.
+     */
+    fun speakAhead(id: Long, sentence: String) = main.post {
+        if (id != waitingFor || !inFlight || interrupted) return@post
+        val s = stateFlow.value
+        if (s.phase != TalkPhase.Thinking && s.phase != TalkPhase.Speaking) return@post
+        val first = !speakingAhead
+        val said = if (first) sentence else "$spokenText $sentence"
+        speakingAhead = true
+        stateFlow.value = s.copy(phase = TalkPhase.Speaking, partial = said)
+        refreshBubble()
+        spokenText = said
+        spokenUntil = Long.MAX_VALUE
+        speaker.speak(sentence, queue = !first)
     }
 
     private fun missed(message: String, silent: Boolean) {
@@ -187,22 +233,40 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         if (!silent && graph.assistant.visibleUis == 0) openMonso(voice = true)
     }
 
-    /** El asistente ha terminado algo que se le pidió por voz: lo dice y, si toca, vuelve a escuchar. */
-    fun onAnswer(answer: String, ok: Boolean, speak: Boolean) = main.post {
+    /**
+     * El asistente ha terminado algo que se le pidió por voz: dice lo que falte de la respuesta ([ahead] es lo
+     * que ya ha dicho mientras se escribía) y, si toca, vuelve a escuchar.
+     */
+    fun onAnswer(id: Long, answer: String, ok: Boolean, speak: Boolean, ahead: String = "") = main.post {
+        // La respuesta a una petición anterior (o de una conversación ya terminada): ya no se dice.
+        if (id != waitingFor) return@post
+        inFlight = false
         val s = stateFlow.value
-        if (s.phase != TalkPhase.Thinking) {
-            if (speak) speaker.speak(answer)
+        if (s.phase == TalkPhase.Idle) return@post
+        if (interrupted) {
+            interrupted = false
+            speakingAhead = false
+            // Ya le estás hablando: sigue escuchando. Si ya le dijiste algo, se atiende ahora.
+            if (s.phase != TalkPhase.Listening) afterAnswer(ok)
             return@post
         }
-        val id = generation
-        if (speak && answer.isNotBlank()) {
-            stateFlow.value = s.copy(phase = TalkPhase.Speaking, partial = answer)
+        val gen = generation
+        val rest = (if (ahead.isNotEmpty() && answer.startsWith(ahead)) answer.substring(ahead.length) else answer).trim()
+        val talking = speakingAhead
+        val more = speak && rest.isNotBlank()
+        if (more) {
+            val said = if (talking) "$spokenText $rest" else rest
+            stateFlow.value = s.copy(phase = TalkPhase.Speaking, partial = said)
             refreshBubble()
-            spokenText = answer
+            spokenText = said
             spokenUntil = Long.MAX_VALUE
-            speaker.speak(answer) {
+            speaker.speak(rest, queue = talking)
+        }
+        if (talking || more) {
+            speaker.afterQueue {
                 spokenUntil = SystemClock.uptimeMillis() + ECHO_TAIL_MS
-                if (id == generation) afterAnswer(ok)
+                speakingAhead = false
+                if (gen == generation && stateFlow.value.phase == TalkPhase.Speaking) afterAnswer(ok)
             }
         } else {
             afterAnswer(ok)
@@ -212,6 +276,14 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     private fun afterAnswer(ok: Boolean) {
         val s = stateFlow.value
         if (s.phase == TalkPhase.Idle) return
+        // Lo que le dijiste mientras contestaba se atiende ya.
+        pending?.let { text ->
+            pending = null
+            stateFlow.update { it.copy(phase = TalkPhase.Listening) }
+            lastVoiceAt = SystemClock.uptimeMillis()
+            heard(text)
+            return
+        }
         val continuous = live != null || useLive()
         // Con la escucha continua, un error no corta la conversación: se puede volver a pedir.
         if (s.active && (ok || continuous)) {
@@ -276,6 +348,8 @@ class Talk(private val app: Application, private val graph: AppGraph) {
             // Le hablas mientras habla: se calla y te escucha.
             TalkPhase.Speaking -> if (words(text).size >= 2) {
                 speaker.stop()
+                interrupted = inFlight
+                speakingAhead = false
                 spokenUntil = SystemClock.uptimeMillis() + ECHO_TAIL_MS
                 stateFlow.update { it.copy(phase = TalkPhase.Listening, partial = text, level = 0f) }
                 refreshBubble()
@@ -297,6 +371,8 @@ class Talk(private val app: Application, private val graph: AppGraph) {
             TalkPhase.Listening -> heard(text)
             TalkPhase.Speaking -> {
                 speaker.stop()
+                interrupted = inFlight
+                speakingAhead = false
                 spokenUntil = SystemClock.uptimeMillis() + ECHO_TAIL_MS
                 stateFlow.update { it.copy(phase = TalkPhase.Listening) }
                 heard(text)
@@ -326,18 +402,24 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     private fun words(text: String): List<String> =
         LocalSearch.normalize(text).split(Regex("[^a-z0-9ñ]+")).filter { it.isNotEmpty() }
 
+    private var silenceCheck: Runnable? = null
+
     /** Tras un rato sin que le hables, la conversación termina sola. */
     private fun scheduleSilenceCheck() {
+        silenceCheck?.let { main.removeCallbacks(it) }
         val id = generation
-        main.postDelayed({
-            if (id != generation || live == null) return@postDelayed
+        val check = Runnable {
+            silenceCheck = null
+            if (id != generation || live == null) return@Runnable
             val s = stateFlow.value
             if (s.phase == TalkPhase.Listening && SystemClock.uptimeMillis() - lastVoiceAt > LIVE_SILENCE_MS) {
                 finish()
             } else if (s.phase != TalkPhase.Idle) {
                 scheduleSilenceCheck()
             }
-        }, 5_000L)
+        }
+        silenceCheck = check
+        main.postDelayed(check, 5_000L)
     }
 
     private fun finish(farewell: String? = null) {
@@ -347,8 +429,14 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         live = null
         pending = null
         committed = ""
+        waitingFor = 0L
+        inFlight = false
+        interrupted = false
+        speakingAhead = false
         early?.let { main.removeCallbacks(it) }
         early = null
+        silenceCheck?.let { main.removeCallbacks(it) }
+        silenceCheck = null
         stateFlow.value = TalkState()
         TalkService.stop(app)
         refreshBubble()

@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -97,6 +99,10 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     private val jobs = HashMap<Long, Job>()
     private val history = ArrayList<Message>()
     private var lastAsk = 0L
+    /** Las peticiones a la IA van de una en una (comparten la conversación con el modelo). */
+    private val turnLock = Mutex()
+    /** Lo que ya se ha dicho en voz alta de la respuesta de cada petición mientras se escribía. */
+    private val spokenAhead = HashMap<Long, String>()
 
     /** Cuántas pantallas de Monso hay abiertas (si no hay ninguna, el resultado llega como notificación). */
     @Volatile var visibleUis = 0
@@ -139,9 +145,10 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
 
     // ------------------------------------------------------------ peticiones
 
-    fun ask(text: String, viaVoice: Boolean) {
+    /** Atiende una petición; devuelve su número (0 si no había nada que atender). */
+    fun ask(text: String, viaVoice: Boolean): Long {
         val query = text.trim()
-        if (query.isEmpty()) return
+        if (query.isEmpty()) return 0L
         speaker.stop()
         val id = System.currentTimeMillis()
         runsState.update { (listOf(AssistantRun(id, query, RunStatus.Running, emptyList(), null, viaVoice)) + it).take(10) }
@@ -162,6 +169,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             }
         }
         jobs[id] = job
+        return id
     }
 
     fun stop(id: Long) {
@@ -222,7 +230,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             }
             return "Para eso necesito la IA. Elige «En el móvil» (gratis) o pon tu clave de Claude o Gemini en Personalizar › Monso. Mientras, entiendo cosas como «abre Spotify», «alarma a las 7:30», «llama a Laura» o «concentración 1 hora»."
         }
-        return runAi(id, query, provider, cfg)
+        return turnLock.withLock { runAi(id, query, provider, cfg) }
     }
 
     /**
@@ -332,9 +340,18 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         var nudged = false
         // Una sola orden (sin «y…», «luego»…): en cuanto está hecha, se contesta.
         val single = LocalIntents.simple(LocalSearch.normalize(query))
+        // En una conversación por voz, la respuesta se empieza a decir en cuanto está escrita la primera frase.
+        val aloud = speaksAloud(id)
         repeat(MAX_ROUNDS) { round ->
             val system = if (local) localSystem() else withContext(Dispatchers.IO) { systemPrompt() }
-            val reply = provider.complete(system, trimmedHistory(), allTools, fastModel(cfg), if (local) 320 else 1024)
+            val maxTokens = if (local) 320 else 1024
+            val stream = if (aloud) SentenceStream { sentence -> graph.talk.speakAhead(id, sentence) } else null
+            // Lo que va escribiendo se ve ya en Monso (y se va diciendo, si es por voz).
+            val reply = provider.stream(system, trimmedHistory(), allTools, fastModel(cfg), maxTokens) { text ->
+                stream?.update(text)
+                showDraft(id, text)
+            }
+            if (stream != null) spokenAhead[id] = stream.spoken.trim()
             if (waking && round == 0) endStep(id, true)
             history += Message(Role.Assistant, reply.parts)
             val calls = reply.calls
@@ -526,6 +543,13 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         if (graph.talk.busy) graph.talk.refreshBubble()
     }
 
+    /** La respuesta a medio escribir, mientras el modelo sigue (no si es una llamada escrita como texto). */
+    private fun showDraft(id: Long, text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty() || DRAFT_HIDDEN.containsMatchIn(clean)) return
+        updateRun(id) { if (it.status == RunStatus.Running) it.copy(answer = clean) else it }
+    }
+
     private fun endStep(id: Long, ok: Boolean) = updateRun(id) { run ->
         val steps = run.steps.toMutableList()
         val index = steps.indexOfLast { it.state == StepState.Doing }
@@ -533,7 +557,15 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         run.copy(steps = steps)
     }
 
+    /** Si la respuesta a esta petición se va a decir en voz alta dentro de una conversación. */
+    private fun speaksAloud(id: Long): Boolean {
+        val voice = runsState.value.firstOrNull { it.id == id }?.viaVoice == true
+        val speakCfg = graph.config.current.ai.speak
+        return voice && (speakCfg == "always" || speakCfg == "voice")
+    }
+
     private fun finish(id: Long, status: RunStatus, answer: String) {
+        val ahead = spokenAhead.remove(id).orEmpty()
         var voice = false
         updateRun(id) { run ->
             voice = run.viaVoice
@@ -548,7 +580,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         if (status == RunStatus.Stopped) {
             if (voice) graph.talk.stop()
         } else if (voice) {
-            graph.talk.onAnswer(answer, ok = status == RunStatus.Done, speak = speak)
+            graph.talk.onAnswer(id, answer, ok = status == RunStatus.Done, speak = speak, ahead = ahead)
         } else if (speak) {
             speaker.speak(answer)
         }
@@ -617,6 +649,8 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     }
 
     private companion object {
+        private val DRAFT_HIDDEN = Regex("[{}]|<\\||\\|>|```")
+
         /** Botones de pago, que Monso nunca toca. */
         val PAYMENT = Regex(
             "\\b(pagar|pago|comprar|compra ahora|confirmar (el )?pedido|realizar (el )?pedido|tramitar (el )?pedido|finalizar (la )?compra|" +

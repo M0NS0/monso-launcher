@@ -511,7 +511,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // ---------- asistente y bienestar ----------
 
-    fun ask(text: String, viaVoice: Boolean) = graph.assistant.ask(text, viaVoice)
+    fun ask(text: String, viaVoice: Boolean) {
+        graph.assistant.ask(text, viaVoice)
+    }
 
     fun onNotificationsShown(items: List<NotifItem>) = graph.assistant.refreshSummary(items)
 
