@@ -70,6 +70,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Monso">
 
+        <!-- Para compartir el diagnóstico (Personalizar › Monso) con la app que elija el usuario -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/archivos" />
+        </provider>
+
         <!-- El cerebro del móvil (LiteRT-LM) usa la GPU con OpenCL si el móvil la tiene -->
         <uses-native-library
             android:name="libOpenCL.so"

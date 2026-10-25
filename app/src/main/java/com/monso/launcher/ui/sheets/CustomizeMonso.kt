@@ -283,6 +283,16 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
         }
         Row(Modifier.padding(top = 8.dp)) { Pill("Proteger otra app", glyph = "lock", onClick = onPickProtected) }
     }
+
+    Section("Diagnóstico") {
+        T(
+            "Si algo no va bien (la GPU, la voz…), comparte este informe para que se pueda ver qué pasa: la versión, el móvil, cómo va el cerebro y el registro de Monso. No lleva tus claves ni tus mensajes.",
+            size = 13.sp,
+            color = c.muted,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        Row { Pill("Compartir el diagnóstico") { vm.shareDiagnostics() } }
+    }
 }
 
 /** El cerebro del móvil: descarga, estado y borrado. */
@@ -291,6 +301,8 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
     val c = LocalMonso.current
     val file by vm.brain.model.states.collectAsStateWithLifecycle()
     val status by vm.brain.statuses.collectAsStateWithLifecycle()
+    // Por qué no va con la GPU (se vuelve a mirar cada vez que cambia el estado).
+    val gpuProblem = remember(status) { vm.brain.gpuProblem() }
     Spacer(Modifier.height(12.dp))
     T(
         "Gemma 4 de Google (libre y gratis) funcionando en tu POCO, con su GPU. Lo que le dices no sale del móvil y funciona sin conexión. Ocupa 2,6 GB.",
@@ -307,7 +319,7 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
             BrainStatus.Off -> "Listo. Se carga al abrir Monso y se queda en la memoria media hora sin usarlo."
             BrainStatus.Loading -> "Cargándolo en la memoria…"
             is BrainStatus.Ready ->
-                (if (st.gpu) "Cargado y pensando con la GPU." else "Cargado con el procesador (la GPU no ha podido), así que irá más lento.") +
+                (if (st.gpu) "Cargado y pensando con la GPU." else "Cargado con el procesador, así que irá más lento." + (gpuProblem?.let { " La GPU no ha podido: $it." } ?: "")) +
                     (st.info?.let { " La última vez $it." } ?: "")
             is BrainStatus.Failed -> st.message
         }
@@ -319,6 +331,9 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
             is BrainFile.Waiting, is BrainFile.Downloading -> Pill("Cancelar la descarga") { vm.cancelBrainDownload() }
             BrainFile.Ready -> {
                 if (status == BrainStatus.Off) Pill("Cargarlo ahora", accent = true) { vm.assistant.prepareBrain() }
+                if (gpuProblem != null || (status as? BrainStatus.Ready)?.gpu == false) {
+                    Pill("Probar con la GPU", accent = true) { vm.retryBrainGpu() }
+                }
                 Pill("Borrar el cerebro") { vm.deleteBrain() }
             }
             is BrainFile.Checking -> Unit

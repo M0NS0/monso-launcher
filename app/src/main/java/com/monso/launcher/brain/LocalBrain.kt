@@ -171,7 +171,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                             when {
                                 attempt >= 4 -> throw failure
                                 speculativeOn -> {
-                                    markSpeculativeFailed()
+                                    markSpeculativeFailed("falló al pensar (${failure.message})")
                                     closeAll()
                                 }
                                 constrained -> {
@@ -179,7 +179,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                                     chats.keys.toList().forEach { closeChat(it) }
                                 }
                                 onGpu -> {
-                                    markGpuFailed()
+                                    markGpuFailed("falló al pensar (${failure.message})")
                                     closeAll()
                                 }
                                 else -> throw failure
@@ -217,11 +217,17 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         if (!model.isReady()) throw AiException("El cerebro del móvil no está descargado: descárgalo en Personalizar › Monso.")
         status.value = BrainStatus.Loading
         model.cacheDir.mkdirs()
-        // Si la última vez el móvil se cerró mientras cargaba con la GPU, esta vez se quita la decodificación
-        // especulativa (si la llevaba) o, si no, se usa el procesador.
+        // Si la última vez Monso se cerró mientras cargaba con la GPU, esta vez se quita la decodificación
+        // especulativa (si la llevaba); si ya iba sin ella, a la segunda vez se usa el procesador (una sola vez
+        // puede ser que Android lo cerrara por otra cosa, como al quedarse sin memoria).
         when (prefs.getInt(KEY_GPU_LOADING_MODE, 0)) {
-            LOADING_SPECULATIVE -> markSpeculativeFailed()
-            LOADING_PLAIN -> markGpuFailed()
+            LOADING_SPECULATIVE -> markSpeculativeFailed("Monso se cerró mientras lo cargaba así")
+            LOADING_PLAIN -> {
+                val deaths = prefs.getInt(KEY_GPU_DEATHS, 0) + 1
+                Log.w(TAG, "Monso se cerró mientras cargaba el modelo en la GPU ($deaths veces)")
+                prefs.edit().putInt(KEY_GPU_DEATHS, deaths).commit()
+                if (deaths >= 2) markGpuFailed("Monso se cerró $deaths veces mientras cargaba el modelo en la GPU")
+            }
         }
         prefs.edit().putInt(KEY_GPU_LOADING_MODE, 0).commit()
         // La decodificación especulativa (varias palabras de una vez) solo con la GPU, donde se recomienda.
@@ -239,10 +245,11 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                     created = create(Backend.GPU(), spec)
                     gpu = true
                     withSpeculative = spec
+                    prefs.edit().putInt(KEY_GPU_DEATHS, 0).commit()
                     break
                 } catch (e: Throwable) {
                     Log.w(TAG, "La GPU no ha podido con el modelo (especulativa=$spec)", e)
-                    if (spec) markSpeculativeFailed() else markGpuFailed()
+                    if (spec) markSpeculativeFailed(describe(e)) else markGpuFailed(describe(e))
                 } finally {
                     prefs.edit().putInt(KEY_GPU_LOADING_MODE, 0).commit()
                 }
@@ -250,7 +257,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         }
         if (created == null) {
             created = try {
-                create(Backend.CPU(threadCount = CPU_THREADS), false)
+                create(Backend.CPU(threadCount = cpuThreads()), false)
             } catch (e: Throwable) {
                 status.value = BrainStatus.Failed("No se ha podido cargar: ${e.message ?: e.javaClass.simpleName}")
                 throw AiException("El cerebro del móvil no ha podido arrancar: ${e.message ?: e.javaClass.simpleName}")
@@ -263,18 +270,52 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         return created!!
     }
 
-    /** La GPU falló con esta versión de Monso: se usa el procesador hasta la siguiente versión. */
+    /** La GPU falló con esta versión de Monso: se usa el procesador hasta la siguiente versión (o hasta reintentarlo). */
     private fun gpuFailed(): Boolean = prefs.getInt(KEY_GPU_FAILED_AT, -1) == BuildConfig.VERSION_CODE
 
-    private fun markGpuFailed() {
-        prefs.edit().putInt(KEY_GPU_FAILED_AT, BuildConfig.VERSION_CODE).commit()
+    private fun markGpuFailed(reason: String) {
+        Log.w(TAG, "GPU apagada en esta versión: $reason")
+        prefs.edit().putInt(KEY_GPU_FAILED_AT, BuildConfig.VERSION_CODE).putString(KEY_GPU_ERROR, reason.take(400)).commit()
     }
 
     /** La decodificación especulativa dio problemas con esta versión: se apaga hasta la siguiente. */
     private fun speculativeFailed(): Boolean = prefs.getInt(KEY_SPECULATIVE_FAILED_AT, -1) == BuildConfig.VERSION_CODE
 
-    private fun markSpeculativeFailed() {
-        prefs.edit().putInt(KEY_SPECULATIVE_FAILED_AT, BuildConfig.VERSION_CODE).commit()
+    private fun markSpeculativeFailed(reason: String) {
+        Log.w(TAG, "Decodificación especulativa apagada en esta versión: $reason")
+        prefs.edit().putInt(KEY_SPECULATIVE_FAILED_AT, BuildConfig.VERSION_CODE).putString(KEY_SPECULATIVE_ERROR, reason.take(400)).commit()
+    }
+
+    /** Por qué no va con la GPU en esta versión (null si no ha fallado), para enseñarlo en los ajustes. */
+    fun gpuProblem(): String? = if (gpuFailed()) prefs.getString(KEY_GPU_ERROR, null) ?: "no ha arrancado" else null
+
+    /** Lo que ha fallado con la GPU y la decodificación especulativa, para el diagnóstico. */
+    fun gpuReport(): String = buildString {
+        append("GPU: ").append(if (gpuFailed()) "apagada (" + (prefs.getString(KEY_GPU_ERROR, null) ?: "sin motivo") + ")" else "sin fallos")
+        append("; especulativa: ").append(if (speculativeFailed()) "apagada (" + (prefs.getString(KEY_SPECULATIVE_ERROR, null) ?: "sin motivo") + ")" else "sin fallos")
+        append("; cierres cargando: ").append(prefs.getInt(KEY_GPU_DEATHS, 0))
+        val now = when {
+            engine == null -> "descargado"
+            onGpu && speculativeOn -> "GPU con especulativa"
+            onGpu -> "GPU"
+            else -> "procesador (${cpuThreads()} hilos)"
+        }
+        append("; ahora: ").append(now)
+    }
+
+    /** Vuelve a probar con la GPU (y la decodificación especulativa): olvida los fallos y descarga el motor. */
+    fun retryGpu() {
+        prefs.edit()
+            .remove(KEY_GPU_FAILED_AT).remove(KEY_GPU_ERROR)
+            .remove(KEY_SPECULATIVE_FAILED_AT).remove(KEY_SPECULATIVE_ERROR)
+            .putInt(KEY_GPU_DEATHS, 0)
+            .commit()
+        release()
+    }
+
+    private fun describe(e: Throwable): String {
+        val text = e.message.orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.take(4).joinToString(" · ")
+        return (e.javaClass.simpleName + if (text.isNotEmpty()) ": $text" else "").take(400)
     }
 
     private fun isEmulator(): Boolean =
@@ -539,7 +580,11 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         private const val MAX_OUTPUT = 640
         private const val KEEP_MESSAGES = 12
         private const val MAX_CHATS = 2
-        private const val CPU_THREADS = 4
+        /**
+         * Hilos para pensar con el procesador: todos los núcleos menos dos (para que el móvil siga fluido), entre 4 y
+         * 6. El Dimensity 8400 del POCO tiene 8 núcleos grandes: leer las instrucciones va bastante más rápido con 6.
+         */
+        fun cpuThreads(): Int = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(4, 6)
         /** Se queda cargado (con las instrucciones ya leídas) media hora sin uso, para responder al momento. */
         private const val IDLE_MS = 30 * 60_000L
         private const val KEY_GPU_LOADING_MODE = "gpu_loading_mode"
@@ -547,6 +592,9 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
         private const val LOADING_PLAIN = 2
         private const val KEY_GPU_FAILED_AT = "gpu_failed_at"
         private const val KEY_SPECULATIVE_FAILED_AT = "speculative_failed_at"
+        private const val KEY_GPU_ERROR = "gpu_error"
+        private const val KEY_SPECULATIVE_ERROR = "speculative_error"
+        private const val KEY_GPU_DEATHS = "gpu_deaths"
 
         fun isLocal(provider: AiProvider?): Boolean = provider is Provider
 

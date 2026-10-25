@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Archivos que Monso puede compartir con otras apps (el diagnóstico). -->
+<paths>
+    <cache-path name="diagnostico" path="diagnostico/" />
+</paths>

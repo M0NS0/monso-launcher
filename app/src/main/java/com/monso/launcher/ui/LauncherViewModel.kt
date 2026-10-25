@@ -181,6 +181,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun cancelBrainDownload() = graph.brain.model.cancel()
 
+    /** Olvida que la GPU falló y vuelve a cargar el cerebro con ella. */
+    fun retryBrainGpu() {
+        graph.brain.retryGpu()
+        graph.assistant.prepareBrain()
+    }
+
+    /** Prepara el informe de diagnóstico y abre «Compartir». */
+    fun shareDiagnostics() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) { runCatching { com.monso.launcher.system.Diagnostics.build(app, graph) }.getOrNull() } ?: return@launch
+            runCatching { com.monso.launcher.system.Diagnostics.share(app, file) }
+        }
+    }
+
     fun deleteBrain() {
         graph.brain.release()
         graph.brain.model.delete()

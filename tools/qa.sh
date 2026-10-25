@@ -143,6 +143,22 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   tap_text "Monso"
   sleep 3
   shot 08-ajustes-monso
+  # Al final de la pestaña: compartir el diagnóstico abre «Compartir» con el informe.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if has_text "Compartir el diagnóstico"; then break; fi
+    adb shell input swipe 540 1900 540 900 1500
+    sleep 2
+  done
+  tap_text "Compartir el diagnóstico"
+  sleep 6
+  shot 08b-diagnostico
+  if adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | grep -qi "chooser\|intentresolver\|resolver"; then
+    echo "OK: el diagnóstico se puede compartir"
+  else
+    echo "FALLO: compartir el diagnóstico no abre «Compartir» ($(adb shell dumpsys activity activities | grep -m1 topResumedActivity))"
+  fi
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
   tap_text "Bienestar"
   sleep 4
   shot 09-bienestar
