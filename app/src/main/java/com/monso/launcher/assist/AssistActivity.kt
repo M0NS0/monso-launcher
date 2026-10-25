@@ -139,6 +139,16 @@ class AssistActivity : ComponentActivity(), LauncherHost {
         vm.onResume()
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as MonsoApp).graph.assistant.overApp = true
+    }
+
+    override fun onStop() {
+        (application as MonsoApp).graph.assistant.overApp = false
+        super.onStop()
+    }
+
     override fun requestHomeRole() {
         SystemActions.openHomeSettings(this)
     }

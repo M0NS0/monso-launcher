@@ -110,6 +110,9 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     /** Si hay alguna petición en marcha. */
     val working: Boolean get() = jobs.isNotEmpty()
 
+    /** Monso está abierto encima de otra app (no en su pantalla de inicio). */
+    @Volatile var overApp = false
+
     // ------------------------------------------------------------ proveedor de IA
 
     fun provider(cfg: AiConfig = graph.config.current.ai): AiProvider? = when (cfg.provider) {
@@ -135,11 +138,28 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         graph.brain.prepare(localSystem(), availableTools())
     }
 
-    /** Cierra el panel de Monso para que una acción vea (o use) la app de debajo. */
+    /**
+     * Cierra el panel de Monso para que una acción vea (o use) la app de debajo. Espera a que se haya ido de verdad:
+     * en un móvil ocupado, la animación de cerrar tarda más y, si no, se leería la pantalla del propio Monso.
+     */
     suspend fun closeUi() {
         if (visibleUis == 0) return
+        val wasOverApp = overApp
         eventsFlow.tryEmit(AssistantEvent.CloseUi)
-        delay(550)
+        delay(300)
+        var waited = 300
+        while (visibleUis > 0 && waited < 2_000) {
+            delay(100)
+            waited += 100
+        }
+        delay(250)
+        // Encima de otra app: hasta que esa app vuelve a ser la de delante (encima del inicio de Monso no hay que esperar).
+        if (!wasOverApp) return
+        repeat(10) {
+            val front = runCatching { MonsoAccessibility.instance?.rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            if (front == null || front != context.packageName) return
+            delay(100)
+        }
     }
 
     /** Las herramientas que se pueden usar ahora (algunas necesitan el servicio de accesibilidad). */
@@ -430,8 +450,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         if (task.isBlank()) return ToolOutput("Falta describir la tarea.", true)
         val service = MonsoAccessibility.instance
             ?: return ToolOutput("Para usar otras apps necesito el servicio de accesibilidad de Monso; el usuario puede activarlo en Personalizar › Monso.", true)
-        eventsFlow.tryEmit(AssistantEvent.CloseUi)
-        delay(450)
+        closeUi()
         service.showAgent("Monso · empezando") { stop(id) }
         val outcome = graph.agent.run(task, provider, agentModel(cfg), cfg.screenshots) { step ->
             addStep(id, step)
