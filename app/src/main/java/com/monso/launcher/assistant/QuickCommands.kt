@@ -187,7 +187,9 @@ object QuickCommands {
         val tokens = original.split(Regex("\\s+"))
         if (tokens.size < words.size) return null
         val candidate = tokens.takeLast(words.size)
-        val normal = candidate.joinToString(" ") { com.monso.launcher.search.LocalSearch.normalize(it).replace(Regex("[^a-z0-9ñ%-]"), "") }
+        val normal = candidate.joinToString(" ") {
+            com.monso.launcher.search.LocalSearch.normalize(it).replace(Regex("[^a-z0-9ñ%:.-]"), "").replace(Regex("[:.](?!\\d)|(?<!\\d)[:.]"), "")
+        }
         return if (normal == words.joinToString(" ")) candidate.joinToString(" ").trim(',', ';', ':') else null
     }
 }

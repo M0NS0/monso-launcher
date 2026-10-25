@@ -147,7 +147,8 @@ object LocalIntents {
     fun clean(raw: String): String = cleanNormalized(LocalSearch.normalize(raw).trimEnd('.', '!', '?'))
 
     private fun cleanNormalized(said: String): String {
-        var q = said.replace(Regex("[,;:¡!¿?.]"), " ").replace(Regex("\\s+"), " ").trim().replace(Regex("\\s+por favor$"), "")
+        // Los dos puntos y el punto entre cifras se quedan («a las 7:30», «3.5»): el reconocedor de voz escribe así las horas.
+        var q = said.replace(Regex("[,;¡!¿?]|[:.](?!\\d)|(?<!\\d)[:.]"), " ").replace(Regex("\\s+"), " ").trim().replace(Regex("\\s+por favor$"), "")
         while (true) {
             val next = q.replace(Regex("^(ahora|oye|vale|venga|bueno|pues|y|monso|por favor)\\s+"), "")
             if (next == q) break

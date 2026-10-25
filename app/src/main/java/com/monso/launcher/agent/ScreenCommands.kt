@@ -57,7 +57,9 @@ object ScreenCommands {
         val tokens = raw.trim().split(Regex("\\s+")).dropLast(dropLastWords)
         if (words.isEmpty() || tokens.size < words.size) return null
         val candidate = tokens.takeLast(words.size)
-        val normal = candidate.joinToString(" ") { LocalSearch.normalize(it).replace(Regex("[^a-z0-9ñ%-]"), "") }
+        val normal = candidate.joinToString(" ") {
+            LocalSearch.normalize(it).replace(Regex("[^a-z0-9ñ%:.-]"), "").replace(Regex("[:.](?!\\d)|(?<!\\d)[:.]"), "")
+        }
         return if (normal == words.joinToString(" ")) candidate.joinToString(" ").trim(',', ';', ':') else null
     }
 

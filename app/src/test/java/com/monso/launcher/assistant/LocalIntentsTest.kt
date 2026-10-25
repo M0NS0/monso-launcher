@@ -56,6 +56,18 @@ class LocalIntentsTest {
         assertEquals("poner_alarma", m.call!!.name)
     }
 
+    /** El reconocedor de voz escribe las horas con cifras («a las 7:30»): no puede quedarse en las 7:00. */
+    @Test
+    fun horasConCifras() {
+        for ((frase, hora) in listOf("Pon una alarma a las 7:30." to (7 to 30), "despiértame a las 19:45" to (19 to 45), "alarma a las 6:05" to (6 to 5))) {
+            val m = match(frase)!!
+            assertEquals(frase, "poner_alarma", m.call!!.name)
+            assertEquals(frase, hora.first.toString(), JsonObjectArgs(m)["hora"].toString())
+            assertEquals(frase, hora.second.toString(), JsonObjectArgs(m)["minutos"].toString())
+        }
+        assertEquals("pon una alarma a las 7:30", LocalIntents.clean("Vale, pon una alarma a las 7:30."))
+    }
+
     private fun JsonObjectArgs(m: LocalIntents.Match) = m.call!!.args
 
     @Test
