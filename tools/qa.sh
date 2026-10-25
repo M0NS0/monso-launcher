@@ -335,6 +335,9 @@ if [ "${QA_PARTE:-base}" = "voz" ]; then
     paplay --device=microfono "${QA_FRASES:-/tmp/frases}/$1.wav" || echo "AVISO: no se ha podido reproducir $1"
   }
   hablando() { adb shell dumpsys activity services "$PKG" | grep -q "TalkService"; }
+  # La pantalla de delante sin uiautomator (que mientras lee la pantalla desconecta los servicios de accesibilidad,
+  # y Monso los necesita para tocar).
+  delante() { adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | sed 's/.* u0 //; s/ .*//'; }
   # Monso hablando (como con el botón de encendido): empieza la conversación con la escucha continua.
   adb shell am start -W -a android.intent.action.ASSIST -n "$PKG/.assist.AssistActivity"
   sleep 8
@@ -347,19 +350,26 @@ if [ "${QA_PARTE:-base}" = "voz" ]; then
   if has_text "puesta a las 7:30"; then echo "OK: por voz, alarma a las 7:30"; else echo "FALLO: por voz no ha puesto la alarma"; fi
   # Sin tocar nada: sigue escuchando tras contestar.
   sleep 4
+  sleep 3
   decir ajustes
   sleep 10
   shot 32-voz-ajustes
-  if has_text "Search settings\|Buscar en Ajustes\|Buscar ajustes"; then echo "OK: por voz, abre Ajustes (sigue escuchando tras contestar)"; else echo "FALLO: por voz no ha abierto Ajustes"; fi
+  ajustes=$(delante)
+  echo "delante: $ajustes"
+  if echo "$ajustes" | grep -qi "settings"; then echo "OK: por voz, abre Ajustes (sigue escuchando tras contestar)"; else echo "FALLO: por voz no ha abierto Ajustes"; fi
   # Ya con Monso en la burbuja, encima de Ajustes: manejar la app con la voz.
   decir google
   sleep 10
   shot 33-voz-toca
-  if ! has_text "Search settings\|Buscar en Ajustes\|Buscar ajustes" && has_text "Google"; then echo "OK: por voz, «toca Google» entra en la opción"; else echo "FALLO: por voz, «toca Google» no ha entrado"; fi
+  dentro=$(delante)
+  echo "delante: $dentro"
+  if [ -n "$dentro" ] && [ "$dentro" != "$ajustes" ]; then echo "OK: por voz, «toca Google» entra en la opción"; else echo "FALLO: por voz, «toca Google» no ha entrado"; fi
   decir atras
   sleep 8
   shot 34-voz-atras
-  if has_text "Search settings\|Buscar en Ajustes\|Buscar ajustes"; then echo "OK: por voz, «atrás» vuelve"; else echo "AVISO: por voz, «atrás» no ha vuelto a Ajustes"; fi
+  vuelta=$(delante)
+  echo "delante: $vuelta"
+  if [ "$vuelta" = "$ajustes" ]; then echo "OK: por voz, «atrás» vuelve"; else echo "AVISO: por voz, «atrás» no ha vuelto a Ajustes"; fi
   if hablando; then
     decir gracias
     sleep 8

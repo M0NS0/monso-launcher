@@ -432,14 +432,17 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
      * (necesita el servicio de accesibilidad; si no, el Reloj se queda a la vista).
      */
     private suspend fun leaveClock() {
-        val service = MonsoAccessibility.instance ?: return
+        if (MonsoAccessibility.instance == null) return
+        // El servicio se pide cada vez: Android puede reconectarlo mientras tanto (y el de antes ya no ve nada).
         fun clockInFront(): Boolean {
+            val service = MonsoAccessibility.instance ?: return false
             val root = runCatching { service.rootInActiveWindow?.packageName?.toString() }.getOrNull()
             return (root ?: MonsoAccessibility.foreground.value.orEmpty()).contains("clock")
         }
-        // Tarda un poco en salir (y antes pasan sus pantallas de paso): se espera a verlo y a que se asiente.
+        // Tarda un poco en salir (y antes pasan sus pantallas de paso; la primera vez, más): se espera a verlo y a
+        // que se asiente.
         var seen = false
-        for (i in 0 until 40) {
+        for (i in 0 until 60) {
             kotlinx.coroutines.delay(250)
             if (clockInFront()) {
                 seen = true
@@ -451,7 +454,7 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
             kotlinx.coroutines.delay(900)
             if (!clockInFront()) return
             android.util.Log.i("MonsoHerramientas", "Cierro el Reloj tras quitar la alarma")
-            service.goBack()
+            MonsoAccessibility.instance?.goBack()
         }
     }
 
