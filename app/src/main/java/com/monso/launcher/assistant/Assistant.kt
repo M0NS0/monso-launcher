@@ -228,9 +228,11 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         }
         // Órdenes para la app de delante («toca Ajustes», «escribe hola», «envía», «baja», «atrás»): al momento,
         // sin modelo, como Voice Access.
-        MonsoAccessibility.instance?.let { service ->
-            val said = LocalIntents.clean(query)
-            ScreenCommands.parse(said, query)?.let { command ->
+        val said = LocalIntents.clean(query)
+        ScreenCommands.parse(said, query)?.let { command ->
+            // Si Android está reconectando el servicio de accesibilidad justo ahora, se le espera un momento.
+            val service = MonsoAccessibility.instance ?: awaitAccessibility()
+            if (service != null) {
                 // «Entra en el chat de Laura y dile que…» son varias cosas: las hace el modelo. Salvo que lo nombrado esté
                 // tal cual en la pantalla («toca Privacidad y seguridad»).
                 val plain = command !is ScreenCommands.Command.Tap || LocalIntents.simple(said) || onScreen(service, command.target)
@@ -267,6 +269,16 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         // «Pon algo de…» puede seguir con el nombre de un artista.
         if (call.name == "musica" && call.args.argString("accion") == "buscar") return false
         return call.name in INSTANT
+    }
+
+    /** El servicio de accesibilidad, si está activado y vuelve en un par de segundos (Android a veces lo reconecta). */
+    private suspend fun awaitAccessibility(): MonsoAccessibility? {
+        if (!MonsoAccessibility.isEnabled(context)) return null
+        repeat(25) {
+            delay(100)
+            MonsoAccessibility.instance?.let { return it }
+        }
+        return null
     }
 
     /** Si en la app de delante hay algo que se llama tal cual [target] (o empieza así). */
