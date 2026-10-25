@@ -5,6 +5,11 @@ on:
   push:
     branches: ['claude/qa']
   workflow_dispatch:
+    inputs:
+      partes:
+        description: 'Partes a probar, en JSON (por ejemplo ["voz"])'
+        required: false
+        default: '["base","cerebro","voz"]'
 
 # Tres máquinas a la vez: «base» (pantallas y «Oye Monso», informe en qa-out), «cerebro» (el cerebro
 # del móvil con el modelo copiado al emulador, informe en qa-cerebro-out) y «voz» (una conversación hablada
@@ -19,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [base, cerebro, voz]
+        parte: ${{ fromJSON(github.event.inputs.partes || '["base","cerebro","voz"]') }}
     env:
       QA_PARTE: ${{ matrix.parte }}
       QA_RAMA: ${{ matrix.parte == 'base' && 'qa-out' || matrix.parte == 'cerebro' && 'qa-cerebro-out' || 'qa-voz-out' }}
