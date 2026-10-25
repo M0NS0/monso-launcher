@@ -166,14 +166,20 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
     adb shell input swipe 540 1900 540 900 1500
     sleep 2
   done
-  # La lista sigue moviéndose un rato en el emulador: si el toque no acierta, se vuelve a buscar y tocar.
+  # Al final de la lista, el estiramiento del final (con las animaciones quitadas) deja el botón algo más arriba de
+  # donde dice uiautomator: si el toque no acierta, se prueba un poco más arriba.
   compartido=no
-  for _ in 1 2 3; do
-    sleep 3
-    tap_text "Compartir el diagnóstico"
-    sleep 6
-    if adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | grep -qi "chooser\|intentresolver\|resolver"; then compartido=si; break; fi
-  done
+  sleep 3
+  xy=$(find_text "Compartir el diagnóstico")
+  if [ -n "$xy" ]; then
+    x=${xy% *}; y=${xy#* }
+    for dy in 0 -100 -60 -140; do
+      adb shell input tap "$x" $((y + dy))
+      echo "toque diagnóstico -> $x $((y + dy))"
+      sleep 6
+      if adb shell dumpsys activity activities | grep -m1 "topResumedActivity" | grep -qi "chooser\|intentresolver\|resolver"; then compartido=si; break; fi
+    done
+  fi
   shot 08b-diagnostico
   if [ "$compartido" = si ]; then
     echo "OK: el diagnóstico se puede compartir"
