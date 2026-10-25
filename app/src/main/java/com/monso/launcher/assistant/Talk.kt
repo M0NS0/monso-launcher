@@ -178,6 +178,7 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         early = null
         // Si ya se hizo antes de acabar de oírlo (o se paró), lo que llegue después no cuenta.
         if (stateFlow.value.phase != TalkPhase.Listening) return
+        android.util.Log.i("MonsoEscucha", "Atiendo lo oído (${text.length} letras, en curso: $inFlight)")
         input = null
         val s = stateFlow.value
         if (s.turns > 0 && isGoodbye(text)) {
@@ -363,7 +364,10 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     }
 
     private fun liveSegment(text: String) {
-        if (isEcho(text)) return
+        if (isEcho(text)) {
+            android.util.Log.i("MonsoEscucha", "Frase descartada: es su propia voz")
+            return
+        }
         lastVoiceAt = SystemClock.uptimeMillis()
         val normal = LocalSearch.normalize(text).trim()
         if (committed.isNotEmpty()) {

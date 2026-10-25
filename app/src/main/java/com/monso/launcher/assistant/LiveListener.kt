@@ -62,6 +62,8 @@ class LiveListener(
     private var quickFailures = 0
     /** Cuánta voz clara ha habido desde el último resultado (si sube mucho sin resultados, el reconocedor no nos oye). */
     @Volatile private var loudMs = 0
+    /** El nivel más alto oído desde la última comprobación (para el registro). */
+    @Volatile private var peakDb = -120.0
 
     /** Arranca el micrófono y el reconocedor. false si no se puede (sin permiso o micrófono ocupado). */
     fun start(): Boolean {
@@ -81,6 +83,9 @@ class LiveListener(
      */
     private fun checkDeaf() {
         if (!running) return
+        val peak = peakDb
+        peakDb = -120.0
+        if (peak > -50) Log.i(TAG, "Nivel máximo %.0f dB; voz sin entender: %d ms".format(peak, loudMs))
         if (loudMs >= DEAF_LOUD_MS) {
             if (onDevice) {
                 Log.i(TAG, "El reconocedor del móvil no oye el audio que le pasamos; pruebo el normal")
@@ -168,6 +173,7 @@ class LiveListener(
                 val db = 20 * log10(max(rms, 1.0) / 32768.0)
                 // Voz clara en el micrófono: sirve para saber si el reconocedor está oyendo lo que le pasamos.
                 if (db > LOUD_DB && !selfTalking()) loudMs += 100
+                if (db > peakDb) peakDb = db
                 val level = ((db + 55) / 40).coerceIn(0.0, 1.0).toFloat()
                 main.post { if (running) onLevel(level) }
                 energy = 0.0
@@ -203,6 +209,7 @@ class LiveListener(
         recognizer = r
         ready = false
         sessionStartedAt = SystemClock.uptimeMillis()
+        Log.i(TAG, "Sesión $id con el reconocedor ${if (local) "del móvil" else "normal"}")
         r.setRecognitionListener(listener(id))
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -272,6 +279,7 @@ class LiveListener(
     private fun listener(id: Int) = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
             if (id == session) ready = true
+            Log.i(TAG, "Escuchando (sesión $id)")
         }
 
         override fun onBeginningOfSpeech() = Unit
@@ -295,6 +303,7 @@ class LiveListener(
             quickFailures = 0
             text(segmentResults)?.let {
                 loudMs = 0
+                Log.i(TAG, "Frase oída (${it.length} letras, sesión $id)")
                 onSegment(it)
             }
         }
@@ -309,6 +318,7 @@ class LiveListener(
             quickFailures = 0
             text(results)?.let {
                 loudMs = 0
+                Log.i(TAG, "Frase oída al cerrar la sesión (${it.length} letras, sesión $id)")
                 onSegment(it)
             }
             nextSession(id)
