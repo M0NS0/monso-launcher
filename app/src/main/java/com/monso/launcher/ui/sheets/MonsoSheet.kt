@@ -431,7 +431,7 @@ private fun RunCard(run: AssistantRun, onStop: () -> Unit) {
         }
         val answer = run.answer
         when {
-            answer != null -> T(
+            !answer.isNullOrBlank() -> T(
                 answer,
                 size = 15.sp,
                 color = if (run.status == RunStatus.Done) c.paper else c.muted,

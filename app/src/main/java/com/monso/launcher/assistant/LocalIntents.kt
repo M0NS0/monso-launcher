@@ -143,14 +143,22 @@ object LocalIntents {
     fun simple(q: String): Boolean =
         !Regex("\\by (?!media\\b|cuarto\\b|\\d)|\\b(luego|despues|tambien|ademas)\\b").containsMatchIn(q)
 
-    private fun strong(said: String, raw: String, isApp: (String) -> Boolean): Match? {
-        // «Ahora pon algo de música», «vale, para la música por favor»…
+    /** La frase sin acentos, signos ni muletillas («Vale, ahora para la música, por favor» → «para la musica»). */
+    fun clean(raw: String): String = cleanNormalized(LocalSearch.normalize(raw).trimEnd('.', '!', '?'))
+
+    private fun cleanNormalized(said: String): String {
         var q = said.replace(Regex("[,;:¡!¿?.]"), " ").replace(Regex("\\s+"), " ").trim().replace(Regex("\\s+por favor$"), "")
         while (true) {
-            val next = q.replace(Regex("^(ahora|oye|vale|venga|bueno|pues|y|monso)\\s+"), "")
+            val next = q.replace(Regex("^(ahora|oye|vale|venga|bueno|pues|y|monso|por favor)\\s+"), "")
             if (next == q) break
             q = next
         }
+        return q
+    }
+
+    private fun strong(said: String, raw: String, isApp: (String) -> Boolean): Match? {
+        // «Ahora pon algo de música», «vale, para la música por favor»…
+        val q = cleanNormalized(said)
         if (!simple(q)) return null
         Regex("^(?:(?:pon|ponme|crea|programa|activa)\\s+)?(?:una |la |otra )?alarma(?:\\s+(.*))?$|^despiertame(?:\\s+(.*))?$").find(q)?.let { m ->
             val rest = m.groupValues[1].ifEmpty { m.groupValues[2] }

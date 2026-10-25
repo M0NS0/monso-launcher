@@ -2,6 +2,7 @@ package com.monso.launcher.assistant
 
 import android.content.Context
 import com.monso.launcher.agent.MonsoAccessibility
+import com.monso.launcher.agent.ScreenCommands
 import com.monso.launcher.ai.AiException
 import com.monso.launcher.ai.AiProvider
 import com.monso.launcher.ai.AnthropicProvider
@@ -210,6 +211,11 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             }
             return answer
         }
+        // Órdenes para la app de delante («toca Ajustes», «escribe hola», «envía», «baja», «atrás»): al momento,
+        // sin modelo, como Voice Access.
+        MonsoAccessibility.instance?.let { service ->
+            ScreenCommands.parse(LocalIntents.clean(query), query)?.let { command -> return runScreenCommand(id, service, command) }
+        }
         if (provider == null) {
             if (cfg.provider == "local") {
                 return "Para eso necesito el cerebro del móvil, y aún no está descargado: hazlo en Personalizar › Monso. Mientras, entiendo cosas como «abre Spotify», «alarma a las 7:30», «llama a Laura» o «concentración 1 hora»."
@@ -227,12 +233,67 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     fun isInstant(text: String): Boolean {
         val q = LocalSearch.normalize(text).trim().trimEnd('.', '!', '?')
         if (q.isEmpty() || q.last().isDigit() || !LocalIntents.simple(q) || Talk.isGoodbye(text)) return false
+        // «Baja», «atrás», «envía»: órdenes de pantalla de una palabra, que no siguen.
+        if (MonsoAccessibility.instance != null) {
+            when (ScreenCommands.parse(LocalIntents.clean(text), text)) {
+                is ScreenCommands.Command.Scroll, ScreenCommands.Command.Back, ScreenCommands.Command.Send -> return true
+                else -> Unit
+            }
+        }
         val match = LocalIntents.match(text) { name -> graph.findApp(name) != null } ?: return false
         if (!match.fastPath && !match.strong) return false
         val call = match.call ?: return false
         // «Pon algo de…» puede seguir con el nombre de un artista.
         if (call.name == "musica" && call.args.argString("accion") == "buscar") return false
         return call.name in INSTANT
+    }
+
+    /** Hace una orden de pantalla sobre la app de delante. Si va bien no dice nada (lo hecho se ve); si no, explica qué pasa. */
+    private suspend fun runScreenCommand(id: Long, service: MonsoAccessibility, command: ScreenCommands.Command): String {
+        // La orden es para la app de debajo: si Monso está a la vista, se aparta.
+        closeUi()
+        val label = when (command) {
+            is ScreenCommands.Command.Tap -> "Toco «${command.target}»"
+            is ScreenCommands.Command.Type -> "Escribo «${command.text.take(40)}»"
+            ScreenCommands.Command.Send -> "Envío"
+            is ScreenCommands.Command.Scroll -> "Deslizo hacia ${command.direction}"
+            ScreenCommands.Command.Back -> "Vuelvo atrás"
+        }
+        addStep(id, label)
+        val problem: String? = when (command) {
+            is ScreenCommands.Command.Tap -> {
+                val screen = service.readScreen(withImage = false, compact = true)
+                if (graph.isProtected(screen.packageName)) {
+                    "No toco nada en ${graph.labelFor(screen.packageName)}: es una app protegida."
+                } else {
+                    val labels = screen.nodes.map { (it.text ?: it.contentDescription ?: it.hintText)?.toString().orEmpty() }
+                    val index = ScreenCommands.best(command.target, labels)
+                    when {
+                        index == null -> "No veo «${command.target}» en la pantalla."
+                        PAYMENT.containsMatchIn(labels[index]) -> "Eso es para pagar: lo tocas tú."
+                        service.click(screen.nodes[index]) -> null
+                        else -> "No he podido tocar «${labels[index].take(40)}»."
+                    }
+                }
+            }
+            is ScreenCommands.Command.Type -> {
+                val screen = service.readScreen(withImage = false, compact = true)
+                val field = screen.nodes.firstOrNull { it.isEditable && it.isFocused } ?: screen.nodes.firstOrNull { it.isEditable }
+                when {
+                    field == null -> "No veo dónde escribir en esta pantalla."
+                    field.isPassword -> "Las contraseñas las escribes tú."
+                    !service.type(field, command.text) -> "No he podido escribir ahí."
+                    command.send && !(service.clickSendButton(2_500L) || service.pressEnter()) -> "Lo he escrito, pero no encuentro cómo enviarlo."
+                    else -> null
+                }
+            }
+            ScreenCommands.Command.Send -> if (service.clickSendButton(2_500L) || service.pressEnter()) null else "No encuentro el botón de enviar."
+            is ScreenCommands.Command.Scroll -> if (service.scroll(command.direction)) null else "Aquí no se puede deslizar más."
+            ScreenCommands.Command.Back -> if (service.goBack()) null else "No he podido volver atrás."
+        }
+        endStep(id, problem == null)
+        if (problem == null) addLog(label)
+        return problem.orEmpty()
     }
 
     private suspend fun runLocalCall(id: Long, call: Part.Call): String {
@@ -492,7 +553,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             speaker.speak(answer)
         }
         // Si no hay ninguna pantalla de Monso ni conversación en marcha, el resultado llega como aviso.
-        if (visibleUis == 0 && status != RunStatus.Stopped && !graph.talk.busy) {
+        if (visibleUis == 0 && status != RunStatus.Stopped && !graph.talk.busy && answer.isNotBlank()) {
             Notifier.post(context, Notifier.ASSISTANT, Notifier.ID_ASSISTANT, "Monso", answer)
         }
     }
@@ -556,6 +617,13 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     }
 
     private companion object {
+        /** Botones de pago, que Monso nunca toca. */
+        val PAYMENT = Regex(
+            "\\b(pagar|pago|comprar|compra ahora|confirmar (el )?pedido|realizar (el )?pedido|tramitar (el )?pedido|finalizar (la )?compra|" +
+                "suscribirme|suscribirse|pay|buy now|checkout|place order|subscribe|bizum|transferir|enviar dinero)\\b",
+            RegexOption.IGNORE_CASE,
+        )
+
         /** Órdenes que se hacen sin esperar a que acabe el reconocimiento de voz (ver [isInstant]). */
         val INSTANT = setOf(
             "interruptor", "no_molestar", "modo_sonido", "accion_sistema", "linterna", "musica", "estado_movil", "el_tiempo",

@@ -170,6 +170,13 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
             ai.conversation,
             "Tras contestarte por voz vuelve a escucharte, también encima de otras apps. Termina cuando le das las gracias o te quedas callado.",
         ) { vm.setConversation(it) }
+        if (ai.conversation) {
+            ToggleRow(
+                "Escucha continua",
+                ai.liveListening,
+                "No cierra el micrófono entre frase y frase: ves lo que entiende mientras hablas, hace las órdenes según las dices y puedes cortarle hablando. Si tu móvil no lo admite, escucha por turnos.",
+            ) { vm.setLiveListening(it) }
+        }
         val mic = remember(tick) { granted(context, Manifest.permission.RECORD_AUDIO) }
         Spacer(Modifier.height(8.dp))
         PermissionLine("Micrófono", "Para hablarle a Monso", mic) { host?.askPermissions(arrayOf(Manifest.permission.RECORD_AUDIO)) }

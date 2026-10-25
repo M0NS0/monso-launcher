@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -52,6 +53,19 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     private var input: VoiceInput? = null
     private var generation = 0
     private var early: Runnable? = null
+
+    // Escucha continua (Android 13+): un solo micrófono abierto toda la conversación.
+    private var live: LiveListener? = null
+    /** En este móvil no funciona: se usa la escucha por turnos hasta que se reinicie Monso. */
+    @Volatile private var liveBroken = false
+    /** Lo que está diciendo Monso, para no tomar su propia voz por la del usuario. */
+    private var spokenText = ""
+    private var spokenUntil = 0L
+    /** Lo que dijo el usuario mientras Monso pensaba: se atiende al acabar. */
+    private var pending: String? = null
+    /** Lo que ya se hizo antes de acabar de oírlo, para no hacerlo dos veces cuando llegue la frase entera. */
+    private var committed = ""
+    private var lastVoiceAt = 0L
 
     val busy: Boolean get() = stateFlow.value.phase != TalkPhase.Idle
 
@@ -100,6 +114,13 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         if (stateFlow.value.active) TalkService.start(app)
         graph.assistant.prepareBrain()
         refreshBubble()
+        if (useLive()) {
+            lastVoiceAt = SystemClock.uptimeMillis()
+            if (live != null || startLive()) {
+                scheduleSilenceCheck()
+                return
+            }
+        }
         val id = ++generation
         input = VoiceInput(
             context = app,
@@ -127,7 +148,7 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         if (!graph.assistant.isInstant(text)) return
         val run = Runnable {
             if (id == generation && stateFlow.value.phase == TalkPhase.Listening) {
-                stopInput()
+                if (live != null) committed = LocalSearch.normalize(text).trim() else stopInput()
                 heard(text)
             }
         }
@@ -174,10 +195,15 @@ class Talk(private val app: Application, private val graph: AppGraph) {
             return@post
         }
         val id = generation
-        if (speak) {
+        if (speak && answer.isNotBlank()) {
             stateFlow.value = s.copy(phase = TalkPhase.Speaking, partial = answer)
             refreshBubble()
-            speaker.speak(answer) { if (id == generation) afterAnswer(ok) }
+            spokenText = answer
+            spokenUntil = Long.MAX_VALUE
+            speaker.speak(answer) {
+                spokenUntil = SystemClock.uptimeMillis() + ECHO_TAIL_MS
+                if (id == generation) afterAnswer(ok)
+            }
         } else {
             afterAnswer(ok)
         }
@@ -186,7 +212,13 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     private fun afterAnswer(ok: Boolean) {
         val s = stateFlow.value
         if (s.phase == TalkPhase.Idle) return
-        if (s.active && ok) {
+        val continuous = live != null || useLive()
+        // Con la escucha continua, un error no corta la conversación: se puede volver a pedir.
+        if (s.active && (ok || continuous)) {
+            if (continuous && (live != null || startLive())) {
+                backToListening()
+                return
+            }
             val id = generation
             // Un respiro para que el altavoz suelte el audio antes de abrir el micrófono.
             main.postDelayed({ if (id == generation && stateFlow.value.phase != TalkPhase.Idle) startListening(continuing = true) }, 350)
@@ -195,9 +227,128 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         }
     }
 
+    // ------------------------------------------------------------ escucha continua
+
+    private fun useLive(): Boolean =
+        LiveListener.supported && !liveBroken && graph.config.current.ai.liveListening && stateFlow.value.active && micGranted()
+
+    /** Abre el micrófono para toda la conversación. false si no se puede (se usa la escucha por turnos). */
+    private fun startLive(): Boolean {
+        if (!LiveListener.supported) return false
+        val id = generation
+        val listener = LiveListener(
+            context = app,
+            onPartial = { text -> if (id == generation) livePartial(text) },
+            onSegment = { text -> if (id == generation) liveSegment(text) },
+            onLevel = { level -> if (id == generation && stateFlow.value.phase == TalkPhase.Listening) stateFlow.update { it.copy(level = level) } },
+            onFailure = { message -> if (id == generation) liveFailed(message) },
+        )
+        if (!listener.start()) {
+            liveBroken = true
+            return false
+        }
+        live = listener
+        return true
+    }
+
+    /** Vuelve a escuchar sin cerrar el micrófono; si dijo algo mientras pensaba, lo atiende ya. */
+    private fun backToListening() {
+        stateFlow.update { it.copy(phase = TalkPhase.Listening, partial = "", level = 0f) }
+        lastVoiceAt = SystemClock.uptimeMillis()
+        refreshBubble()
+        scheduleSilenceCheck()
+        pending?.let { text ->
+            pending = null
+            heard(text)
+        }
+    }
+
+    private fun livePartial(text: String) {
+        if (isEcho(text)) return
+        lastVoiceAt = SystemClock.uptimeMillis()
+        when (stateFlow.value.phase) {
+            TalkPhase.Listening -> {
+                if (committed.isNotEmpty() && LocalSearch.normalize(text).trim().startsWith(committed)) return
+                stateFlow.update { it.copy(partial = text) }
+                refreshBubble()
+                considerEarly(generation, text)
+            }
+            // Le hablas mientras habla: se calla y te escucha.
+            TalkPhase.Speaking -> if (words(text).size >= 2) {
+                speaker.stop()
+                spokenUntil = SystemClock.uptimeMillis() + ECHO_TAIL_MS
+                stateFlow.update { it.copy(phase = TalkPhase.Listening, partial = text, level = 0f) }
+                refreshBubble()
+            }
+            else -> Unit
+        }
+    }
+
+    private fun liveSegment(text: String) {
+        if (isEcho(text)) return
+        lastVoiceAt = SystemClock.uptimeMillis()
+        val normal = LocalSearch.normalize(text).trim()
+        if (committed.isNotEmpty()) {
+            val done = normal == committed || normal.startsWith(committed)
+            committed = ""
+            if (done) return
+        }
+        when (stateFlow.value.phase) {
+            TalkPhase.Listening -> heard(text)
+            TalkPhase.Speaking -> {
+                speaker.stop()
+                spokenUntil = SystemClock.uptimeMillis() + ECHO_TAIL_MS
+                stateFlow.update { it.copy(phase = TalkPhase.Listening) }
+                heard(text)
+            }
+            TalkPhase.Thinking -> pending = text
+            TalkPhase.Idle -> Unit
+        }
+    }
+
+    private fun liveFailed(message: String) {
+        liveBroken = true
+        live = null
+        if (stateFlow.value.phase == TalkPhase.Listening) startListening(continuing = true)
+        android.util.Log.i("MonsoEscucha", message)
+    }
+
+    /** ¿Es su propia voz (lo que acaba de decir) colándose por el micrófono? */
+    private fun isEcho(text: String): Boolean {
+        if (stateFlow.value.phase != TalkPhase.Speaking && SystemClock.uptimeMillis() > spokenUntil) return false
+        val heardWords = words(text)
+        if (heardWords.isEmpty()) return true
+        val said = words(spokenText).toSet()
+        val shared = heardWords.count { it in said }
+        return shared * 10 >= heardWords.size * 6
+    }
+
+    private fun words(text: String): List<String> =
+        LocalSearch.normalize(text).split(Regex("[^a-z0-9ñ]+")).filter { it.isNotEmpty() }
+
+    /** Tras un rato sin que le hables, la conversación termina sola. */
+    private fun scheduleSilenceCheck() {
+        val id = generation
+        main.postDelayed({
+            if (id != generation || live == null) return@postDelayed
+            val s = stateFlow.value
+            if (s.phase == TalkPhase.Listening && SystemClock.uptimeMillis() - lastVoiceAt > LIVE_SILENCE_MS) {
+                finish()
+            } else if (s.phase != TalkPhase.Idle) {
+                scheduleSilenceCheck()
+            }
+        }, 5_000L)
+    }
+
     private fun finish(farewell: String? = null) {
         generation++
         stopInput()
+        live?.stop()
+        live = null
+        pending = null
+        committed = ""
+        early?.let { main.removeCallbacks(it) }
+        early = null
         stateFlow.value = TalkState()
         TalkService.stop(app)
         refreshBubble()
@@ -241,6 +392,10 @@ class Talk(private val app: Application, private val graph: AppGraph) {
     companion object {
         /** Cuánto tiene que quedarse igual una orden clara mientras la oye para hacerla ya. */
         private const val EARLY_MS = 700L
+        /** Tras hablar Monso, cuánto tiempo puede aún oírse a sí mismo por el micrófono. */
+        private const val ECHO_TAIL_MS = 900L
+        /** Con la escucha continua, cuánto silencio termina la conversación. */
+        private const val LIVE_SILENCE_MS = 30_000L
         private val GOODBYES = Regex(
             "^(muchas )?gracias( monso)?$|^(vale |ok |perfecto )?gracias$|^nada( mas)?( gracias)?$|^ya esta( gracias)?$|^eso es todo$|" +
                 "^adios$|^hasta luego$|^hasta manana$|^para$|^dejalo$|^nada mas$|^listo gracias$|^no gracias$|^no nada$",

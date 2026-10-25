@@ -57,6 +57,8 @@ data class AiConfig(
     val wakeBubble: Boolean = true,
     /** Conversación seguida: tras contestar por voz, vuelve a escuchar hasta que le das las gracias o callas. */
     val conversation: Boolean = true,
+    /** Escucha continua en la conversación: el micrófono no se cierra entre frases y se le puede interrumpir. */
+    val liveListening: Boolean = true,
     /** Descargar el cerebro del móvil también con datos móviles (si no, solo con wifi). */
     val brainMobileData: Boolean = false,
 )

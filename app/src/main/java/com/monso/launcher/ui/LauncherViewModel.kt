@@ -167,6 +167,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setConversation(on: Boolean) = graph.config.update { it.copy(ai = it.ai.copy(conversation = on)) }
 
+    fun setLiveListening(on: Boolean) = graph.config.update { it.copy(ai = it.ai.copy(liveListening = on)) }
+
     fun setBrainMobileData(on: Boolean) = graph.config.update { it.copy(ai = it.ai.copy(brainMobileData = on)) }
 
     /** Elige el cerebro del móvil y, si falta, empieza a descargarlo. */
