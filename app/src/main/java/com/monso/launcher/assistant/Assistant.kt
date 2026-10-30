@@ -62,6 +62,8 @@ data class AssistantRun(
     val steps: List<RunStep>,
     val answer: String?,
     val viaVoice: Boolean,
+    /** Si la respuesta pregunta «¿a cuál?», las opciones para tocar (los contactos parecidos). */
+    val choices: List<String> = emptyList(),
 )
 
 @Serializable
@@ -181,6 +183,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         runsState.update { (listOf(AssistantRun(id, query, RunStatus.Running, emptyList(), null, viaVoice)) + it).take(10) }
         val job = scope.launch {
             try {
+                tools.currentRun = id
                 val answer = handle(id, query)
                 finish(id, RunStatus.Done, answer)
             } catch (e: CancellationException) {
@@ -218,6 +221,15 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         val cfg = graph.config.current.ai
         val provider = provider(cfg)
         val onDevice = LocalBrain.isLocal(provider)
+        // «¿A cuál de las Lauras?» → «la segunda», «Laura Martín»…: se termina la llamada o el mensaje al momento. Si dice
+        // otra cosa, se olvida la pregunta y se atiende lo nuevo.
+        tools.pendingContact?.let { pending ->
+            tools.pendingContact = null
+            // Tocar una de las opciones vale aunque haya pasado un rato; decirlo, solo mientras la pregunta es reciente.
+            val fresh = System.currentTimeMillis() - pending.at < CHOICE_MS || query.trim() in pending.labels
+            val reply = if (fresh) ContactChoice.reply(query, pending.labels) else null
+            if (reply != null) return answerContactChoice(id, query, pending, reply, onDevice)
+        }
         // «Mejor a las 8» justo después de poner una alarma: se cambia al momento, sin pasar por el modelo.
         val correction = if (provider == null || onDevice) tools.alarmCorrection(query) else null
         val local = correction?.let { LocalIntents.Match(false, it, strong = true) }
@@ -299,6 +311,48 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             MonsoAccessibility.instance?.let { return it }
         }
         return null
+    }
+
+    /**
+     * La respuesta a «¿a cuál?»: hace la llamada o el mensaje con el contacto elegido, nada si no quiere ninguno, o vuelve
+     * a preguntar si aún valen varios («Laura» otra vez, o dos «Laura Martín»).
+     */
+    private suspend fun answerContactChoice(id: Long, query: String, pending: PendingContact, reply: ContactChoice.Reply, onDevice: Boolean): String {
+        val answer = when (reply) {
+            ContactChoice.Reply.Cancel -> "Vale, no " + (if (pending.action == "llamar") "llamo a nadie." else "lo envío.")
+            is ContactChoice.Reply.Narrowed -> {
+                val labels = reply.indices.map { pending.labels[it] }
+                tools.pendingContact = PendingContact(
+                    id, pending.action, pending.said, pending.text, pending.app, reply.indices.map { pending.options[it] }, labels,
+                )
+                ContactChoice.again(pending.action, labels, same = labels.size == pending.labels.size)
+            }
+            is ContactChoice.Reply.Chosen -> {
+                val name = pending.options[reply.index].name
+                val label = if (pending.action == "llamar") "Llamo a $name" else "Escribo a $name: «${pending.text.orEmpty().take(60)}»"
+                addStep(id, label)
+                val out = withContext(Dispatchers.IO) { tools.completeContact(pending, reply.index) }
+                endStep(id, !out.error)
+                if (!out.error) addLog(label)
+                out.text
+            }
+        }
+        // Con el cerebro del móvil queda en la conversación, para que sepa lo que ha pasado.
+        if (onDevice) {
+            history += Message(Role.User, listOf(Part.Text(query)))
+            history += Message(Role.Assistant, listOf(Part.Text(answer)))
+        }
+        return answer
+    }
+
+    /** Si espera que el usuario elija entre varios contactos (para seguir escuchando, aunque no haya conversación seguida). */
+    val awaitingChoice: Boolean get() = tools.pendingContact != null
+
+    /** Se olvida la pregunta «¿a cuál?» (y sus opciones en pantalla): p. ej. si el usuario se despide. */
+    fun forgetChoice() {
+        val pending = tools.pendingContact ?: return
+        tools.pendingContact = null
+        runsState.update { list -> list.map { if (it.id == pending.runId) it.copy(choices = emptyList()) else it } }
     }
 
     /** Si en la app de delante hay algo que se llama tal cual [target] (o empieza así). */
@@ -620,11 +674,14 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     private fun finish(id: Long, status: RunStatus, answer: String) {
         val ahead = spokenAhead.remove(id).orEmpty()
         var voice = false
+        // Si ha preguntado «¿a cuál?», las opciones se enseñan en su respuesta para tocarlas.
+        val choices = tools.pendingContact?.takeIf { it.runId == id && status == RunStatus.Done }?.labels.orEmpty()
         updateRun(id) { run ->
             voice = run.viaVoice
             run.copy(
                 status = status,
                 answer = answer,
+                choices = choices,
                 steps = run.steps.map { if (it.state == StepState.Doing) it.copy(state = if (status == RunStatus.Done) StepState.Done else StepState.Failed) else it },
             )
         }
@@ -717,6 +774,8 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             "leer_avisos", "abrir_app", "brillo", "volumen",
         )
         const val MAX_ROUNDS = 8
+        /** Cuánto se espera la respuesta a «¿a cuál?» (después, «la segunda» ya no se toma como respuesta). */
+        const val CHOICE_MS = 3 * 60_000L
         const val MAX_HISTORY = 36
         val SUMMARY_SYSTEM = """
             Resumes los avisos del móvil del usuario para mostrarlos en su pantalla de inicio.

@@ -182,6 +182,8 @@ class Talk(private val app: Application, private val graph: AppGraph) {
         input = null
         val s = stateFlow.value
         if (s.turns > 0 && isGoodbye(text)) {
+            // «Déjalo», «nada»: tampoco quiere elegir entre los contactos que se le preguntaban.
+            graph.assistant.forgetChoice()
             finish(farewellFor(text))
             return
         }
@@ -289,8 +291,10 @@ class Talk(private val app: Application, private val graph: AppGraph) {
             return
         }
         val continuous = live != null || useLive()
+        // Si ha preguntado «¿a cuál?» (varios contactos parecidos), escucha la respuesta aunque no haya conversación seguida.
+        val awaiting = graph.assistant.awaitingChoice
         // Con la escucha continua, un error no corta la conversación: se puede volver a pedir.
-        if (s.active && (ok || continuous)) {
+        if ((s.active || awaiting) && (ok || continuous || awaiting)) {
             if (continuous && (live != null || startLive())) {
                 backToListening()
                 return

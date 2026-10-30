@@ -33,15 +33,17 @@ object LocalIntents {
     )
 
     fun match(raw: String, isApp: (String) -> Boolean): Match? {
-        val q = LocalSearch.normalize(raw).trimEnd('.', '!', '?')
-        if (q.isEmpty()) return null
+        val said = LocalSearch.normalize(raw).trimEnd('.', '!', '?')
+        if (said.isEmpty()) return null
 
         // ---- rápidas
         // Mover dinero no lo hace nunca, con IA o sin ella (ni manda mensajes por el camino).
-        if (MONEY.containsMatchIn(q)) return Match(true, null, "Los pagos, los Bizum y las transferencias los haces tú: yo no muevo dinero.")
-        clock(q, LocalDateTime.now())?.let { return Match(true, null, it) }
+        if (MONEY.containsMatchIn(said)) return Match(true, null, "Los pagos, los Bizum y las transferencias los haces tú: yo no muevo dinero.")
         LocalSearch.calc(raw)?.let { return Match(true, null, "${raw.trim()} = ${LocalSearch.format(it)}") }
-        LocalSearch.convert(q)?.let { return Match(true, null, it) }
+        LocalSearch.convert(said)?.let { return Match(true, null, it) }
+        // Otras formas de decir lo mismo («¿me pones una alarma…?», «más volumen», «pásala»), a la forma de siempre.
+        val q = Paraphrase.canonical(cleanNormalized(said))
+        (clock(said, LocalDateTime.now()) ?: clock(q, LocalDateTime.now()))?.let { return Match(true, null, it) }
         Regex("^(?:enciende|activa|pon|apaga|desactiva|quita)?\\s*(?:la\\s+)?linterna$").find(q)?.let {
             val off = q.startsWith("apaga") || q.startsWith("desactiva") || q.startsWith("quita")
             return Match(true, call("linterna", "encender" to !off))
@@ -51,6 +53,8 @@ object LocalIntents {
             if (isApp(name)) return Match(true, call("abrir_app", "app" to name))
         }
         if (q.split(' ').size <= 3 && isApp(q)) return Match(true, call("abrir_app", "app" to q))
+        // «Pon Spotify», «ponme la radio»: si es una app, se abre.
+        Regex("^(?:pon|ponme)\\s+(?:el\\s+|la\\s+)?(.+)$").find(q)?.let { m -> if (isApp(m.groupValues[1])) return Match(true, call("abrir_app", "app" to m.groupValues[1])) }
 
         // ---- claras: al momento también con el cerebro del móvil
         strong(q, raw, isApp)?.let { return it }

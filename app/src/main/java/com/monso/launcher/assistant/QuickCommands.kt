@@ -81,6 +81,8 @@ object QuickCommands {
     )
 
     private val CALL = Regex("^(?:llama|llamame|llamar) a (.+)$")
+    /** «Llama a Laura mañana», «cuando salga del trabajo»: no es para ahora (eso lo entiende el modelo: un recordatorio…). */
+    private val NOT_NOW = Regex("\\b(?:manana|luego|despues|mas tarde|esta tarde|esta noche|a las|cuando|si|antes de|en cuanto|dentro de|pasado|el (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo))\\b")
     private val MESSAGE = Regex(
         "^(?:dile|escribele|escribe|mandale|manda|enviale|envia)(?: un (?:mensaje|whatsapp|wasap|sms))? a (\\S+(?: \\S+)?) (?:por (whatsapp|wasap|sms|mensaje) )?(?:que|diciendo) (.+)$",
     )
@@ -133,8 +135,9 @@ object QuickCommands {
         AGENDA.find(q)?.let { m -> return call("consultar_agenda", "cuando" to m.groupValues[1].ifEmpty { "hoy" }) }
         if (NOTIFICATIONS.matches(q)) return call("leer_avisos")
 
-        CALL.find(q)?.let { m -> return call("llamar", "contacto" to m.groupValues[1]) }
+        CALL.find(q)?.let { m -> if (!NOT_NOW.containsMatchIn(m.groupValues[1])) return call("llamar", "contacto" to m.groupValues[1]) else return null }
         MESSAGE.find(q)?.let { m ->
+            if (NOT_NOW.containsMatchIn(m.groupValues[1])) return null
             val via = when (m.groupValues[2]) {
                 "whatsapp", "wasap" -> "whatsapp"
                 "sms", "mensaje" -> "sms"
@@ -183,7 +186,10 @@ object QuickCommands {
     fun originalTail(raw: String, tail: String): String? {
         val words = tail.trim().split(' ').filter { it.isNotEmpty() }
         if (words.isEmpty()) return null
+        // Sin «por favor», «porfa»… del final (la frase normalizada ya no los tiene).
         val original = raw.trim().trimEnd('.', '!', '?', ' ')
+            .replace(Regex("[,\\s]+(?:por favor|porfa|porfi|anda|gracias)[.!?]*$", RegexOption.IGNORE_CASE), "")
+            .trimEnd('.', '!', '?', ' ', ',')
         val tokens = original.split(Regex("\\s+"))
         if (tokens.size < words.size) return null
         val candidate = tokens.takeLast(words.size)

@@ -328,7 +328,11 @@ fun MonsoSheet(
                             if (!busy) T("Borrar", size = 13.sp, color = c.muted, modifier = Modifier.clickable { assistant.clearRuns() }.padding(6.dp))
                         }
                     }
-                    items(runs, key = { "r" + it.id }) { run -> RunCard(run) { assistant.stop(run.id) } }
+                    items(runs, key = { "r" + it.id }) { run ->
+                        // Las opciones de «¿a cuál?» solo en la última respuesta (si ya se eligió o se pidió otra cosa, no).
+                        val choosing = run.choices.isNotEmpty() && run.id == runs.firstOrNull()?.id
+                        RunCard(run, onChoose = if (choosing) { choice -> submit(choice, viaVoice = false) } else null) { assistant.stop(run.id) }
+                    }
                 }
                 item { GoalsBlock(vm, cfg) }
                 if (runs.isEmpty()) {
@@ -390,8 +394,9 @@ private fun MicButton(listening: Boolean, level: Float, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RunCard(run: AssistantRun, onStop: () -> Unit) {
+private fun RunCard(run: AssistantRun, onChoose: ((String) -> Unit)? = null, onStop: () -> Unit) {
     val c = LocalMonso.current
     val shape = RoundedCornerShape(18.dp)
     Column(
@@ -440,6 +445,16 @@ private fun RunCard(run: AssistantRun, onStop: () -> Unit) {
                 lineHeight = 21.sp,
             )
             run.status == RunStatus.Running && run.steps.isEmpty() -> T("Pensando…", size = 13.sp, color = c.muted, modifier = Modifier.padding(top = 8.dp))
+        }
+        if (onChoose != null) {
+            FlowRow(
+                Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                run.choices.forEach { choice -> Pill(choice, accent = true) { onChoose(choice) } }
+                Pill("Ninguno") { onChoose("Ninguno") }
+            }
         }
     }
 }

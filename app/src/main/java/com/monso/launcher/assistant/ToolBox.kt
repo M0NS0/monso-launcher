@@ -11,6 +11,7 @@ import com.monso.launcher.ai.argString
 import com.monso.launcher.ai.argStrings
 import com.monso.launcher.brain.BrainAssets
 import com.monso.launcher.data.AppGraph
+import com.monso.launcher.data.contacts.ContactCandidate
 import com.monso.launcher.data.media.MediaHub
 import com.monso.launcher.data.notifications.NotifItem
 import com.monso.launcher.data.notifications.NotificationsHub
@@ -32,6 +33,21 @@ import java.util.Locale
 
 class ToolOutput(val text: String, val error: Boolean = false)
 
+/**
+ * Una llamada o un mensaje esperando a que el usuario diga a cuál de varios contactos parecidos ([options], con su
+ * nombre para elegir). [runId]: la petición que lo preguntó (para enseñar las opciones en ella).
+ */
+class PendingContact(
+    val runId: Long,
+    val action: String,
+    val said: String,
+    val text: String?,
+    val app: String?,
+    val options: List<ContactCandidate>,
+    val labels: List<String>,
+    val at: Long = System.currentTimeMillis(),
+)
+
 /** Las acciones que la IA puede hacer en el móvil, y cómo se hacen. */
 class ToolBox(private val context: Context, private val graph: AppGraph) {
     private val spanish = Locale.forLanguageTag("es-ES")
@@ -47,6 +63,12 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
 
     /** Mensaje pendiente de confirmar («¿le digo «…»?»). */
     private var pendingText: String? = null
+
+    /** La petición que se está atendiendo (la pone el asistente antes de usar las herramientas). */
+    @Volatile var currentRun: Long = 0L
+
+    /** «¿A cuál de estas Lauras?»: la llamada o el mensaje que espera respuesta. */
+    @Volatile var pendingContact: PendingContact? = null
 
     /** La última alarma que ha puesto Monso (hora, minutos y cuándo la puso), por si el usuario la corrige. */
     @Volatile private var lastAlarm: Triple<Int, Int, Long>? = null
@@ -342,14 +364,67 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
 
     // ------------------------------------------------------------ detalles
 
+    /** A quién se refiere: un contacto claro, una pregunta («¿a cuál?») o que no está. */
+    private sealed interface Who {
+        data class Found(val name: String, val number: String) : Who
+        data class Answer(val output: ToolOutput) : Who
+    }
+
+    /**
+     * El contacto al que se refiere [who]. Si varios se parecen igual («Laura» con cuatro Lauras), no se elige a ciegas:
+     * se pregunta a cuál, y la llamada o el mensaje quedan esperando la respuesta ([pendingContact]).
+     */
+    private fun resolveContact(who: String, action: String, text: String?, app: String?): Who {
+        if (!DeviceActions.has(context, Manifest.permission.READ_CONTACTS)) {
+            return Who.Answer(ToolOutput("Necesito permiso de contactos: actívalo en Personalizar › Permisos.", true))
+        }
+        var term = who.trim()
+        var hits = graph.contacts.candidates(term)
+        if (hits.isEmpty()) {
+            for (alternative in ContactChoice.alternatives(term)) {
+                hits = graph.contacts.candidates(alternative)
+                if (hits.isNotEmpty()) {
+                    term = alternative
+                    break
+                }
+            }
+        }
+        if (hits.isEmpty()) return Who.Answer(ToolOutput("No encuentro a «$who» en tus contactos (con teléfono).", true))
+        return when (val decision = ContactChoice.decide(term, hits.map { it.name }, hits.map { it.starred })) {
+            is ContactChoice.Decision.One -> hits[decision.index].let { Who.Found(it.name, it.number) }
+            is ContactChoice.Decision.Several -> {
+                val options = decision.indices.take(ContactChoice.MAX_OPTIONS).map { hits[it] }
+                val labels = ContactChoice.labels(options.map { it.name }, options.map { it.number })
+                pendingContact = PendingContact(currentRun, action, who, text, app, options, labels)
+                Who.Answer(ToolOutput(ContactChoice.question(action, who, labels, decision.indices.size)))
+            }
+            ContactChoice.Decision.None -> Who.Answer(ToolOutput("No encuentro a «$who» en tus contactos.", true))
+        }
+    }
+
+    /** Hace la llamada o el mensaje que esperaban a que el usuario eligiera el contacto. */
+    suspend fun completeContact(pending: PendingContact, index: Int): ToolOutput {
+        val chosen = pending.options.getOrNull(index) ?: return ToolOutput("No sé a cuál te refieres.", true)
+        return if (pending.action == "llamar") {
+            callNumber(chosen.name, chosen.number)
+        } else {
+            deliverMessage(chosen.name, chosen.number, pending.text.orEmpty(), pending.app ?: "auto")
+        }
+    }
+
     private fun call(who: String): ToolOutput {
         if (who.isBlank()) return ToolOutput("Falta a quién llamar.", true)
         val digits = who.filter { it.isDigit() }
         if (digits.length >= 6) {
             return if (DeviceActions.call(context, who)) ToolOutput("Llamando al $who.") else ToolOutput("No he podido llamar.", true)
         }
-        if (!DeviceActions.has(context, Manifest.permission.READ_CONTACTS)) return ToolOutput("Necesito permiso de contactos: actívalo en Personalizar › Permisos.", true)
-        val (name, number) = graph.contacts.numberFor(who) ?: return ToolOutput("No encuentro a «$who» en tus contactos.", true)
+        return when (val found = resolveContact(who, "llamar", null, null)) {
+            is Who.Answer -> found.output
+            is Who.Found -> callNumber(found.name, found.number)
+        }
+    }
+
+    private fun callNumber(name: String, number: String): ToolOutput {
         val direct = DeviceActions.has(context, Manifest.permission.CALL_PHONE)
         return if (DeviceActions.call(context, number)) {
             ToolOutput(if (direct) "Llamando a $name." else "He abierto el teléfono con el número de $name; pulsa llamar.")
@@ -362,22 +437,25 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
         if (who.isBlank() || text.isBlank()) return ToolOutput("Faltan el contacto o el texto.", true)
         checkMessage(who, text)?.let { return ToolOutput(it, true) }
         val q = LocalSearch.normalize(who)
-        // Si esa persona tiene un aviso al que se puede responder, es lo más rápido y no abre nada.
+        // Si esa persona (y solo una) tiene un aviso al que se puede responder, es lo más rápido y no abre nada.
         if (app != "sms") {
-            val notif = NotificationsHub.items.value.firstOrNull { n ->
+            val notifs = NotificationsHub.items.value.filter { n ->
                 n.reply != null && !graph.isProtected(n.packageName) && LocalSearch.normalize(n.title).let { it == q || it.startsWith("$q ") || it.contains(q) }
-            }
+            }.distinctBy { LocalSearch.normalize(it.title) }
+            val notif = notifs.singleOrNull()
             if (notif != null && NotificationsHub.reply(context, notif, text)) {
                 return ToolOutput("Enviado a ${notif.title} respondiendo a su aviso de ${graph.labelFor(notif.packageName)}.")
             }
         }
         val digits = who.filter { it.isDigit() }
-        val (name, number) = if (digits.length >= 6) {
-            who to who
-        } else {
-            if (!DeviceActions.has(context, Manifest.permission.READ_CONTACTS)) return ToolOutput("Necesito permiso de contactos: actívalo en Personalizar › Permisos.", true)
-            graph.contacts.numberFor(who) ?: return ToolOutput("No encuentro a «$who» en tus contactos.", true)
+        if (digits.length >= 6) return deliverMessage(who, who, text, app)
+        return when (val found = resolveContact(who, "enviar_mensaje", text, app)) {
+            is Who.Answer -> found.output
+            is Who.Found -> deliverMessage(found.name, found.number, text, app)
         }
+    }
+
+    private suspend fun deliverMessage(name: String, number: String, text: String, app: String): ToolOutput {
         val accessibility = MonsoAccessibility.instance
         if (app == "sms") {
             if (DeviceActions.sendSms(context, number, text)) return ToolOutput("SMS enviado a $name.")
