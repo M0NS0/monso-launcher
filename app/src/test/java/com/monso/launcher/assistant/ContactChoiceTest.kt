@@ -69,6 +69,11 @@ class ContactChoiceTest {
         assertEquals(-1, pick("Déjalo"))
         assertEquals(-1, pick("No, ninguna de ellas"))
         assertEquals(-1, pick("mejor no"))
+        assertEquals(-1, pick("Ninguna, déjalo"))
+        assertEquals(-1, pick("ninguna de las tres"))
+        assertEquals(-1, pick("olvídalo, no llames a nadie"))
+        assertEquals(0, pick("da igual, la primera"))
+        assertEquals(0, pick("cualquiera"))
     }
 
     @Test

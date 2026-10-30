@@ -108,8 +108,11 @@ object ContactChoice {
         "^(?:(?:a )?ningun[oa]?(?: de (?:ell[oa]s|es[oa]s|los dos|las dos|los|las))?|cancela(?:lo)?|dejalo|da igual|da lo mismo|nada|" +
             "nada mas|no|mejor no|olvidalo|para|no llames|no lo envies|no lo mandes|ya no|no gracias|no nada|gracias|ya esta)$",
     )
+    /** «Ninguna, déjalo», «no, a ninguna de esas», «olvídalo, no llames»: no quiere ninguno, aunque diga más cosas. */
+    private val CANCEL_WORD = Regex("\\b(?:ningun[oa]?|a nadie|dejalo|olvidalo|cancela(?:lo)?|no llames|no lo envies|no lo mandes)\\b")
+    private val ANY = Regex("^(?:cualquiera|la que sea|el que sea|cualquiera de (?:ell[oa]s|es[oa]s))$")
     private val LEAD = Regex(
-        "^(?:(?:pues|vale|venga|si|no|mejor|eh|oye|monso|perdona|perdon)\\s+)*" +
+        "^(?:(?:pues|vale|venga|si|no|mejor|eh|oye|monso|perdona|perdon|da igual|da lo mismo)\\s+)*" +
             "(?:(?:llama(?:le|la|lo)?|marca(?:le)?|mandaselo|mandale|mandalo|enviaselo|envialo|escribele|dile|pasaselo|a ver|es|era|quiero)\\s+)?" +
             "(?:(?:a|al|con|para)\\s+)?(?:(?:el|la)\\s+)?(?:numero\\s+|opcion\\s+|contacto\\s+)?",
     )
@@ -132,7 +135,9 @@ object ContactChoice {
         labels.indexOfFirst { norm(it).replace(Regex("(?<=\\d) (?=\\d)"), "") == a }.takeIf { it >= 0 }?.let { return Reply.Chosen(it) }
         val rest = a.replace(LEAD, "").trim()
         if (rest.isEmpty()) return null
-        if (CANCEL.matches(rest)) return Reply.Cancel
+        if (CANCEL.matches(rest) || CANCEL_WORD.containsMatchIn(rest)) return Reply.Cancel
+        // «Cualquiera»: la primera de la lista (la favorita, si hay).
+        if (ANY.matches(rest)) return Reply.Chosen(0)
         val said = rest.split(' ')
         val known = labels.flatMap { words(it) }.toSet()
         ordinal(said.first(), alone = said.size == 1)?.let { position ->

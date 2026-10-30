@@ -342,6 +342,9 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
       sleep 5
       if has_text "$2"; then ok=yes; break; fi
       if [ "$(count_text "ha fallado\|no ha podido arrancar\|no ha respondido")" -gt "$errores" ]; then ok=error; break; fi
+      # Si Monso se ha cerrado (al cambiar una alarma se abre el Reloj y Monso lo cierra), se vuelve a abrir: la
+      # respuesta sigue en la conversación.
+      if ! has_text "Busca o pide algo"; then adb shell input swipe 540 1900 540 900 500; sleep 4; fi
     done
     shot "$3"
     case "$ok" in

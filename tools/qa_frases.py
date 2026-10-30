@@ -18,7 +18,7 @@ FRASES = {
     "alarma": "Pon una alarma a las siete y media.",
     "despertador": "¿Me pones el despertador a las ocho y cuarto?",
     "laura": "Llama a Laura.",
-    "ninguno": "A ninguna.",
+    "ninguno": "Ninguna, déjalo.",
     "ajustes": "Abre los ajustes.",
     "google": "Toca Google.",
     "atras": "Atrás.",

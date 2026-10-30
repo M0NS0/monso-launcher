@@ -106,6 +106,8 @@ fun MonsoSheet(
     autoListen: Boolean = false,
     /** Cada vez que cambia (y es mayor que 0), Monso se pone a escuchar. */
     listenSignal: Int = 0,
+    /** Cambia cuando Monso se vuelve a abrir sin crearse de nuevo: el cursor vuelve al buscador. */
+    focusSignal: Int = 0,
     /** Orden que llega ya dicha y se hace nada más abrir. */
     ask: AskRequest? = null,
 ) {
@@ -181,6 +183,12 @@ fun MonsoSheet(
         assistant.prepareBrain(onOpen = true)
         delay(220)
         if (autoListen && granted(context, Manifest.permission.RECORD_AUDIO)) startVoice() else if (!autoListen) runCatching { focus.requestFocus() }
+    }
+    LaunchedEffect(focusSignal) {
+        if (focusSignal > 0 && !listening) {
+            delay(150)
+            runCatching { focus.requestFocus() }
+        }
     }
     LaunchedEffect(listenSignal) {
         if (listenSignal > 0 && !listening && granted(context, Manifest.permission.RECORD_AUDIO)) {

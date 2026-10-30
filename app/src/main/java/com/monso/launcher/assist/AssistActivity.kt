@@ -49,6 +49,7 @@ class AssistActivity : ComponentActivity(), LauncherHost {
     /** Con el móvil bloqueado, Monso no enseña ni hace nada hasta que lo desbloqueas. */
     private val unlocked = mutableStateOf(true)
     private val listenSignal = mutableIntStateOf(0)
+    private val focusSignal = mutableIntStateOf(0)
     /** Orden ya dicha (con «Oye Monso, …» de corrido) para hacerla nada más abrir. */
     private val askRequest = mutableStateOf<AskRequest?>(null)
 
@@ -85,6 +86,7 @@ class AssistActivity : ComponentActivity(), LauncherHost {
                                 onDismiss = { finish() },
                                 autoListen = voice,
                                 listenSignal = listenSignal.intValue,
+                                focusSignal = focusSignal.intValue,
                                 ask = askRequest.value,
                             )
                         }
@@ -101,6 +103,8 @@ class AssistActivity : ComponentActivity(), LauncherHost {
         when {
             query != null -> askRequest.value = AskRequest((askRequest.value?.id ?: 0) + 1, query)
             wantsVoice(intent) -> listenSignal.intValue++
+            // Abierto otra vez (estaba detrás): el cursor, otra vez en el buscador.
+            else -> focusSignal.intValue++
         }
     }
 
