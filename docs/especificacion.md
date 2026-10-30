@@ -90,6 +90,7 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
 - **Diagnóstico** (Personalizar › Monso, al final): «Compartir el diagnóstico» prepara un informe con la versión, el móvil y su chip, la memoria, cómo va el cerebro (GPU o procesador y por qué), si el móvil ofrece OpenCL, el reconocimiento de voz, las últimas órdenes sencillas que no se entendieron al momento y tuvo que hacer el cerebro (con lo que tardaron; sin llamadas, mensajes, citas, rutas ni búsquedas), para añadir esas formas y que vayan al momento, y el registro de Monso (Android solo deja leer el de la propia app; no lleva claves ni mensajes), y abre «Compartir» para mandarlo.
 
 ### Pendiente
+- Que el cliente pruebe a hablarle a su manera y la pregunta «¿a cuál?» con sus contactos; con su diagnóstico (la lista de órdenes que han tenido que pasar por el cerebro), añadir las formas que aún no vayan al momento.
 - En el POCO ya carga con la GPU (con la 0.1.43), pero ocupaba casi toda la memoria mientras se quedaba cargado: comprobar que con el modo ligero el móvil va fluido y cuánto tarda en cargarse cuando hace falta.
 - Probar en el POCO la escucha continua: que la cancelación de eco quite la voz de Monso por el altavoz (para poder interrumpirle) y que el reconocedor de HyperOS admita la sesión continua.
 - Afinar «Oye Monso» con la voz real del cliente (con lo que diga en «Enséñale cómo lo dices»).

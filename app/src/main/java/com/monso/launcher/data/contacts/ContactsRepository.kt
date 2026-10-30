@@ -68,7 +68,10 @@ class ContactsRepository(private val context: Context) {
                 }
             }
         }
+        // El mismo número dos veces (un contacto repetido en dos cuentas sin unir) es la misma persona: no se pregunta.
         return found.mapNotNull { (id, label, starred) -> bestNumber(id)?.let { ContactCandidate(id, label, it, starred) } }
+            .sortedByDescending { it.starred }
+            .distinctBy { it.number.filter(Char::isDigit).takeLast(9) }
     }
 
     /** El número predeterminado del contacto o, si no tiene, el móvil, o el primero. */
