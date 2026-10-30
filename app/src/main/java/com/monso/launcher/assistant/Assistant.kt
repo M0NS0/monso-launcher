@@ -442,6 +442,8 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             .map { m -> m.parts.joinToString(" ") { (it as Part.Text).text }.substringAfter("Petición: ") }
             .toList()
         var lastResults: List<Part.Result> = emptyList()
+        // Las herramientas usadas: si era una orden sencilla, se apunta lo que ha tardado (para el diagnóstico).
+        val used = ArrayList<String>()
         // La primera vez (o tras un rato sin usarlo) el cerebro del móvil tarda unos segundos en cargarse.
         val waking = local && !graph.brain.loaded
         if (waking) addStep(id, "Despierto el cerebro del móvil")
@@ -470,11 +472,15 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
                     history += Message(Role.User, listOf(Part.Text("Aún no lo has hecho: usa la herramienta que lo hace.")))
                     return@repeat
                 }
+                if (local && single) noteSlow(query, used, now)
                 // Si tras usar herramientas no dice nada, se cuenta lo que han hecho («Alarma puesta a las 7:00.»).
                 return reply.text.ifBlank { lastResults.joinToString(" ") { it.content }.ifBlank { "Hecho." } }
             }
             val results = ArrayList<Part>()
+            // Por si otra petición empezó mientras esta esperaba su turno (la pregunta «¿a cuál?» es de esta).
+            tools.currentRun = id
             for (call in calls) {
+                used += call.name
                 val label = tools.describe(call)
                 addStep(id, label)
                 val out = if (call.name == ToolBox.SCREEN_TOOL) {
@@ -489,15 +495,30 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             }
             history += Message(Role.User, results)
             lastResults = results.filterIsInstance<Part.Result>()
+            // «¿A cuál de las Lauras?»: la pregunta va directa al usuario, para que el modelo no elija por su cuenta.
+            if (tools.pendingContact?.runId == id) {
+                val answer = lastResults.joinToString(" ") { it.content.trim() }
+                history += Message(Role.Assistant, listOf(Part.Text(answer)))
+                return answer
+            }
             // Con el cerebro del móvil, una orden sencilla ya hecha se contesta al momento con lo que ha pasado,
             // sin esperar a que el modelo lo cuente (lo leerá junto con la próxima petición).
             if (local && single && calls.all { it.name in ToolBox.DIRECT } && lastResults.none { it.isError }) {
                 val answer = lastResults.joinToString(" ") { it.content.trim() }.ifBlank { "Hecho." }
                 history += Message(Role.Assistant, listOf(Part.Text(answer)))
+                noteSlow(query, used, now)
                 return answer
             }
         }
         return "Lo dejo aquí: me estaba costando terminarlo en pocos pasos."
+    }
+
+    /** Una orden sencilla que ha tenido que hacer el cerebro: se apunta, para que la próxima vez vaya al momento. */
+    private suspend fun noteSlow(query: String, used: List<String>, started: Long) {
+        if (used.isEmpty()) return
+        val millis = System.currentTimeMillis() - started
+        android.util.Log.i("MonsoLento", "Por el cerebro: ${used.distinct()} en $millis ms")
+        withContext(Dispatchers.IO) { SlowOrders.note(context, query, used, millis) }
     }
 
     private suspend fun runScreenAgent(id: Long, task: String, provider: AiProvider, cfg: AiConfig): ToolOutput {

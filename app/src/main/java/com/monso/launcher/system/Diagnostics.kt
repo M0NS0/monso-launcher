@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.speech.SpeechRecognizer
 import androidx.core.content.FileProvider
 import com.monso.launcher.BuildConfig
+import com.monso.launcher.assistant.SlowOrders
 import com.monso.launcher.data.AppGraph
 import java.io.File
 import java.time.LocalDateTime
@@ -40,6 +41,9 @@ object Diagnostics {
             appendLine("Voz: reconocimiento ${available { SpeechRecognizer.isRecognitionAvailable(context) }}, en el móvil ${available { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }}")
             appendLine("Servicio de reconocimiento: " + (runCatching { Settings.Secure.getString(context.contentResolver, "voice_recognition_service") }.getOrNull() ?: "?"))
             appendLine("Asistente: " + (runCatching { Settings.Secure.getString(context.contentResolver, "assistant") }.getOrNull() ?: "?"))
+            appendLine()
+            appendLine("Órdenes sencillas que ha tenido que hacer el cerebro (para que la próxima vez vayan al momento):")
+            appendLine(SlowOrders.read(context).ifBlank { "(ninguna)" })
             appendLine()
             appendLine("Registro de Monso (lo último):")
             append(ownLog())

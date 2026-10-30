@@ -301,9 +301,9 @@ class ParaphraseTest {
     fun loDichoSeQuedaTalCual() {
         val m = LocalIntents.match("Dile a Pablo que mañana no puedo, por favor") { false }!!
         assertEquals("Mañana no puedo", m.call!!.args["texto"].toString().trim('"'))
-        val n = LocalIntents.match("¿Le escribes a Lucía que llego en diez minutos?") { false }!!
-        assertEquals("enviar_mensaje", n.call!!.name)
-        assertEquals("Llego en diez minutos", n.call!!.args["texto"].toString().trim('"'))
-        assertEquals("lucia", n.call!!.args["contacto"].toString().trim('"'))
+        val n = LocalIntents.match("¿Le escribes a Lucía que llego en diez minutos?") { false }!!.call!!
+        assertEquals("enviar_mensaje", n.name)
+        assertEquals("Llego en diez minutos", n.args["texto"].toString().trim('"'))
+        assertEquals("lucia", n.args["contacto"].toString().trim('"'))
     }
 }
