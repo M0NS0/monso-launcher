@@ -21,7 +21,7 @@ FRASES = {
     "ninguno": "Ninguna, déjalo.",
     "ajustes": "Abre los ajustes.",
     "google": "Toca Google.",
-    "atras": "Atrás.",
+    "atras": "Vuelve atrás.",
     "linterna": "Enciende la linterna.",
     "gracias": "Muchas gracias.",
 }
