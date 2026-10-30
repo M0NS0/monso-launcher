@@ -68,6 +68,17 @@ escribir() {
   done
 }
 
+# Un contacto con teléfono, sin cuenta (como los guardados en el propio móvil). $1: nombre, $2: teléfono.
+crear_contacto() {
+  local id
+  adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n: > /dev/null 2>&1
+  id=$(adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id --sort "_id\ DESC" 2>/dev/null \
+    | head -1 | sed -n 's/.*_id=\([0-9]*\).*/\1/p')
+  if [ -z "$id" ]; then echo "AVISO: no se ha podido crear el contacto $1"; return 0; fi
+  adb shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'$1'" > /dev/null 2>&1
+  adb shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:$2 --bind data2:i:2" > /dev/null 2>&1
+}
+
 # A veces una app de Google del emulador se cuelga y su aviso («… isn't responding») tapa la pantalla: se cierra.
 cerrar_cuelgues() {
   local i
@@ -95,6 +106,11 @@ adb install -r -g "$APK" || { echo "FALLO AL INSTALAR"; exit 0; }
 adb shell cmd notification allow_listener "$PKG/$PKG.service.MonsoNotificationListener" || true
 adb shell appops set "$PKG" GET_USAGE_STATS allow || true
 adb shell cmd package set-home-activity "$PKG/.MainActivity" || true
+# Tres contactos que se parecen («Laura»), para ver que Monso pregunta a cuál en vez de elegir a ciegas.
+crear_contacto "Laura Garcia" 600111222
+crear_contacto "Laura Martin" 655334521
+crear_contacto "Laura Perez" 611987654
+adb shell content query --uri content://com.android.contacts/contacts --projection display_name > "$OUT/contactos.txt" 2>&1 || true
 adb logcat -c
 
 adb shell am start -W -n "$PKG/.MainActivity"
@@ -240,6 +256,39 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   sleep 5
   shot 12c-orden-atras
   if has_text "$fuera"; then echo "OK: «atrás» vuelve en la app de delante"; else echo "AVISO: «atrás» no ha vuelto a la lista de Ajustes"; fi
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+
+  # Varios contactos parecidos: Monso pregunta a cuál, con las opciones para tocar, y entiende «la segunda». (Tras
+  # pedir algo el cuadro de texto pierde el foco: para escribir otra cosa se vuelve a abrir Monso.)
+  abrir_monso() {
+    adb shell input keyevent KEYCODE_HOME
+    sleep 2
+    adb shell am start -W -n "$PKG/.assist.AssistActivity" > /dev/null 2>&1
+    sleep 5
+  }
+  abrir_monso
+  escribir "llama%sa%slaura"
+  tap_text "Pedírselo a Monso"
+  sleep 6
+  shot 12d-a-cual-llamo
+  if has_text "A cuál llamo" && has_text "Laura Martin"; then echo "OK: con varias Lauras pregunta a cuál llamar, con las opciones"; else echo "FALLO: con varias Lauras no pregunta a cuál llamar"; fi
+  tap_text "Ninguno"
+  sleep 4
+  shot 12e-ninguno
+  if has_text "no llamo a nadie"; then echo "OK: tocar «Ninguno» no llama a nadie"; else echo "FALLO: tocar «Ninguno» no cancela la llamada"; fi
+  abrir_monso
+  escribir "escribe%sa%slaura%sque%sllego%starde"
+  tap_text "Pedírselo a Monso"
+  sleep 6
+  shot 12f-a-cual-envio
+  if has_text "se lo envío"; then echo "OK: con varias Lauras pregunta a cuál enviar el mensaje"; else echo "FALLO: con varias Lauras no pregunta a cuál enviar"; fi
+  abrir_monso
+  escribir "la%ssegunda"
+  tap_text "Pedírselo a Monso"
+  sleep 8
+  shot 12g-la-segunda
+  if has_text "a Laura Martin"; then echo "OK: «la segunda» envía el mensaje a Laura Martin"; else echo "FALLO: «la segunda» no ha enviado el mensaje a la segunda Laura"; fi
   adb shell input keyevent KEYCODE_HOME
   sleep 3
 
@@ -401,9 +450,24 @@ if [ "${QA_PARTE:-base}" = "voz" ]; then
   sleep 10
   shot 31-voz-alarma
   if has_text "puesta a las 7:30"; then echo "OK: por voz, alarma a las 7:30"; else echo "FALLO: por voz no ha puesto la alarma"; fi
-  # Sin tocar nada: sigue escuchando tras contestar.
+  # Sin tocar nada: sigue escuchando tras contestar. Dicho de otra forma, igual de rápido (sin el modelo).
+  sleep 7
+  decir despertador
+  sleep 10
+  shot 31b-voz-despertador
+  if has_text "puesta a las 8:15"; then echo "OK: por voz, «¿me pones el despertador…?» pone la alarma"; else echo "FALLO: por voz, «¿me pones el despertador…?» no ha puesto la alarma"; fi
+  sleep 7
+  # Varias Lauras: pregunta a cuál, y sigue escuchando la respuesta.
+  decir laura
+  sleep 10
+  shot 31c-voz-a-cual
+  if has_text "A cuál llamo"; then echo "OK: por voz, con varias Lauras pregunta a cuál llamar"; else echo "FALLO: por voz, con varias Lauras no pregunta a cuál"; fi
+  sleep 6
+  decir ninguno
+  sleep 8
+  shot 31d-voz-ninguno
+  if has_text "no llamo a nadie"; then echo "OK: por voz, «ninguno» no llama a nadie"; else echo "FALLO: por voz, «ninguno» no ha cancelado la llamada"; fi
   sleep 4
-  sleep 3
   decir ajustes
   sleep 10
   shot 32-voz-ajustes

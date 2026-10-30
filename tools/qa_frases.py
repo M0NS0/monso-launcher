@@ -16,6 +16,9 @@ RATE = 16000
 
 FRASES = {
     "alarma": "Pon una alarma a las siete y media.",
+    "despertador": "¿Me pones el despertador a las ocho y cuarto?",
+    "laura": "Llama a Laura.",
+    "ninguno": "A ninguna.",
     "ajustes": "Abre los ajustes.",
     "google": "Toca Google.",
     "atras": "Atrás.",
