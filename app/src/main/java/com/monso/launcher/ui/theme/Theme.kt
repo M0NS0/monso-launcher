@@ -145,7 +145,7 @@ fun Modifier.monsoSurface(color: Color, grain: Float = LocalMonso.current.grain)
     }
     return this.drawBehind {
         drawRect(color)
-        drawRect(brush, alpha = grain.coerceIn(0f, 1f), blendMode = BlendMode.SoftLight)
+        drawRect(brush, alpha = grain.coerceIn(0f, 1f), blendMode = BlendMode.Softlight)
     }
 }
 
