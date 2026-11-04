@@ -1,6 +1,6 @@
 # Monso Launcher — Especificación y estado
 
-*Actualizado: 30 de octubre de 2026 · Estado: versión 0.1.52 publicada. Tras una semana de uso del cliente: las órdenes dichas de otras formas («¿me pones el despertador a las 7?», «enciéndeme la linterna», «pásala»…) van igual de rápido que las de siempre, y al llamar o escribir con varios contactos parecidos Monso pregunta a cuál. Sigue la conversación por voz en tiempo real (escucha continua, se le puede interrumpir, respuestas dichas frase a frase y manejo de la app de delante con la voz) y el modo ligero de memoria para que el móvil vaya fluido. Probado en el emulador escribiendo, tocando y hablando*
+*Actualizado: 4 de noviembre de 2026 · Estado: versión 0.1.56 publicada. Tras la segunda ronda de opiniones de quienes lo usan: fondos nuevos (el cuero amarillo, ahora con granulado de piel) y cualquier color, relojes de verdad distintos, concentración con la duración a mano, objetivos fijos (cada día, entre semana…), más de 7 favoritas, webs en el inicio, el resumen del día a la hora que se quiera y el tiempo de pantalla en el inicio. Sigue la conversación por voz en tiempo real, las órdenes dichas de cualquier forma al momento y la pregunta «¿a cuál?» con contactos parecidos. Probado en el emulador escribiendo, tocando y hablando*
 
 ## 1. Visión
 Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a medida para el POCO X7 Pro del cliente. Pantalla de inicio limpia en negro y amarillo, información útil de un vistazo y el asistente «Monso»: entiende voz y texto, controla el móvil, resume las notificaciones y ayuda a cumplir los objetivos del día y a usar menos el móvil.
@@ -15,7 +15,7 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
 
 ## 3. Estado
 
-### Hecho (0.1.52, probado en emulador con el APK optimizado y firmado; el cerebro, en el emulador con el procesador; la conversación hablada, con la versión de depuración)
+### Hecho (0.1.56, probado en emulador con el APK optimizado y firmado; el cerebro, en el emulador con el procesador; la conversación hablada, con la versión de depuración)
 - **Inicio:** hora y fecha, el tiempo (Open-Meteo, por ubicación o ciudad), próximo evento y música con controles. Objetivos del día en la cabecera, tiempo de pantalla de hoy (bienestar digital: tiempo, desbloqueos y la app que más; tocarlo abre el detalle), widgets del espacio, resumen de avisos (con IA si está activada), sugerencias por hora del día (con auriculares, primero la app de música) y favoritas con su aviso debajo (responder, descartar y abrir).
   - **Favoritas:** hasta 14 por espacio, apps y webs. Si no caben con el espacio entre apps elegido, se juntan un poco las filas y, si aún no caben, se ponen en dos columnas (con el número de avisos, sin la línea del aviso); antes, las que no cabían no salían.
   - **Webs en el inicio** sin pasar por Chrome: las de Google con un toque (Google, Gmail, Drive, Calendar, Classroom, Docs, Fotos, Traductor, Keep, Gemini) o cualquier dirección, desde Personalizar › Inicio o el menú de cualquier navegador. Se abren en el navegador; mantener pulsada una para cambiarla o quitarla.
