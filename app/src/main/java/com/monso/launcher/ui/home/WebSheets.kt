@@ -3,15 +3,15 @@ package com.monso.launcher.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -70,6 +70,7 @@ private fun Field(value: String, hint: String, keyboard: KeyboardOptions, onChan
  * Añadir (o cambiar, con [editing]) un acceso a una web en el inicio, sin pasar por Chrome: las de Google con un toque,
  * o cualquiera escribiendo su dirección.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddWebSheet(editing: WebLink? = null, onSave: (name: String, address: String) -> Boolean, onDismiss: () -> Unit) {
     val c = LocalMonso.current
@@ -83,7 +84,7 @@ fun AddWebSheet(editing: WebLink? = null, onSave: (name: String, address: String
         Label(if (editing != null) "Cambiar la web" else "Añadir una web al inicio", color = c.accent)
         if (editing == null) {
             T("Las de Google, con un toque:", size = 13.sp, color = c.muted, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 WebLinks.GOOGLE.forEach { (label, url) ->
                     Pill(label, selected = address == url.removePrefix("https://"), glyph = "globe") {
                         name = label

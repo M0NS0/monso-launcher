@@ -292,6 +292,152 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   adb shell input keyevent KEYCODE_HOME
   sleep 3
 
+  # ---------- Lo que pidieron quienes lo probaron ----------
+  abrir_personalizar() {
+    adb shell input keyevent KEYCODE_HOME
+    sleep 2
+    adb shell input swipe 540 600 540 600 1200
+    sleep 4
+  }
+  bajar_hasta() {  # $1: texto (desliza la hoja hasta verlo)
+    for _ in 1 2 3 4 5 6 7 8; do
+      if has_text "$1"; then return 0; fi
+      adb shell input swipe 540 1900 540 1000 1500
+      sleep 2
+    done
+  }
+
+  # Objetivos: el «+» abre una tarjeta en la que se puede escribir, y «Cada día» lo deja fijo.
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+  tap_text "Añadir un objetivo"
+  sleep 3
+  shot 15a-objetivo-nuevo
+  escribir "Estudiar"
+  tap_text "=Cada día"
+  sleep 1
+  tap_text "=Añadir"
+  sleep 3
+  shot 15b-objetivo-anadido
+  if has_text "Estudiar"; then echo "OK: el «+» de objetivos deja escribir y lo añade"; else echo "FALLO: el «+» de objetivos no ha añadido el objetivo"; fi
+  adb shell input keyevent KEYCODE_HOME
+  sleep 2
+
+  # Todas las apps: «Cerrar» siempre a la vista.
+  adb shell input swipe 1050 1500 1050 2000 900
+  sleep 4
+  shot 15c-todas-las-apps
+  tap_text "=Cerrar"
+  sleep 3
+  if has_text "Todas las apps"; then echo "FALLO: «Cerrar» no cierra la lista de todas las apps"; else echo "OK: la lista de todas las apps se cierra con «Cerrar»"; fi
+  adb shell input keyevent KEYCODE_HOME
+  sleep 2
+
+  # Webs en el inicio sin pasar por Chrome: Personalizar › Inicio › Añadir una web › Classroom.
+  abrir_personalizar
+  tap_text "=Inicio"
+  sleep 3
+  bajar_hasta "Añadir una web"
+  tap_text "Añadir una web"
+  sleep 3
+  shot 15d-web-nueva
+  tap_text "=Classroom"
+  sleep 1
+  tap_text "Añadir al inicio"
+  sleep 3
+  # Y más de 7 favoritas: hasta 12, con cinco apps más en Personal.
+  abrir_personalizar
+  tap_text "=Inicio"
+  sleep 3
+  bajar_hasta "Favoritas por espacio"
+  tap_text "=12"
+  sleep 2
+  tap_text "=Espacios"
+  sleep 3
+  tap_text "Añadir o quitar"
+  sleep 4
+  for app in Calendar Camera Clock Contacts Files; do tap_text "=$app"; sleep 1; done
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  adb shell input keyevent KEYCODE_HOME
+  sleep 4
+  shot 15e-inicio-favoritas-y-web
+  if has_text "Classroom"; then echo "OK: la web añadida sale en el inicio"; else echo "FALLO: la web añadida no sale en el inicio"; fi
+  if has_text "Files" && has_text "Maps"; then echo "OK: con más de 7 favoritas se ven todas (sin modo compacto)"; else echo "FALLO: no se ven todas las favoritas"; fi
+  if has_text "desbloqueos\|Tiempo de pantalla"; then echo "OK: el tiempo de pantalla de hoy sale en el inicio"; else echo "FALLO: el tiempo de pantalla no sale en el inicio"; fi
+  tap_text "=Classroom"
+  sleep 8
+  web=$(adb shell dumpsys activity activities | grep -m1 "topResumedActivity")
+  echo "delante: $web"
+  if echo "$web" | grep -qi "chrome\|browser"; then echo "OK: la web del inicio se abre en el navegador"; else echo "FALLO: la web del inicio no abre el navegador"; fi
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+
+  # Resumen del día a otra hora.
+  abrir_personalizar
+  tap_text "=Bienestar"
+  sleep 3
+  bajar_hasta "Resumen del día"
+  tap_text "=23:00"
+  sleep 2
+  shot 15f-resumen-23
+  if has_text "A las 23:00"; then echo "OK: el resumen del día se puede poner a otra hora"; else echo "FALLO: no se ha cambiado la hora del resumen del día"; fi
+
+  # Aspecto: cuero amarillo (con granulado), papel y el reloj grueso, para ver las capturas.
+  abrir_personalizar
+  tap_text "Cuero amarillo"
+  sleep 2
+  shot 16a-aspecto-cuero
+  bajar_hasta "Apilado"
+  tap_text "=Grueso"
+  sleep 2
+  shot 16b-relojes
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  shot 16c-inicio-cuero-grueso
+  abrir_personalizar
+  tap_text "=Papel"
+  sleep 2
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  shot 16d-inicio-papel
+  abrir_personalizar
+  tap_text "Negro cálido"
+  sleep 2
+  bajar_hasta "Apilado"
+  tap_text "=Condensado"
+  sleep 2
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  shot 16e-inicio-condensado
+
+  # Concentración: al entrar se elige cuánto; en marcha se alarga o se termina (tocando el espacio, arriba).
+  adb shell input keyevent KEYCODE_HOME
+  sleep 2
+  tap_text "=Personal"
+  sleep 3
+  tap_text "=Trabajo"
+  sleep 3
+  shot 16f-concentracion-cuanto
+  if has_text "Cuánto tiempo"; then echo "OK: al entrar en Concentración pregunta cuánto tiempo"; else echo "FALLO: no pregunta cuánto dura la concentración"; fi
+  tap_text "=45 min"
+  sleep 1
+  tap_text "Empezar"
+  sleep 4
+  shot 16g-concentracion
+  if has_text "45 min\|44 min"; then echo "OK: la concentración empieza con la duración elegida"; else echo "FALLO: la concentración no ha empezado con 45 min"; fi
+  tap_text "Concentraci"
+  sleep 3
+  tap_text "=+15 min"
+  sleep 3
+  shot 16h-concentracion-alargada
+  if has_text "Quedan 1 h\|Quedan 59 min"; then echo "OK: la concentración se alarga desde el inicio"; else echo "FALLO: no se ha alargado la concentración"; fi
+  tap_text "Terminar ahora"
+  sleep 3
+  if has_text "Concentraci"; then echo "FALLO: «Terminar ahora» no termina la concentración"; else echo "OK: «Terminar ahora» termina la concentración"; fi
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+
   # «Oye Monso»: activarlo descarga el modelo de voz, lo prepara y arranca la escucha.
   adb shell input swipe 540 600 540 600 1200
   sleep 4

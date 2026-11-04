@@ -39,6 +39,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -275,7 +277,8 @@ fun GoalsRow(goals: List<Goal>, onToggle: (Goal) -> Unit, onHold: (Goal) -> Unit
                 .size(30.dp)
                 .clip(CircleShape)
                 .border(1.dp, c.line, CircleShape)
-                .clickable(onClick = onAdd),
+                .clickable(onClick = onAdd)
+                .semantics { contentDescription = "Añadir un objetivo" },
             contentAlignment = Alignment.Center,
         ) {
             Glyph(Glyphs.get("plus"), c.muted, 14.dp)
