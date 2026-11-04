@@ -225,7 +225,7 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                 spaceName = space?.name ?: "Inicio",
                 spaceCount = cfg.spaces.size,
                 activeIndex = spaceIndex,
-                focusMinutesLeft = if (focusActive) (((cfg.focusUntil - now) / 60_000L).toInt() + 1) else null,
+                focusMinutesLeft = if (focusActive) focusMinutesLeft(cfg.focusUntil) else null,
                 onCustomize = { overlay = Overlay.Customize() },
                 onSpace = {
                     // Con la concentración en marcha, el panel para alargarla o terminarla; si no, el espacio siguiente.
@@ -484,7 +484,7 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                 onDismiss = { overlay = Overlay.None },
             )
             Overlay.FocusActive -> FocusActiveSheet(
-                minutesLeft = (((cfg.focusUntil - now) / 60_000L).toInt() + 1).coerceAtLeast(1),
+                minutesLeft = focusMinutesLeft(cfg.focusUntil),
                 onExtend = { vm.extendFocus(it) },
                 onEnd = { vm.endFocus() },
                 onDismiss = { overlay = Overlay.None },
@@ -529,6 +529,13 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
         }
     }
 }
+
+/**
+ * Minutos que quedan de concentración, redondeando hacia arriba desde ahora mismo (con la marca del minuto, recién
+ * empezada una de 45 salía «46 min»).
+ */
+private fun focusMinutesLeft(until: Long): Int =
+    kotlin.math.ceil((until - System.currentTimeMillis()) / 60_000.0).toInt().coerceAtLeast(1)
 
 @Composable
 private fun EmptyFavorites() {

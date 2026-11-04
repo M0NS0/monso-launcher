@@ -378,10 +378,17 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   tap_text "=Bienestar"
   sleep 3
   bajar_hasta "Resumen del día"
-  tap_text "=23:00"
-  sleep 2
+  # La lista puede seguir moviéndose un poco tras deslizar (el emulador dibuja despacio): si el toque no acierta, se
+  # vuelve a buscar el botón y a tocar.
+  sleep 4
+  resumen=no
+  for _ in 1 2 3; do
+    tap_text "=23:00"
+    sleep 3
+    if has_text "A las 23:00"; then resumen=si; break; fi
+  done
   shot 15f-resumen-23
-  if has_text "A las 23:00"; then echo "OK: el resumen del día se puede poner a otra hora"; else echo "FALLO: no se ha cambiado la hora del resumen del día"; fi
+  if [ "$resumen" = si ]; then echo "OK: el resumen del día se puede poner a otra hora"; else echo "FALLO: no se ha cambiado la hora del resumen del día"; fi
 
   # Aspecto: cuero amarillo (con granulado), papel y el reloj grueso, para ver las capturas.
   abrir_personalizar

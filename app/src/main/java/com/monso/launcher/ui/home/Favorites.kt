@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -186,23 +187,27 @@ fun FavoritesBlock(
     modifier: Modifier = Modifier,
     row: @Composable (item: FavItem, height: Dp, twoColumns: Boolean) -> Unit,
 ) {
+    val density = LocalDensity.current
     BoxWithConstraints(modifier) {
         val n = items.size
-        val line = 26.dp
-        val minRow = 44.dp
+        // En píxeles enteros: con dp, al redondear cada fila hacia arriba, la última dejaba de caber por un píxel.
+        val linePx = with(density) { 30.dp.roundToPx() }
+        val minPx = with(density) { 44.dp.roundToPx() }
+        val rowPx = with(density) { rowHeight.roundToPx() }
         val lines = items.count(hasLine)
-        val available = maxHeight
+        val available = constraints.maxHeight
+        fun dp(px: Int): Dp = with(density) { px.toDp() }
         when {
             n == 0 -> Unit
-            !constraints.hasBoundedHeight || rowHeight * n + line * lines <= available ->
+            !constraints.hasBoundedHeight || rowPx * n + linePx * lines <= available ->
                 FitColumn(Modifier.fillMaxWidth()) { items.forEach { row(it, rowHeight, false) } }
-            (available - line * lines) / n >= minRow -> {
-                val squeezed = (available - line * lines) / n
+            (available - linePx * lines) / n >= minPx -> {
+                val squeezed = dp((available - linePx * lines) / n)
                 FitColumn(Modifier.fillMaxWidth()) { items.forEach { row(it, squeezed, false) } }
             }
             else -> {
                 val perColumn = (n + 1) / 2
-                val height = minOf(rowHeight, maxOf(minRow, available / perColumn))
+                val height = dp(minOf(rowPx, maxOf(minPx, available / perColumn)))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FitColumn(Modifier.weight(1f)) { items.take(perColumn).forEach { row(it, height, true) } }
                     FitColumn(Modifier.weight(1f)) { items.drop(perColumn).forEach { row(it, height, true) } }
