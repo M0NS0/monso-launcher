@@ -382,12 +382,19 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   # La lista puede seguir moviéndose un poco tras deslizar (el emulador dibuja despacio): si el toque no acierta, se
   # vuelve a buscar el botón y a tocar.
   sleep 4
+  # Al final de la lista, el estiramiento del final (con las animaciones quitadas en el emulador) deja los botones algo
+  # más arriba de donde dice uiautomator, como con el diagnóstico: si el toque no acierta, se prueba un poco más arriba.
   resumen=no
-  for _ in 1 2 3; do
-    tap_text "=23:00"
-    sleep 3
-    if has_text "A las 23:00"; then resumen=si; break; fi
-  done
+  xy=$(find_text "=23:00")
+  if [ -n "$xy" ]; then
+    x=${xy% *}; y=${xy#* }
+    for dy in 0 -100 -60 -140; do
+      adb shell input tap "$x" $((y + dy))
+      echo "toque 23:00 -> $x $((y + dy))"
+      sleep 3
+      if has_text "A las 23:00"; then resumen=si; break; fi
+    done
+  fi
   shot 15f-resumen-23
   if [ "$resumen" = si ]; then echo "OK: el resumen del día se puede poner a otra hora"; else echo "FALLO: no se ha cambiado la hora del resumen del día"; fi
 
