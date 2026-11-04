@@ -73,6 +73,11 @@ import com.monso.launcher.wellbeing.formatMinutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.monso.launcher.wellbeing.GoalPlan
+import com.monso.launcher.wellbeing.FocusController
+import androidx.compose.ui.text.style.TextAlign
+import com.monso.launcher.ui.theme.Glyph
+import com.monso.launcher.ui.theme.Glyphs
 
 private fun open(context: android.content.Context, url: String) {
     SystemActions.start(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -549,7 +554,7 @@ fun PermissionLine(title: String, subtitle: String, done: Boolean, onEnable: () 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WellbeingTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, onPickLimit: () -> Unit) {
+fun WellbeingTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, onPickLimit: () -> Unit, onAddRoutine: () -> Unit) {
     val c = LocalMonso.current
     val context = LocalContext.current
     val host = LocalHost.current
@@ -638,15 +643,22 @@ fun WellbeingTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry
     }
 
     Section("Concentración") {
-        Label("Duración")
+        Label("Duración de serie")
         Spacer(Modifier.height(8.dp))
-        Choice(listOf(25 to "25 min", 45 to "45 min", 60 to "1 h", 90 to "1 h 30", 120 to "2 h"), w.focusMinutes) { v -> set { it.copy(focusMinutes = v) } }
+        DurationPicker(w.focusMinutes) { v -> set { it.copy(focusMinutes = v) } }
+        ToggleRow("Preguntar cuánto tiempo al entrar", w.focusAsk, "Al pasar al espacio Concentración desde el inicio") { v -> set { it.copy(focusAsk = v) } }
         ToggleRow("Activar No molestar del sistema", w.focusDnd, "Solo dejará pasar lo que marques como prioritario") { v -> set { it.copy(focusDnd = v) } }
         val dndAllowed = remember(tick) { DeviceActions.dndAccess(context) }
         if (w.focusDnd && !dndAllowed) {
             PermissionLine("Permiso de No molestar", "Para activarlo y quitarlo solo", false) { DeviceActions.openDndAccess(context) }
         }
-        Row(Modifier.padding(top = 8.dp)) { Pill("Empezar ahora", selected = true, glyph = "moon") { vm.startFocus(w.focusMinutes) } }
+        Row(Modifier.padding(top = 8.dp)) { Pill("Empezar ahora · ${formatMinutes(w.focusMinutes)}", selected = true, glyph = "moon") { vm.startFocus(w.focusMinutes) } }
+        T(
+            "Con la concentración en marcha, toca el nombre del espacio arriba en el inicio para alargarla, acortarla o terminarla.",
+            size = 12.sp,
+            color = c.muted,
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 
     Section("Objetivos del día") {
@@ -661,11 +673,67 @@ fun WellbeingTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry
                 }
             }
         }
-        ToggleRow("Resumen por la noche", w.nightSummary, "A las 21:30: objetivos y uso del día") { v -> set { it.copy(nightSummary = v) } }
+        ToggleRow("Resumen del día", w.nightSummary, "A las ${clockText(w.nightMinutes)}: objetivos y uso del día") { v -> set { it.copy(nightSummary = v) } }
+        if (w.nightSummary) {
+            TimePicker(w.nightMinutes, listOf(20 * 60, 21 * 60, 21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30)) { v ->
+                set { it.copy(nightMinutes = v) }
+            }
+            Spacer(Modifier.height(6.dp))
+        }
         ToggleRow("Recordatorio en apps de ocio", w.leisureNudge, "Tras 10 minutos en redes o vídeos, si tienes algo pendiente") { v -> set { it.copy(leisureNudge = v) } }
         val notify = remember(tick) { granted(context, Manifest.permission.POST_NOTIFICATIONS) }
         if (!notify) {
             PermissionLine("Notificaciones de Monso", "Para los recordatorios", false) { host?.askPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) }
         }
+    }
+
+    Section("Objetivos fijos") {
+        T("Se ponen solos los días que toca, sin escribirlos cada vez.", size = 12.sp, color = c.muted, modifier = Modifier.padding(bottom = 8.dp))
+        if (cfg.routines.isEmpty()) T("Ninguno todavía.", size = 14.sp, color = c.muted)
+        cfg.routines.forEach { r ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Glyph(Glyphs.get("repeat"), c.muted, 16.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    T(r.text, size = 15.sp, maxLines = 1)
+                    T(GoalPlan.describe(r.days).replaceFirstChar { it.uppercaseChar() }, size = 12.sp, color = c.muted, maxLines = 1)
+                }
+                GlyphButton("x", "Quitar", size = 34.dp) { vm.stopRoutine(r.id) }
+            }
+        }
+        Row(Modifier.padding(top = 8.dp)) { Pill("Añadir un objetivo fijo", accent = true, glyph = "repeat", onClick = onAddRoutine) }
+    }
+}
+
+/** «21:30». */
+private fun clockText(minutes: Int): String = "%02d:%02d".format((minutes / 60) % 24, minutes % 60)
+
+/** Duraciones típicas y, para afinar, − y + de 5 en 5 minutos (de 5 minutos a 12 horas). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DurationPicker(minutes: Int, onChange: (Int) -> Unit) {
+    val c = LocalMonso.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(25, 45, 60, 90, 120, 180, 240).forEach { m -> Pill(formatMinutes(m), selected = m == minutes) { onChange(m) } }
+    }
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlyphButton("minus", "Cinco minutos menos", size = 40.dp, tint = c.paper) { onChange((minutes - 5).coerceAtLeast(5)) }
+        T(formatMinutes(minutes), size = 20.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, modifier = Modifier.width(120.dp))
+        GlyphButton("plus", "Cinco minutos más", size = 40.dp, tint = c.paper) { onChange((minutes + 5).coerceAtMost(FocusController.MAX_MINUTES)) }
+    }
+}
+
+/** Unas horas a mano y − y + de 15 en 15 minutos. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TimePicker(minutes: Int, presets: List<Int>, onChange: (Int) -> Unit) {
+    val c = LocalMonso.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        presets.forEach { m -> Pill(clockText(m), selected = m == minutes) { onChange(m) } }
+    }
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlyphButton("minus", "Un cuarto de hora antes", size = 40.dp, tint = c.paper) { onChange(((minutes - 15) + 24 * 60) % (24 * 60)) }
+        T(clockText(minutes), size = 20.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, modifier = Modifier.width(120.dp))
+        GlyphButton("plus", "Un cuarto de hora después", size = 40.dp, tint = c.paper) { onChange((minutes + 15) % (24 * 60)) }
     }
 }

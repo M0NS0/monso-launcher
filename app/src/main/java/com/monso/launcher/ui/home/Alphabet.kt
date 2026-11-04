@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -55,17 +59,20 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.search.LocalSearch
-import com.monso.launcher.ui.theme.GlyphButton
+import com.monso.launcher.ui.theme.Glyph
+import com.monso.launcher.ui.theme.Glyphs
 import com.monso.launcher.ui.theme.Label
 import com.monso.launcher.ui.theme.LocalMonso
 import com.monso.launcher.ui.theme.LocalMonsoType
 import com.monso.launcher.ui.theme.T
 import kotlin.math.exp
 import kotlin.math.roundToInt
+import com.monso.launcher.ui.theme.monsoSurface
 
 val LETTERS: List<Char> = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ#".toList()
 
@@ -297,29 +304,89 @@ fun AllAppsDrawer(
         val target = letter?.let { headerIndex[it] }
         if (target != null) state.scrollToItem(target)
     }
-    Box(
+    // Deslizar hacia abajo estando arriba del todo cierra la lista (como una hoja), además de la × y de «atrás»: en
+    // algunos móviles (HyperOS) el gesto de atrás no llega a la pantalla de inicio de otro launcher.
+    val density = LocalDensity.current
+    val close by rememberUpdatedState(onClose)
+    val pullToClose = remember(density) {
+        val limit = with(density) { 110.dp.toPx() }
+        object : NestedScrollConnection {
+            var pulled = 0f
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0f) {
+                    pulled += available.y
+                    if (pulled > limit) {
+                        pulled = 0f
+                        close()
+                    }
+                } else if (consumed.y != 0f || available.y < 0f) {
+                    pulled = 0f
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                pulled = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+    Column(
         Modifier
             .fillMaxSize()
-            .background(if (c.wallpaper) c.ink2 else c.ink)
-            .clickable(interactionSource = null, indication = null) {},
+            .monsoSurface(if (c.wallpaper) c.ink2 else c.ink)
+            .clickable(interactionSource = null, indication = null) {}
+            .windowInsetsPadding(WindowInsets.systemBars),
     ) {
+        // La cabecera, con la ×, siempre a la vista (antes se iba al saltar a una letra).
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = if (rightSide) 18.dp else 52.dp, end = if (rightSide) 52.dp else 18.dp, top = 6.dp, bottom = 2.dp)
+                .pointerInput(Unit) {
+                    var drag = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { drag = 0f },
+                        onVerticalDrag = { change, dy ->
+                            drag += dy
+                            if (drag > 60.dp.toPx()) {
+                                change.consume()
+                                drag = Float.NEGATIVE_INFINITY
+                                close()
+                            }
+                        },
+                    )
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Label("Todas las apps · $total")
+            Spacer(Modifier.weight(1f))
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .border(1.dp, c.line, RoundedCornerShape(50))
+                    .clickable(onClick = onClose)
+                    .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                T("Cerrar", size = 13.sp)
+                Spacer(Modifier.width(4.dp))
+                Glyph(Glyphs.get("x"), c.paper, 16.dp)
+            }
+        }
         LazyColumn(
             state = state,
             modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars)
+                .weight(1f)
+                .fillMaxWidth()
+                .nestedScroll(pullToClose)
                 .padding(start = if (rightSide) 18.dp else 52.dp, end = if (rightSide) 52.dp else 18.dp),
         ) {
-            item {
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Label("Todas las apps · $total")
-                    Spacer(Modifier.weight(1f))
-                    GlyphButton("x", "Cerrar", onClick = onClose)
-                }
-            }
+            item { Spacer(Modifier.height(1.dp)) }
             for (l in order) {
                 stickyHeader(key = "h$l") {
-                    Box(Modifier.fillMaxWidth().background(if (c.wallpaper) c.ink2 else c.ink).padding(top = 14.dp, bottom = 4.dp, start = 4.dp)) {
+                    Box(Modifier.fillMaxWidth().monsoSurface(if (c.wallpaper) c.ink2 else c.ink).padding(top = 14.dp, bottom = 4.dp, start = 4.dp)) {
                         BasicText(
                             l.toString(),
                             style = TextStyle(

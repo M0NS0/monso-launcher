@@ -47,6 +47,7 @@ import com.monso.launcher.ui.theme.LocalMonsoType
 import com.monso.launcher.ui.theme.Pill
 import com.monso.launcher.ui.theme.StitchChip
 import com.monso.launcher.ui.theme.T
+import com.monso.launcher.ui.theme.monsoSurface
 
 /** Con el primer vistazo del día: «¿Qué quieres conseguir hoy?». */
 @OptIn(ExperimentalLayoutApi::class)
@@ -73,7 +74,7 @@ fun MorningPrompt(goals: List<Goal>, onAdd: (String) -> Unit, onToggle: (Goal) -
                 .fillMaxWidth()
                 .clip(shape)
                 .clickable(interactionSource = null, indication = null) {}
-                .background(c.ink2)
+                .monsoSurface(c.ink2)
                 .border(1.dp, c.line, shape)
                 .padding(22.dp),
         ) {

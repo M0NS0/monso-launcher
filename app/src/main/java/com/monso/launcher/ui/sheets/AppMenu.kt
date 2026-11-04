@@ -74,6 +74,8 @@ fun AppMenu(
     cfg: LauncherConfig,
     isFavorite: Boolean,
     onDismiss: () -> Unit,
+    /** En los navegadores: añadir una web al inicio sin pasar por su menú. */
+    onAddWeb: (() -> Unit)? = null,
 ) {
     val c = LocalMonso.current
     val t = LocalMonsoType.current
@@ -259,6 +261,22 @@ fun AppMenu(
                                     }
                                 }
                             }
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (onAddWeb != null) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onAddWeb)
+                                .padding(horizontal = 6.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Glyph(Glyphs.get("globe"), c.accent, 20.dp)
+                            Spacer(Modifier.width(10.dp))
+                            T("Añadir una web al inicio", size = 15.sp, color = c.accent, maxLines = 1, modifier = Modifier.weight(1f))
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
                         Spacer(Modifier.height(8.dp))

@@ -131,7 +131,8 @@ object Scheduler {
             cancelAlarm(context, goals)
         }
         val night = pending(context, ACTION_NIGHT, 2)
-        if (w.nightSummary) alarm(context, nextAt(21, 30), night, exact = false) else cancelAlarm(context, night)
+        val at = w.nightMinutes.coerceIn(0, 24 * 60 - 1)
+        if (w.nightSummary) alarm(context, nextAt(at / 60, at % 60), night, exact = false) else cancelAlarm(context, night)
     }
 
     fun scheduleFocusEnd(context: Context, at: Long) = alarm(context, at, pending(context, ACTION_FOCUS_END, 3), exact = true)

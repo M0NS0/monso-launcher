@@ -1,5 +1,6 @@
 package com.monso.launcher.ui.sheets
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.monso.launcher.ui.theme.LocalMonso
+import com.monso.launcher.ui.theme.monsoSurface
 
 /** Hoja que sube desde abajo, con fondo oscurecido y asa para cerrarla deslizando. */
 @Composable
@@ -63,7 +67,7 @@ fun SheetScaffold(
                 .fillMaxHeight(heightFraction)
                 .graphicsLayer { translationY = (1f - progress) * size.height + drag }
                 .clip(shape)
-                .background(c.ink2)
+                .monsoSurface(c.ink2)
                 .border(1.dp, c.line, shape)
                 .clickable(interactionSource = null, indication = null) {}
                 .windowInsetsPadding(WindowInsets.navigationBars)
@@ -86,5 +90,37 @@ fun SheetScaffold(
             }
             content()
         }
+    }
+}
+
+/**
+ * Tarjeta pequeña abajo, encima del teclado si sale (para escribir algo corto o elegir entre pocas cosas). Tocar fuera
+ * o «atrás» la cierra.
+ */
+@Composable
+fun BottomCard(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val c = LocalMonso.current
+    BackHandler(onBack = onDismiss)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable(interactionSource = null, indication = null, onClick = onDismiss)
+            .windowInsetsPadding(WindowInsets.systemBars)
+            .imePadding(),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        val shape = RoundedCornerShape(26.dp)
+        Column(
+            Modifier
+                .padding(12.dp)
+                .fillMaxWidth()
+                .clip(shape)
+                .clickable(interactionSource = null, indication = null) {}
+                .monsoSurface(c.ink2)
+                .border(1.dp, c.line, shape)
+                .padding(20.dp),
+            content = content,
+        )
     }
 }

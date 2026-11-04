@@ -64,6 +64,7 @@ import com.monso.launcher.ui.theme.Pill
 import com.monso.launcher.ui.theme.Section
 import com.monso.launcher.ui.theme.T
 import com.monso.launcher.ui.theme.ToggleRow
+import kotlin.math.roundToInt
 
 private val TABS = listOf(
     "aspecto" to "Aspecto",
@@ -76,17 +77,6 @@ private val TABS = listOf(
     "permisos" to "Permisos",
 )
 
-private val ACCENTS = listOf(
-    0xFFE9C857 to "Amarillo POCO",
-    0xFFFFD21F to "Amarillo vivo",
-    0xFFF2A93B to "Ámbar",
-    0xFFD7E36A to "Lima",
-    0xFFE6DCC6 to "Hueso",
-    0xFFF08F6E to "Coral",
-    0xFF8FCFB0 to "Menta",
-    0xFF94C2F0 to "Cielo",
-)
-
 /** Qué está eligiendo el selector de apps. */
 private sealed interface PickerMode {
     data class Favorites(val spaceIndex: Int) : PickerMode
@@ -96,9 +86,14 @@ private sealed interface PickerMode {
 }
 
 @Composable
-fun CustomizeSheet(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, onDismiss: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf("aspecto") }
+fun CustomizeSheet(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, onDismiss: () -> Unit, initialTab: String = "aspecto") {
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
     var picker by remember { mutableStateOf<PickerMode?>(null) }
+    /** Qué color se está eligiendo a mano: «accent» o «background». */
+    var colorEdit by remember { mutableStateOf<String?>(null) }
+    var addingRoutine by remember { mutableStateOf(false) }
+    var webSheet by remember { mutableStateOf(false) }
+    var editingWeb by remember { mutableStateOf<com.monso.launcher.data.config.WebLink?>(null) }
 
     SheetScaffold(onDismiss = onDismiss) {
         Row(
@@ -125,10 +120,10 @@ fun CustomizeSheet(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEnt
                 .padding(horizontal = 20.dp),
         ) {
             when (tab) {
-                "aspecto" -> LookTab(vm, cfg)
-                "inicio" -> HomeTab(vm, cfg)
+                "aspecto" -> LookTab(vm, cfg) { colorEdit = it }
+                "inicio" -> HomeTab(vm, cfg, onAddWeb = { webSheet = true }, onEditWeb = { editingWeb = it; webSheet = true })
                 "monso" -> MonsoTab(vm, cfg, apps) { picker = PickerMode.Protected }
-                "bienestar" -> WellbeingTab(vm, cfg, apps) { picker = PickerMode.Limit }
+                "bienestar" -> WellbeingTab(vm, cfg, apps, onPickLimit = { picker = PickerMode.Limit }, onAddRoutine = { addingRoutine = true })
                 "gestos" -> GesturesTab(vm, cfg, apps) { side -> picker = PickerMode.Gesture(side) }
                 "espacios" -> SpacesTab(vm, cfg, apps) { index -> picker = PickerMode.Favorites(index) }
                 "apps" -> AppsTab(vm, cfg, apps)
@@ -199,34 +194,84 @@ fun CustomizeSheet(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEnt
         )
         null -> Unit
     }
+
+    if (webSheet) {
+        val editing = editingWeb
+        com.monso.launcher.ui.home.AddWebSheet(
+            editing = editing,
+            onSave = { name, address -> if (editing != null) vm.editWebLink(editing.id, name, address) else vm.addWebLink(name, address) },
+            onDismiss = {
+                webSheet = false
+                editingWeb = null
+            },
+        )
+    }
+
+    if (addingRoutine) {
+        com.monso.launcher.ui.home.AddGoalSheet(
+            onAdd = { text, days -> vm.addGoal(text, days ?: com.monso.launcher.wellbeing.GoalPlan.EVERY_DAY) },
+            onDismiss = { addingRoutine = false },
+            initialDays = com.monso.launcher.wellbeing.GoalPlan.WEEKDAYS,
+        )
+    }
+
+    colorEdit?.let { which ->
+        val accent = which == "accent"
+        ColorPickerSheet(
+            title = if (accent) "Color de acento" else "Color del fondo",
+            initial = if (accent) cfg.look.accent else cfg.look.customBackground,
+            onDone = { value ->
+                vm.update { c -> c.copy(look = if (accent) c.look.copy(accent = value) else c.look.copy(background = "custom", customBackground = value)) }
+                colorEdit = null
+            },
+            onDismiss = { colorEdit = null },
+        )
+    }
 }
 
 // ---------------------------------------------------------------- Aspecto
 
 @Composable
-private fun LookTab(vm: LauncherViewModel, cfg: LauncherConfig) {
+private fun LookTab(vm: LauncherViewModel, cfg: LauncherConfig, onEditColor: (String) -> Unit) {
     val look = cfg.look
+    val c = LocalMonso.current
     fun set(transform: (com.monso.launcher.data.config.LookConfig) -> com.monso.launcher.data.config.LookConfig) =
         vm.update { it.copy(look = transform(it.look)) }
 
     Section("Fondo") {
-        Choice(
-            listOf(
-                "warm" to "Negro cálido",
-                "amoled" to "Negro puro",
-                "graphite" to "Grafito",
-                "leather" to "Cuero amarillo",
-                "wallpaper" to "Mi fondo de pantalla",
-            ),
-            look.background,
-        ) { v -> set { it.copy(background = v) } }
+        BackgroundPicker(
+            look = look,
+            onSelect = { v ->
+                set { it.copy(background = v) }
+                if (v == "custom" && look.background != "custom") onEditColor("background")
+            },
+            onEditCustom = { onEditColor("background") },
+        )
+        when (look.background) {
+            "wallpaper" -> {
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    T("Oscurecer el fondo", size = 14.sp, modifier = Modifier.weight(1f))
+                    T("${(look.wallpaperDim * 100).roundToInt()} %", size = 13.sp, color = c.muted)
+                }
+                MonsoSlider(look.wallpaperDim / 0.85f, { v -> set { it.copy(wallpaperDim = (v * 0.85f).coerceIn(0f, 0.85f)) } })
+                T("Más oscuro, se lee mejor encima; más claro, se ve más tu foto.", size = 12.sp, color = c.muted)
+            }
+            "custom" -> Row(Modifier.padding(top = 12.dp)) { Pill("Cambiar el color del fondo", glyph = "edit") { onEditColor("background") } }
+            "leather" -> T(
+                "Cuero amarillo como la trasera del POCO, con su granulado. Los detalles van en marrón oscuro.",
+                size = 12.sp,
+                color = c.muted,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
     }
     Section("Color de acento") {
-        AccentPicker(look.accent) { v -> set { it.copy(accent = v) } }
+        AccentSwatches(look.accent, onSelect = { v -> set { it.copy(accent = v) } }, onCustom = { onEditColor("accent") })
         T(
-            ACCENTS.firstOrNull { it.first == look.accent }?.second ?: "Personalizado",
+            ACCENTS.firstOrNull { it.first == look.accent }?.second ?: "Color propio",
             size = 12.sp,
-            color = LocalMonso.current.muted,
+            color = c.muted,
             modifier = Modifier.padding(top = 8.dp),
         )
     }
@@ -237,10 +282,7 @@ private fun LookTab(vm: LauncherViewModel, cfg: LauncherConfig) {
         ) { v -> set { it.copy(font = v) } }
     }
     Section("Reloj") {
-        Choice(
-            listOf("condensed" to "Condensado", "bold" to "Grueso", "geo" to "Geométrico", "matrix" to "Matricial", "stacked" to "Apilado"),
-            look.clock,
-        ) { v -> set { it.copy(clock = v) } }
+        ClockPicker(look) { v -> set { it.copy(clock = v) } }
     }
     Section("Iconos") {
         Choice(
@@ -292,34 +334,10 @@ private fun LookTab(vm: LauncherViewModel, cfg: LauncherConfig) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AccentPicker(selected: Long, onSelect: (Long) -> Unit) {
-    val c = LocalMonso.current
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ACCENTS.forEach { (value, name) ->
-            val isOn = value == selected
-            Box(
-                Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, if (isOn) c.paper else Color.Transparent, CircleShape)
-                    .clickable { onSelect(value) }
-                    .padding(4.dp)
-                    .clip(CircleShape)
-                    .background(Color(value)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isOn) Glyph(Glyphs.get("check"), Color(0xFF171300), 16.dp)
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Inicio
 
 @Composable
-private fun HomeTab(vm: LauncherViewModel, cfg: LauncherConfig) {
+private fun HomeTab(vm: LauncherViewModel, cfg: LauncherConfig, onAddWeb: () -> Unit, onEditWeb: (com.monso.launcher.data.config.WebLink) -> Unit) {
     val c = LocalMonso.current
     val t = LocalMonsoType.current
     val context = LocalContext.current
@@ -335,16 +353,41 @@ private fun HomeTab(vm: LauncherViewModel, cfg: LauncherConfig) {
         ToggleRow("Objetivos del día", home.showGoals) { v -> set { it.copy(showGoals = v) } }
         ToggleRow("Resumen de avisos", home.showSummary) { v -> set { it.copy(showSummary = v) } }
         ToggleRow("Sugerencias de apps", home.showSuggestions, "Las que sueles abrir a esta hora") { v -> set { it.copy(showSuggestions = v) } }
+        ToggleRow("Tiempo de pantalla de hoy", home.showUsage, "Bienestar digital: tiempo, desbloqueos y la app que más") { v ->
+            set { it.copy(showUsage = v) }
+            if (v) vm.refreshUsage()
+        }
         ToggleRow("Reloj de 24 horas", home.clock24h) { v -> set { it.copy(clock24h = v) } }
     }
     Section("Favoritas por espacio") {
-        Choice((4..10).map { it to it.toString() }, home.favoritesCount) { v -> set { it.copy(favoritesCount = v) } }
+        Choice((4..14).map { it to it.toString() }, home.favoritesCount) { v -> set { it.copy(favoritesCount = v) } }
         T(
-            "Menos favoritas, menos tentaciones. El resto sigue en el abecedario.",
+            "Menos favoritas, menos tentaciones. El resto sigue en el abecedario. Si no caben, se juntan un poco y, si hace falta, se ponen en dos columnas (sin cambiar el espacio entre apps).",
             size = 12.sp,
             color = c.muted,
             modifier = Modifier.padding(top = 8.dp),
         )
+    }
+    Section("Webs en el inicio") {
+        T(
+            "Accesos a webs entre tus favoritas (las de Google con un toque), sin pasar por Chrome. Se añaden al espacio en el que estés.",
+            size = 12.sp,
+            color = c.muted,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        if (cfg.webLinks.isEmpty()) T("Ninguna todavía.", size = 14.sp, color = c.muted)
+        cfg.webLinks.forEach { link ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.monso.launcher.ui.home.WebIcon(link, "mono", 30.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f).clickable { onEditWeb(link) }) {
+                    T(link.name, size = 15.sp, maxLines = 1)
+                    T(com.monso.launcher.data.config.WebLinks.hostOf(link.url), size = 12.sp, color = c.muted, maxLines = 1)
+                }
+                GlyphButton("x", "Quitar", size = 34.dp) { vm.removeWebLink(link.id) }
+            }
+        }
+        Row(Modifier.padding(top = 8.dp)) { Pill("Añadir una web", accent = true, glyph = "globe", onClick = onAddWeb) }
     }
     Section("El tiempo") {
         Choice(listOf("location" to "Mi ubicación", "city" to "Una ciudad", "off" to "No mostrar"), cfg.weather.mode) { v -> vm.setWeatherMode(v) }
@@ -519,22 +562,30 @@ private fun SpacesTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<App
             }
             if (space.focus) {
                 T(
-                    "Al entrar, Monso pausa los avisos durante una hora y oculta las sugerencias.",
+                    "Al entrar, Monso pregunta cuánto tiempo, pausa los avisos y oculta las sugerencias.",
                     size = 12.sp,
                     color = c.muted,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
             Spacer(Modifier.height(10.dp))
-            val favorites = space.favorites.mapNotNull { byKey[it] }
-            favorites.forEachIndexed { i, app ->
+            val webs = cfg.webLinks.associateBy { it.key }
+            // Apps y webs, en su orden (las webs se añaden en Inicio › Webs en el inicio).
+            val favorites = space.favorites.filter { it in byKey || it in webs }
+            favorites.forEachIndexed { i, key ->
+                val app = byKey[key]
+                val web = webs[key]
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(app, cfg.iconOverrides[app.key] ?: cfg.look.icons.let { if (it == "none") "mono" else it }, 28.dp)
+                    if (app != null) {
+                        AppIcon(app, cfg.iconOverrides[app.key] ?: cfg.look.icons.let { if (it == "none") "mono" else it }, 28.dp)
+                    } else if (web != null) {
+                        com.monso.launcher.ui.home.WebIcon(web, "mono", 28.dp)
+                    }
                     Spacer(Modifier.width(10.dp))
-                    T(cfg.renamed[app.key] ?: app.label, size = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                    if (i > 0) GlyphButton("up", "Subir", size = 34.dp) { vm.moveFavorite(index, app.key, -1) }
-                    if (i < favorites.lastIndex) GlyphButton("down", "Bajar", size = 34.dp) { vm.moveFavorite(index, app.key, 1) }
-                    GlyphButton("x", "Quitar", size = 34.dp) { vm.removeFavorite(index, app.key) }
+                    T(app?.let { cfg.renamed[it.key] ?: it.label } ?: web?.name.orEmpty(), size = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                    if (i > 0) GlyphButton("up", "Subir", size = 34.dp) { vm.moveFavorite(index, key, -1) }
+                    if (i < favorites.lastIndex) GlyphButton("down", "Bajar", size = 34.dp) { vm.moveFavorite(index, key, 1) }
+                    GlyphButton("x", "Quitar", size = 34.dp) { vm.removeFavorite(index, key) }
                 }
             }
             if (favorites.size > cfg.home.favoritesCount) {

@@ -11,13 +11,13 @@ import com.monso.launcher.data.apps.IconCache
 import com.monso.launcher.data.calendar.CalendarRepository
 import com.monso.launcher.data.config.ConfigStore
 import com.monso.launcher.data.config.Goal
-import com.monso.launcher.data.config.GoalsState
 import com.monso.launcher.data.config.SecretStore
 import com.monso.launcher.data.contacts.ContactsRepository
 import com.monso.launcher.data.weather.WeatherRepository
 import com.monso.launcher.search.LocalSearch
 import com.monso.launcher.voice.WakeWord
 import com.monso.launcher.wellbeing.FocusController
+import com.monso.launcher.wellbeing.GoalPlan
 import com.monso.launcher.wellbeing.WellbeingEngine
 import com.monso.launcher.widgets.WidgetRepository
 import kotlinx.coroutines.CoroutineScope
@@ -86,16 +86,52 @@ class AppGraph(private val app: Application) {
 
     fun today(): String = LocalDate.now().toString()
 
-    fun goalsToday(): List<Goal> = config.current.goals.let { if (it.day == today()) it.items else it.items.filterNot { g -> g.done } }
+    fun goalsToday(): List<Goal> = config.current.let { GoalPlan.forDay(it.goals, it.routines, LocalDate.now()).items }
 
-    fun addGoal(text: String): String? {
-        val clean = text.trim().trimEnd('.').replaceFirstChar { it.uppercaseChar() }
-        if (clean.isEmpty()) return null
+    /** Si ha cambiado el día: fuera los cumplidos, se quedan los pendientes y entran los fijos que tocan hoy. */
+    fun rolloverGoals() {
+        val c = config.current
+        if (c.goals.day == today()) return
+        config.update { it.copy(goals = GoalPlan.forDay(it.goals, it.routines, LocalDate.now())) }
+    }
+
+    /**
+     * Añade un objetivo. Si dice cuándo se repite («estudiar de lunes a viernes»), queda fijo para esos días. Devuelve
+     * cómo ha quedado («Estudiar», o «Estudiar (de lunes a viernes)») o null si no había nada.
+     */
+    fun addGoal(text: String, days: List<Int>? = null): String? {
+        val (clean, said) = GoalPlan.parseRepeat(text.trim().trimEnd('.'))
+        if (clean.isBlank()) return null
+        val repeat = days ?: said
+        if (repeat != null && repeat.isNotEmpty()) {
+            addRoutine(clean, repeat)
+            return "$clean (${GoalPlan.describe(repeat)})"
+        }
         config.update { c ->
-            val base = if (c.goals.day == today()) c.goals else GoalsState(today(), c.goals.items.filterNot { it.done }, c.goals.prompted && c.goals.day == today())
+            val base = GoalPlan.forDay(c.goals, c.routines, LocalDate.now())
             c.copy(goals = base.copy(items = base.items + Goal(System.currentTimeMillis(), clean)))
         }
         return clean
+    }
+
+    fun addRoutine(text: String, days: List<Int>) {
+        config.update { c ->
+            val (goals, routines) = GoalPlan.addRoutine(c.goals, c.routines, text.trim(), days, LocalDate.now(), System.currentTimeMillis())
+            c.copy(goals = goals, routines = routines)
+        }
+    }
+
+    /** Deja de repetir un objetivo fijo (el de hoy, si está, se queda como uno normal). */
+    fun stopRoutine(id: Long) = config.update { c ->
+        c.copy(
+            routines = c.routines.filterNot { it.id == id },
+            goals = c.goals.copy(items = c.goals.items.map { if (it.routine == id) it.copy(routine = null) else it }),
+        )
+    }
+
+    fun setRoutineDays(id: Long, days: List<Int>) = config.update { c ->
+        val clean = days.filter { it in 1..7 }.distinct().sorted()
+        if (clean.isEmpty()) c else c.copy(routines = c.routines.map { if (it.id == id) it.copy(days = clean) else it })
     }
 
     /** Marca como hecho el objetivo que mejor encaja con el texto. Devuelve su texto o null. */

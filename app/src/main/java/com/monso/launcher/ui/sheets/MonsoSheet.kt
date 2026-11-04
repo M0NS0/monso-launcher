@@ -544,13 +544,20 @@ private fun GoalsBlock(vm: LauncherViewModel, cfg: LauncherConfig) {
     val goals = cfg.goals.items
     var adding by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }
+    var days by remember { mutableStateOf<List<Int>?>(null) }
     val focus = remember { FocusRequester() }
+    fun add() {
+        vm.addGoal(text, days)
+        text = ""
+        days = null
+        adding = false
+    }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Label("Objetivos de hoy · ${goals.count { it.done }}/${goals.size}")
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             goals.forEach { goal ->
-                StitchChip(goal.text, goal.done, onClick = { vm.toggleGoal(goal.id) }, onLongClick = { vm.removeGoal(goal.id) })
+                StitchChip(goal.text, goal.done, onClick = { vm.toggleGoal(goal.id) }, onLongClick = { vm.removeGoal(goal.id) }, repeats = goal.routine != null)
             }
             if (!adding) Pill(if (goals.isEmpty()) "Añadir el primero" else "Añadir", glyph = "plus") { adding = true }
         }
@@ -573,24 +580,18 @@ private fun GoalsBlock(vm: LauncherViewModel, cfg: LauncherConfig) {
                         textStyle = TextStyle(color = c.paper, fontSize = 14.sp, fontFamily = t.ui),
                         cursorBrush = SolidColor(c.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = {
-                            vm.addGoal(text)
-                            text = ""
-                            adding = false
-                        }),
+                        keyboardActions = KeyboardActions(onDone = { add() }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Pill("Añadir", selected = true) {
-                    vm.addGoal(text)
-                    text = ""
-                    adding = false
-                }
+                Pill("Añadir", selected = true) { add() }
             }
+            Spacer(Modifier.height(10.dp))
+            com.monso.launcher.ui.home.RepeatChoice(days, { days = it })
         }
         if (goals.isNotEmpty()) {
-            T("Toca para marcarlo como hecho. Mantén pulsado para quitarlo.", size = 12.sp, color = c.muted, modifier = Modifier.padding(top = 8.dp))
+            T("Toca para marcarlo como hecho. Mantén pulsado para quitarlo de hoy (los fijos vuelven su día).", size = 12.sp, color = c.muted, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }

@@ -23,7 +23,7 @@ class FocusController(private val context: Context, private val config: ConfigSt
     fun start(minutes: Int) {
         val index = focusIndex()
         if (index < 0) return
-        val until = System.currentTimeMillis() + minutes.coerceIn(5, 600) * 60_000L
+        val until = System.currentTimeMillis() + minutes.coerceIn(1, MAX_MINUTES) * 60_000L
         config.update { c ->
             val previous = if (c.spaces.getOrNull(c.activeSpace)?.focus == true) c.spaceBeforeFocus else c.activeSpace
             c.copy(activeSpace = index, focusUntil = until, spaceBeforeFocus = previous)
@@ -31,6 +31,19 @@ class FocusController(private val context: Context, private val config: ConfigSt
         if (config.current.wellbeing.focusDnd && !prefs.contains("previousFilter")) {
             DeviceActions.setDnd(context, true)?.let { prefs.edit().putInt("previousFilter", it).apply() }
         }
+        Scheduler.scheduleFocusEnd(context, until)
+    }
+
+    /** Alarga (o acorta, con [minutes] negativo) la concentración en marcha. Si se queda sin tiempo, termina. */
+    fun extend(minutes: Int) {
+        if (!isActive()) return
+        val now = System.currentTimeMillis()
+        val until = (config.current.focusUntil + minutes * 60_000L).coerceAtMost(now + MAX_MINUTES * 60_000L)
+        if (until <= now + 30_000L) {
+            end(notify = false)
+            return
+        }
+        config.update { it.copy(focusUntil = until) }
         Scheduler.scheduleFocusEnd(context, until)
     }
 
@@ -56,5 +69,10 @@ class FocusController(private val context: Context, private val config: ConfigSt
                 if (waiting > 0) "Tienes $waiting avisos esperando. Bien hecho." else "No te has perdido nada. Bien hecho.",
             )
         }
+    }
+
+    companion object {
+        /** Como mucho, doce horas seguidas. */
+        const val MAX_MINUTES = 12 * 60
     }
 }

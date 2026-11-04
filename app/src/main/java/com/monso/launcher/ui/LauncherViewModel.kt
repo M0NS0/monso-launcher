@@ -24,9 +24,12 @@ import com.monso.launcher.data.config.SecretStore
 import com.monso.launcher.data.media.MediaHub
 import com.monso.launcher.data.media.NowPlaying
 import com.monso.launcher.wellbeing.Scheduler
+import com.monso.launcher.wellbeing.DayUsage
 import com.monso.launcher.wellbeing.UsageRepository
 import com.monso.launcher.data.calendar.CalEvent
 import com.monso.launcher.data.config.Goal
+import com.monso.launcher.data.config.WebLink
+import com.monso.launcher.data.config.WebLinks
 import com.monso.launcher.data.config.GoalsState
 import com.monso.launcher.data.config.LauncherConfig
 import com.monso.launcher.data.contacts.ContactHit
@@ -87,6 +90,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val eventsState = MutableStateFlow<List<CalEvent>>(emptyList())
     val events: StateFlow<List<CalEvent>> = eventsState.asStateFlow()
 
+    /** Tiempo de pantalla de hoy, para el inicio (null mientras se calcula o si no está activado). */
+    private val usageState = MutableStateFlow<DayUsage?>(null)
+    val usageToday: StateFlow<DayUsage?> = usageState.asStateFlow()
+    private var usageAt = 0L
+
     /** Marca de tiempo que cambia al empezar cada minuto. */
     val minute: StateFlow<Long> = flow {
         while (true) {
@@ -108,6 +116,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             minute.collect {
                 refreshEvents()
                 rolloverGoals()
+                // El uso de hoy se recalcula cada cinco minutos (leer los eventos del día entero cuesta un poco).
+                if (System.currentTimeMillis() - usageAt > 5 * 60_000L) refreshUsage()
             }
         }
         refreshWeather()
@@ -123,6 +133,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         permissionTickState.value++
         refreshEvents()
         refreshWeather()
+        refreshUsage()
         if (SystemActions.notificationAccess(app) && !NotificationsHub.connected.value) {
             SystemActions.rebindNotifications(app)
         }
@@ -240,6 +251,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch(Dispatchers.IO) { eventsState.value = graph.calendar.upcoming() }
     }
 
+    fun refreshUsage() {
+        if (!config.value.home.showUsage) return
+        usageAt = System.currentTimeMillis()
+        viewModelScope.launch(Dispatchers.IO) {
+            usageState.value = if (usage.hasAccess()) runCatching { usage.today() }.getOrNull() else null
+        }
+    }
+
     fun refreshWeather(force: Boolean = false) {
         viewModelScope.launch { graph.weather.refresh(config.value.weather, force) }
     }
@@ -324,6 +343,50 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun unhide(key: String) = update { c -> c.copy(hidden = c.hidden - key) }
 
+    // ---------- webs en el inicio ----------
+
+    /**
+     * Pone una web en las favoritas del espacio de ahora. Devuelve false si la dirección no parece una web (y no pone
+     * nada).
+     */
+    fun addWebLink(name: String, address: String): Boolean {
+        val url = WebLinks.normalize(address) ?: return false
+        val link = WebLink(System.currentTimeMillis(), name.trim().ifBlank { WebLinks.nameFor(url) }.take(30), url)
+        update { c ->
+            c.copy(
+                webLinks = c.webLinks + link,
+                spaces = c.spaces.mapIndexed { i, s -> if (i == c.activeSpace) s.copy(favorites = s.favorites + link.key) else s },
+            )
+        }
+        return true
+    }
+
+    fun removeWebLink(id: Long) = update { c ->
+        c.copy(webLinks = c.webLinks.filterNot { it.id == id }, spaces = c.spaces.map { s -> s.copy(favorites = s.favorites - "web:$id") })
+    }
+
+    fun editWebLink(id: Long, name: String, address: String): Boolean {
+        val url = WebLinks.normalize(address) ?: return false
+        update { c -> c.copy(webLinks = c.webLinks.map { if (it.id == id) it.copy(name = name.trim().ifBlank { WebLinks.nameFor(url) }.take(30), url = url) else it }) }
+        return true
+    }
+
+    fun openWeb(link: WebLink) {
+        val ok = SystemActions.start(app, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link.url)))
+        if (!ok) toast("No se ha podido abrir ${link.name}")
+    }
+
+    private val browsers: Set<String> by lazy {
+        runCatching {
+            app.packageManager.queryIntentActivities(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")), 0)
+                .map { it.activityInfo.packageName }
+                .toSet()
+        }.getOrDefault(emptySet())
+    }
+
+    /** Si la app es un navegador (en su menú sale «Añadir una web al inicio»). */
+    fun isBrowser(entry: AppEntry): Boolean = entry.packageName in browsers
+
     fun toggleFavorite(entry: AppEntry) = update { c ->
         val index = c.activeSpace.coerceIn(0, c.spaces.lastIndex)
         c.copy(
@@ -352,6 +415,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun endFocus() = graph.focus.end(notify = false)
 
+    /** Alarga (o acorta, si es negativo) la concentración en marcha. */
+    fun extendFocus(minutes: Int) = graph.focus.extend(minutes)
+
+    fun setFocusDnd(on: Boolean) = update { it.copy(wellbeing = it.wellbeing.copy(focusDnd = on)) }
+
     fun renameSpace(index: Int, name: String) = update { c ->
         c.copy(spaces = c.spaces.mapIndexed { i, s -> if (i == index && name.isNotBlank()) s.copy(name = name.trim()) else s })
     }
@@ -368,18 +436,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun today(): String = LocalDate.now().toString()
 
-    private fun rolloverGoals() {
-        val goals = config.value.goals
-        if (goals.day == today()) return
-        // Un día nuevo: se quedan los pendientes y se van los cumplidos.
-        update { c -> c.copy(goals = GoalsState(today(), c.goals.items.filterNot { it.done })) }
+    private fun rolloverGoals() = graph.rolloverGoals()
+
+    /** Añade un objetivo; con [days] (o si lo dice el texto: «estudiar entre semana») se repite esos días. */
+    fun addGoal(text: String, days: List<Int>? = null) {
+        graph.addGoal(text, days)
     }
 
-    fun addGoal(text: String) {
-        val clean = text.trim().replaceFirstChar { it.uppercaseChar() }
-        if (clean.isEmpty()) return
-        update { c -> c.copy(goals = GoalsState(today(), c.goals.items + Goal(System.currentTimeMillis(), clean))) }
-    }
+    /** Convierte un objetivo de hoy en fijo para esos días. */
+    fun repeatGoal(goal: Goal, days: List<Int>) = graph.addRoutine(goal.text, days)
+
+    fun stopRoutine(id: Long) = graph.stopRoutine(id)
+
+    fun setRoutineDays(id: Long, days: List<Int>) = graph.setRoutineDays(id, days)
 
     fun toggleGoal(id: Long) = update { c ->
         c.copy(goals = c.goals.copy(items = c.goals.items.map { if (it.id == id) it.copy(done = !it.done) else it }))

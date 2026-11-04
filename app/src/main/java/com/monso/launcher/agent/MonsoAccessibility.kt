@@ -525,8 +525,7 @@ class MonsoAccessibility : AccessibilityService() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
     private fun font(bold: Boolean): Typeface? = runCatching {
-        val base = ResourcesCompat.getFont(this, R.font.hanken_grotesk)
-        if (bold) Typeface.create(base, 600, false) else base
+        ResourcesCompat.getFont(this, if (bold) R.font.hanken_600 else R.font.hanken_400)
     }.getOrNull()
 
     private data class Palette(val ink: Int, val ink2: Int, val line: Int, val paper: Int, val muted: Int, val accent: Int, val onAccent: Int)

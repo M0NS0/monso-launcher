@@ -18,6 +18,8 @@ data class LauncherConfig(
     /** Estilo de icono por app: original, mono, letter, dot. */
     val iconOverrides: Map<String, String> = emptyMap(),
     val goals: GoalsState = GoalsState(),
+    /** Objetivos fijos: se ponen solos los días que toca («Estudiar», de lunes a viernes). */
+    val routines: List<GoalRoutine> = emptyList(),
     val weather: WeatherConfig = WeatherConfig(),
     /** Aperturas por app en seis franjas de cuatro horas, para las sugerencias. */
     val launchStats: Map<String, List<Int>> = emptyMap(),
@@ -29,7 +31,15 @@ data class LauncherConfig(
     val spaceBeforeFocus: Int = 0,
     /** Altura elegida para cada widget, en dp. */
     val widgetHeights: Map<Int, Int> = emptyMap(),
+    /** Accesos a webs puestos en el inicio (en las favoritas de un espacio, como «web:<id>»). */
+    val webLinks: List<WebLink> = emptyList(),
 )
+
+/** Un acceso directo a una web, sin pasar por el navegador para crearlo. */
+@Serializable
+data class WebLink(val id: Long, val name: String, val url: String) {
+    val key: String get() = "web:$id"
+}
 
 @Serializable
 data class AiConfig(
@@ -76,7 +86,12 @@ data class WellbeingConfig(
     val reminderHours: List<Int> = listOf(13, 18),
     val reminders: Boolean = true,
     val nightSummary: Boolean = true,
+    /** A qué hora llega el resumen del día, en minutos desde medianoche (21:30 de serie). */
+    val nightMinutes: Int = 21 * 60 + 30,
+    /** Duración de la concentración si no se elige otra (de 5 minutos a 12 horas). */
     val focusMinutes: Int = 60,
+    /** Al entrar en Concentración desde el inicio, preguntar cuánto tiempo. */
+    val focusAsk: Boolean = true,
     /** Activar No molestar del sistema durante la concentración */
     val focusDnd: Boolean = true,
     /** Recordar un objetivo pendiente tras un rato en apps de ocio */
@@ -96,9 +111,16 @@ data class WellbeingConfig(
 
 @Serializable
 data class LookConfig(
-    /** warm, amoled, graphite, leather o wallpaper */
+    /**
+     * warm, amoled, graphite, navy, forest, wine, paper (claro), leather, leather_black, leather_brown, custom (color
+     * propio, [customBackground]) o wallpaper (el fondo de pantalla del móvil, oscurecido según [wallpaperDim]).
+     */
     val background: String = "warm",
     val accent: Long = 0xFFE9C857,
+    /** El color del fondo «Color propio». */
+    val customBackground: Long = 0xFF1C2433,
+    /** Cuánto se oscurece el fondo de pantalla del móvil para que se lea bien encima (0 nada, 0,85 casi negro). */
+    val wallpaperDim: Float = 0.45f,
     /** hanken, figtree, atkinson, sora o system */
     val font: String = "hanken",
     /** condensed, bold, geo, matrix o stacked */
@@ -125,6 +147,8 @@ data class HomeConfig(
     val showSuggestions: Boolean = true,
     val favoritesCount: Int = 7,
     val clock24h: Boolean = true,
+    /** Tiempo de pantalla de hoy (bienestar digital) en el inicio. */
+    val showUsage: Boolean = true,
 )
 
 @Serializable
@@ -165,7 +189,17 @@ data class GoalsState(
 )
 
 @Serializable
-data class Goal(val id: Long, val text: String, val done: Boolean = false)
+data class Goal(
+    val id: Long,
+    val text: String,
+    val done: Boolean = false,
+    /** El objetivo fijo del que sale (se repite ciertos días); null si es solo de hoy. */
+    val routine: Long? = null,
+)
+
+/** Un objetivo que se repite: [days] de 1 (lunes) a 7 (domingo). */
+@Serializable
+data class GoalRoutine(val id: Long, val text: String, val days: List<Int>)
 
 @Serializable
 data class WeatherConfig(

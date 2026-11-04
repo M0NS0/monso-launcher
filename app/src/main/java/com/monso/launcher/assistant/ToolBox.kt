@@ -564,7 +564,11 @@ class ToolBox(private val context: Context, private val graph: AppGraph) {
     }
 
     private fun goals(action: String, text: String?): ToolOutput = when (action) {
-        "anadir" -> graph.addGoal(text.orEmpty())?.let { ToolOutput("Añadido: «$it».") } ?: ToolOutput("Falta el objetivo.", true)
+        "anadir" -> graph.addGoal(text.orEmpty())?.let { added ->
+            // «Estudiar (de lunes a viernes)» → «Añadido: «Estudiar», de lunes a viernes.»
+            val repeat = Regex("^(.*) \\((.+)\\)$").find(added)
+            ToolOutput(if (repeat != null) "Añadido: «${repeat.groupValues[1]}», ${repeat.groupValues[2]}." else "Añadido: «$added».")
+        } ?: ToolOutput("Falta el objetivo.", true)
         "completar" -> graph.completeGoal(text.orEmpty())?.let { ToolOutput("Hecho: «$it».") } ?: ToolOutput("No encuentro ese objetivo.", true)
         "quitar" -> graph.removeGoal(text.orEmpty())?.let { ToolOutput("Quitado: «$it».") } ?: ToolOutput("No encuentro ese objetivo.", true)
         else -> {

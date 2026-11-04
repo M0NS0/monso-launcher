@@ -93,7 +93,10 @@ object QuickCommands {
     private val GOAL = Regex(
         "^(?:(?:anade|apunta|pon|mete) (?:en|a) (?:mis|los) objetivos|(?:anade|apunta|pon) (?:un |el )?(?:nuevo )?objetivo|nuevo objetivo)(?: de)? (.+)$",
     )
-    private val GOAL_AFTER = Regex("^(?:anade|apunta|pon|mete) (.+) (?:en|a) (?:mis|los) objetivos$")
+    private val GOAL_AFTER = Regex(
+        "^(?:anade|apunta|pon|mete) (.+) (?:en|a) (?:mis|los) objetivos(?: (?:para |de )?(todos los dias.*|cada dia|a diario|" +
+            "(?:de )?entre semana|de lunes a viernes|(?:los|el) fines? de semana|(?:los|cada) (?:lunes|martes|miercoles|jueves|viernes|sabados?|domingos?).*))?$",
+    )
     private val SPACE = Regex("^(?:cambia|pasa|ve|vete|cambiame|pon)(?: al| a)? (?:espacio|modo) (?:de )?(\\w+)$")
     private val MUSIC_BY = Regex("^(?:pon|ponme|reproduce)(?: algo de| musica de| canciones de| la musica de) (.+)$")
     private val OPEN_SETTINGS = Regex("^abre (?:los )?ajustes(?: de(?:l| la| los)? (wifi|bluetooth|datos|internet|pantalla|sonido|bateria|ubicacion|notificaciones|apps|aplicaciones|modo avion|no molestar))?$")
@@ -160,9 +163,16 @@ object QuickCommands {
             val minutes = if (how.isEmpty()) 60 else (SpanishWhen.duration(how)?.div(60) ?: return null)
             return call("concentracion", "minutos" to minutes.coerceIn(1, 600))
         }
-        (GOAL.find(q) ?: GOAL_AFTER.find(q))?.let { m ->
+        GOAL.find(q)?.let { m ->
             val text = originalTail(raw, m.groupValues[1]) ?: m.groupValues[1]
             return call("objetivos", "accion" to "anadir", "texto" to text.replaceFirstChar { it.uppercaseChar() })
+        }
+        GOAL_AFTER.find(q)?.let { m ->
+            // «Añade estudiar a mis objetivos de lunes a viernes»: el objetivo y, detrás, cuándo se repite.
+            val what = m.groupValues[1]
+            val text = originalWords(raw, what) ?: what
+            val repeat = m.groupValues.getOrNull(2).orEmpty()
+            return call("objetivos", "accion" to "anadir", "texto" to (text + if (repeat.isNotEmpty()) " $repeat" else "").replaceFirstChar { it.uppercaseChar() })
         }
         SPACE.find(q)?.let { m -> return call("cambiar_espacio", "nombre" to m.groupValues[1]) }
         MUSIC_BY.find(q)?.let { m -> return call("musica", "accion" to "buscar", "consulta" to (originalTail(raw, m.groupValues[1]) ?: m.groupValues[1])) }
@@ -193,9 +203,22 @@ object QuickCommands {
         val tokens = original.split(Regex("\\s+"))
         if (tokens.size < words.size) return null
         val candidate = tokens.takeLast(words.size)
-        val normal = candidate.joinToString(" ") {
-            com.monso.launcher.search.LocalSearch.normalize(it).replace(Regex("[^a-z0-9ñ%:.-]"), "").replace(Regex("[:.](?!\\d)|(?<!\\d)[:.]"), "")
-        }
+        val normal = candidate.joinToString(" ") { token(it) }
         return if (normal == words.joinToString(" ")) candidate.joinToString(" ").trim(',', ';', ':') else null
     }
+
+    /** Como [originalTail], pero las palabras pueden estar en cualquier parte de la frase («añade «X» a mis objetivos…»). */
+    fun originalWords(raw: String, part: String): String? {
+        val words = part.trim().split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return null
+        val tokens = raw.trim().split(Regex("\\s+"))
+        val normal = tokens.map { token(it) }
+        for (i in 0..tokens.size - words.size) {
+            if (normal.subList(i, i + words.size) == words) return tokens.subList(i, i + words.size).joinToString(" ").trim(',', ';', ':', '.', '!', '?', '¿', '¡')
+        }
+        return null
+    }
+
+    private fun token(word: String): String =
+        com.monso.launcher.search.LocalSearch.normalize(word).replace(Regex("[^a-z0-9ñ%:.-]"), "").replace(Regex("[:.](?!\\d)|(?<!\\d)[:.]"), "")
 }

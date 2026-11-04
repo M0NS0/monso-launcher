@@ -64,6 +64,8 @@ import com.monso.launcher.ui.theme.LocalMonso
 import com.monso.launcher.ui.theme.LocalMonsoType
 import com.monso.launcher.ui.theme.Pill
 import com.monso.launcher.ui.theme.T
+import com.monso.launcher.wellbeing.DayUsage
+import com.monso.launcher.wellbeing.formatMinutes
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -249,15 +251,14 @@ fun MusicCard(now: NowPlaying, onOpen: () -> Unit, onPrevious: () -> Unit, onPla
     }
 }
 
-/** Objetivos del día en la cabecera: tocar para marcar, mantener para quitar, + para añadir. */
+/**
+ * Objetivos del día en la cabecera: tocar para marcar, mantener para quitarlo o hacer que se repita, + para añadir uno
+ * (en una tarjeta con el teclado ya abierto).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GoalsRow(goals: List<Goal>, onToggle: (Goal) -> Unit, onRemove: (Goal) -> Unit, onAdd: (String) -> Unit) {
+fun GoalsRow(goals: List<Goal>, onToggle: (Goal) -> Unit, onHold: (Goal) -> Unit, onAdd: () -> Unit) {
     val c = LocalMonso.current
-    val t = LocalMonsoType.current
-    var adding by remember { mutableStateOf(false) }
-    var text by remember { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
     FlowRow(
         Modifier.fillMaxWidth().padding(top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -267,44 +268,50 @@ fun GoalsRow(goals: List<Goal>, onToggle: (Goal) -> Unit, onRemove: (Goal) -> Un
             Label(if (goals.isEmpty()) "Objetivos" else "Objetivos ${goals.count { it.done }}/${goals.size}")
         }
         goals.forEach { goal ->
-            StitchChip(goal.text, goal.done, onClick = { onToggle(goal) }, onLongClick = { onRemove(goal) })
+            StitchChip(goal.text, goal.done, onClick = { onToggle(goal) }, onLongClick = { onHold(goal) }, repeats = goal.routine != null)
         }
-        if (adding) {
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-            val shape = RoundedCornerShape(50)
-            Box(
-                Modifier
-                    .widthIn(min = 160.dp, max = 260.dp)
-                    .clip(shape)
-                    .border(1.dp, c.accent, shape)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                if (text.isEmpty()) T("Nuevo objetivo", size = 13.sp, color = c.muted, maxLines = 1)
-                BasicTextField(
-                    value = text,
-                    onValueChange = { text = it.take(50) },
-                    singleLine = true,
-                    textStyle = TextStyle(color = c.paper, fontSize = 13.sp, fontFamily = t.ui),
-                    cursorBrush = SolidColor(c.accent),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = {
-                        if (text.isNotBlank()) onAdd(text)
-                        text = ""
-                        adding = false
-                    }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { if (!it.isFocused && adding && text.isBlank()) adding = false },
-                )
-            }
-        } else {
-            Box(
-                Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, c.line, CircleShape)
-                    .clickable { adding = true },
-                contentAlignment = Alignment.Center,
-            ) {
-                Glyph(Glyphs.get("plus"), c.muted, 14.dp)
+        Box(
+            Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .border(1.dp, c.line, CircleShape)
+                .clickable(onClick = onAdd),
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(Glyphs.get("plus"), c.muted, 14.dp)
+        }
+    }
+}
+
+/** Tiempo de pantalla de hoy en una línea (bienestar digital); tocarla abre el detalle en Bienestar. */
+@Composable
+fun UsageRow(usage: DayUsage?, hasAccess: Boolean, appLabel: (String) -> String, onClick: () -> Unit) {
+    val c = LocalMonso.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(Glyphs.get("hourglass"), c.muted, 16.dp)
+        Spacer(Modifier.width(8.dp))
+        when {
+            !hasAccess -> T("Tiempo de pantalla: toca para activarlo", size = 14.sp, color = c.muted, maxLines = 1)
+            usage == null -> T("Tiempo de pantalla…", size = 14.sp, color = c.muted, maxLines = 1)
+            else -> {
+                T("${formatMinutes(usage.totalMinutes)} hoy", size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
+                T("  ·  ${usage.unlocks} desbloqueos", size = 13.sp, color = c.muted, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                usage.apps.firstOrNull { it.minutes > 0 }?.let { top ->
+                    T(
+                        "${appLabel(top.packageName)} ${formatMinutes(top.minutes)}",
+                        size = 13.sp,
+                        color = c.muted,
+                        maxLines = 1,
+                        modifier = Modifier.widthIn(max = 150.dp).padding(start = 8.dp),
+                    )
+                }
             }
         }
     }

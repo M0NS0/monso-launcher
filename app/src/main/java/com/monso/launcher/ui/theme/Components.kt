@@ -217,7 +217,7 @@ fun Section(title: String, content: @Composable () -> Unit) {
 /** Píldora con borde discontinuo, como una costura: para objetivos pendientes. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun StitchChip(text: String, done: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+fun StitchChip(text: String, done: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, repeats: Boolean = false) {
     val c = LocalMonso.current
     val shape = RoundedCornerShape(50)
     Row(
@@ -250,5 +250,9 @@ fun StitchChip(text: String, done: Boolean, onClick: () -> Unit, onLongClick: ()
         )
         Spacer(Modifier.width(7.dp))
         T(text, size = 13.sp, color = if (done) c.muted else c.paper, maxLines = 1)
+        if (repeats) {
+            Spacer(Modifier.width(5.dp))
+            Glyph(Glyphs.get("repeat"), c.muted, 12.dp)
+        }
     }
 }

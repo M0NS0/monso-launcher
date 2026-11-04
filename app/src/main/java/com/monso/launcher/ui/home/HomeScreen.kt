@@ -40,21 +40,32 @@ import com.monso.launcher.data.media.MediaHub
 import java.time.LocalDate
 import java.time.LocalTime
 import com.monso.launcher.data.apps.AppEntry
+import com.monso.launcher.data.config.Goal
 import com.monso.launcher.data.config.LauncherConfig
+import com.monso.launcher.data.config.WebLink
 import com.monso.launcher.system.SystemActions
 import com.monso.launcher.ui.LauncherViewModel
 import com.monso.launcher.ui.sheets.AppMenu
 import com.monso.launcher.ui.sheets.CustomizeSheet
 import com.monso.launcher.ui.sheets.MonsoSheet
 import com.monso.launcher.ui.theme.LocalMonso
+import com.monso.launcher.ui.theme.monsoSurface
 
 sealed interface Overlay {
     data object None : Overlay
     data class Drawer(val letter: Char?) : Overlay
     data object Monso : Overlay
-    data object Customize : Overlay
+    data class Customize(val tab: String = "aspecto") : Overlay
     data class Menu(val app: AppEntry, val anchor: Rect?) : Overlay
     data class WidgetMenu(val id: Int) : Overlay
+    data object AddGoal : Overlay
+    /** Elegir cuánto dura la concentración antes de entrar en su espacio ([index]). */
+    data class FocusStart(val index: Int) : Overlay
+    data object FocusActive : Overlay
+    /** Añadir una web al inicio ([editing]: cambiar una que ya está). */
+    data class AddWeb(val editing: WebLink? = null) : Overlay
+    data class WebActions(val link: WebLink) : Overlay
+    data class GoalActions(val goal: Goal) : Overlay
 }
 
 private data class AlphaDrag(val letter: Char?, val fingerY: Float, val pick: String?)
@@ -114,9 +125,18 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
     val hidden = remember(cfg.hidden) { cfg.hidden.toSet() }
     val byKey = remember(apps) { apps.associateBy { it.key } }
     val visible = remember(apps, hidden) { apps.filter { it.key !in hidden } }
-    val favorites = remember(space, byKey, hidden) {
-        space?.favorites.orEmpty().mapNotNull { byKey[it] }.filter { it.key !in hidden }
+    val webs = remember(cfg.webLinks) { cfg.webLinks.associateBy { it.key } }
+    /** Lo que hay en las favoritas del espacio, apps y webs, en su orden. */
+    val favoriteItems = remember(space, byKey, hidden, webs) {
+        space?.favorites.orEmpty().mapNotNull { key ->
+            when {
+                key.startsWith("web:") -> webs[key]?.let { FavItem.Web(it) }
+                key in hidden -> null
+                else -> byKey[key]?.let { FavItem.App(it) }
+            }
+        }
     }
+    val favorites = remember(favoriteItems) { favoriteItems.mapNotNull { (it as? FavItem.App)?.app } }
     val favoriteKeys = remember(favorites) { favorites.map { it.key }.toSet() }
     val favoriteUsers = remember(favorites) { favorites.map { it.userKey }.toSet() }
 
@@ -144,6 +164,14 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
         drag = null
     }
 
+    /** Pasa al espacio de al lado; si es Concentración, antes pregunta cuánto tiempo (si así está elegido). */
+    fun goToSpace(delta: Int) {
+        val n = cfg.spaces.size
+        if (n == 0) return
+        val target = ((spaceIndex + delta) % n + n) % n
+        if (cfg.spaces[target].focus && !focusActive && cfg.wellbeing.focusAsk) overlay = Overlay.FocusStart(target) else vm.switchSpace(delta)
+    }
+
     val rowHeight = when (cfg.look.density) {
         "compact" -> 46.dp
         "airy" -> 62.dp
@@ -151,7 +179,7 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
     }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    Box(Modifier.fillMaxSize().background(c.ink)) {
+    Box(Modifier.fillMaxSize().monsoSurface(c.ink)) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -172,13 +200,13 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                         }
                     },
                     onTwoFinger = { dx ->
-                        vm.switchSpace(if (dx < 0) 1 else -1)
+                        goToSpace(if (dx < 0) 1 else -1)
                         expandedNotif = null
                         if (cfg.look.haptics) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     },
                     onLongPress = {
                         if (cfg.look.haptics) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        overlay = Overlay.Customize
+                        overlay = Overlay.Customize()
                     },
                     excluded = { p -> widgetBounds.values.any { it.contains(p) } },
                     onDoubleTap = {
@@ -198,9 +226,10 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                 spaceCount = cfg.spaces.size,
                 activeIndex = spaceIndex,
                 focusMinutesLeft = if (focusActive) (((cfg.focusUntil - now) / 60_000L).toInt() + 1) else null,
-                onCustomize = { overlay = Overlay.Customize },
+                onCustomize = { overlay = Overlay.Customize() },
                 onSpace = {
-                    vm.switchSpace(1)
+                    // Con la concentración en marcha, el panel para alargarla o terminarla; si no, el espacio siguiente.
+                    if (focusActive) overlay = Overlay.FocusActive else goToSpace(1)
                     expandedNotif = null
                 },
             )
@@ -230,8 +259,19 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                 GoalsRow(
                     goals = cfg.goals.items,
                     onToggle = { vm.toggleGoal(it.id) },
-                    onRemove = { vm.removeGoal(it.id) },
-                    onAdd = { vm.addGoal(it) },
+                    onHold = { overlay = Overlay.GoalActions(it) },
+                    onAdd = { overlay = Overlay.AddGoal },
+                )
+            }
+            if (cfg.home.showUsage) {
+                val tick by vm.permissionTick.collectAsStateWithLifecycle()
+                val usage by vm.usageToday.collectAsStateWithLifecycle()
+                val hasAccess = remember(tick) { vm.usage.hasAccess() }
+                UsageRow(
+                    usage = usage,
+                    hasAccess = hasAccess,
+                    appLabel = { vm.labelForPackage(it) },
+                    onClick = { if (hasAccess) overlay = Overlay.Customize("bienestar") else vm.usage.openAccessSettings() },
                 )
             }
             val widgetIds = space?.widgets.orEmpty()
@@ -284,33 +324,51 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                FitColumn(Modifier.weight(1f).fillMaxWidth().then(sidePadding)) {
-                    favorites.take(cfg.home.favoritesCount).forEach { app ->
-                        FavoriteRow(
-                            app = app,
-                            label = label(app),
-                            iconStyle = iconStyle(app),
-                            rowHeight = rowHeight,
-                            notifs = notifsByApp[app.userKey].orEmpty(),
-                            now = now,
-                            expanded = notifsByApp[app.userKey]?.any { it.key == expandedNotif } == true,
+                val shown = favoriteItems.take(cfg.home.favoritesCount)
+                if (favoriteItems.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().then(sidePadding)) { EmptyFavorites() }
+                } else FavoritesBlock(
+                    items = shown,
+                    rowHeight = rowHeight,
+                    hasLine = { item -> item is FavItem.App && notifsByApp[item.app.userKey]?.any { it.important } == true },
+                    modifier = Modifier.weight(1f).fillMaxWidth().then(sidePadding),
+                ) { item, height, twoColumns ->
+                    when (item) {
+                        is FavItem.App -> {
+                            val app = item.app
+                            FavoriteRow(
+                                app = app,
+                                label = label(app),
+                                iconStyle = iconStyle(app),
+                                rowHeight = height,
+                                notifs = notifsByApp[app.userKey].orEmpty(),
+                                now = now,
+                                expanded = notifsByApp[app.userKey]?.any { it.key == expandedNotif } == true,
+                                coordinator = coordinator,
+                                onToggleNotif = { key -> expandedNotif = key },
+                                onLaunch = { a, r -> launch(a, r?.toAndroid()) },
+                                onMenu = { a, r -> overlay = Overlay.Menu(a, r) },
+                                onReply = { n, text -> vm.reply(n, text) },
+                                onDismiss = { n ->
+                                    vm.dismiss(n)
+                                    expandedNotif = null
+                                },
+                                onOpenNotif = { n ->
+                                    vm.openNotification(n)
+                                    expandedNotif = null
+                                },
+                                compact = twoColumns,
+                            )
+                        }
+                        is FavItem.Web -> WebRow(
+                            link = item.link,
+                            iconStyle = cfg.look.icons,
+                            rowHeight = height,
+                            compact = twoColumns,
                             coordinator = coordinator,
-                            onToggleNotif = { key -> expandedNotif = key },
-                            onLaunch = { a, r -> launch(a, r?.toAndroid()) },
-                            onMenu = { a, r -> overlay = Overlay.Menu(a, r) },
-                            onReply = { n, text -> vm.reply(n, text) },
-                            onDismiss = { n ->
-                                vm.dismiss(n)
-                                expandedNotif = null
-                            },
-                            onOpenNotif = { n ->
-                                vm.openNotification(n)
-                                expandedNotif = null
-                            },
+                            onOpen = { vm.openWeb(item.link) },
+                            onMenu = { overlay = Overlay.WebActions(item.link) },
                         )
-                    }
-                    if (favorites.isEmpty()) {
-                        EmptyFavorites()
                     }
                 }
             }
@@ -402,7 +460,35 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                 onLaunch = { launch(it) },
                 onDismiss = { overlay = Overlay.None },
             )
-            Overlay.Customize -> CustomizeSheet(vm = vm, cfg = cfg, apps = apps, onDismiss = { overlay = Overlay.None })
+            is Overlay.Customize -> CustomizeSheet(vm = vm, cfg = cfg, apps = apps, onDismiss = { overlay = Overlay.None }, initialTab = currentOverlay.tab)
+            is Overlay.FocusStart -> FocusStartSheet(
+                defaultMinutes = cfg.wellbeing.focusMinutes,
+                dnd = cfg.wellbeing.focusDnd,
+                onDnd = { vm.setFocusDnd(it) },
+                onStart = { minutes -> vm.startFocus(minutes) },
+                onDismiss = { overlay = Overlay.None },
+            )
+            is Overlay.AddWeb -> {
+                val editing = currentOverlay.editing
+                AddWebSheet(
+                    editing = editing,
+                    onSave = { name, address -> if (editing != null) vm.editWebLink(editing.id, name, address) else vm.addWebLink(name, address) },
+                    onDismiss = { overlay = Overlay.None },
+                )
+            }
+            is Overlay.WebActions -> WebActionsSheet(
+                link = currentOverlay.link,
+                onOpen = { vm.openWeb(currentOverlay.link) },
+                onEdit = { overlay = Overlay.AddWeb(currentOverlay.link) },
+                onRemove = { vm.removeWebLink(currentOverlay.link.id) },
+                onDismiss = { overlay = Overlay.None },
+            )
+            Overlay.FocusActive -> FocusActiveSheet(
+                minutesLeft = (((cfg.focusUntil - now) / 60_000L).toInt() + 1).coerceAtLeast(1),
+                onExtend = { vm.extendFocus(it) },
+                onEnd = { vm.endFocus() },
+                onDismiss = { overlay = Overlay.None },
+            )
             is Overlay.WidgetMenu -> WidgetMenu(
                 id = currentOverlay.id,
                 height = cfg.widgetHeights[currentOverlay.id],
@@ -414,6 +500,22 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                 },
                 onDismiss = { overlay = Overlay.None },
             )
+            Overlay.AddGoal -> AddGoalSheet(
+                onAdd = { text, days -> vm.addGoal(text, days) },
+                onDismiss = { overlay = Overlay.None },
+            )
+            is Overlay.GoalActions -> {
+                val goal = currentOverlay.goal
+                val routine = cfg.routines.firstOrNull { it.id == goal.routine }
+                GoalActionsSheet(
+                    goal = goal,
+                    routine = routine,
+                    onRemoveToday = { vm.removeGoal(goal.id) },
+                    onStopRepeating = { routine?.let { vm.stopRoutine(it.id) } },
+                    onRepeat = { days -> if (routine != null) vm.setRoutineDays(routine.id, days) else vm.repeatGoal(goal, days) },
+                    onDismiss = { overlay = Overlay.None },
+                )
+            }
             is Overlay.Menu -> AppMenu(
                 app = currentOverlay.app,
                 anchor = currentOverlay.anchor,
@@ -421,6 +523,7 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                 cfg = cfg,
                 isFavorite = currentOverlay.app.key in favoriteKeys,
                 onDismiss = { overlay = Overlay.None },
+                onAddWeb = if (vm.isBrowser(currentOverlay.app)) ({ overlay = Overlay.AddWeb() }) else null,
             )
             else -> Unit
         }

@@ -48,6 +48,11 @@ import com.monso.launcher.ui.theme.LocalMonso
 import com.monso.launcher.ui.theme.LocalMonsoType
 import com.monso.launcher.ui.theme.Pill
 import com.monso.launcher.ui.theme.T
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import com.monso.launcher.data.config.WebLink
 
 /** Guarda unos límites sin provocar recomposiciones. */
 class BoundsHolder {
@@ -102,6 +107,8 @@ fun FavoriteRow(
     onReply: (NotifItem, String) -> Boolean,
     onDismiss: (NotifItem) -> Unit,
     onOpenNotif: (NotifItem) -> Unit,
+    /** En dos columnas: letra algo más pequeña y sin la línea del aviso (solo el número). */
+    compact: Boolean = false,
 ) {
     val c = LocalMonso.current
     val bounds = remember { BoundsHolder() }
@@ -129,7 +136,7 @@ fun FavoriteRow(
                 AppIcon(app, iconStyle, iconSize)
                 Spacer(Modifier.width(14.dp))
             }
-            T(label, size = 19.sp, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+            T(label, size = if (compact) 17.sp else 19.sp, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
             if (app.isWork) {
                 Spacer(Modifier.width(6.dp))
                 Glyph(Glyphs.get("briefcase"), c.muted, 14.dp)
@@ -139,7 +146,7 @@ fun FavoriteRow(
                 CountBadge(notifs.size, important = top != null)
             }
         }
-        if (top != null) {
+        if (top != null && !compact) {
             NotificationLine(
                 item = top,
                 now = now,
@@ -150,6 +157,109 @@ fun FavoriteRow(
                 onDismiss = { onDismiss(top) },
                 onOpen = { onOpenNotif(top) },
             )
+        }
+    }
+}
+
+/** Lo que puede haber en las favoritas: una app o una web. */
+sealed interface FavItem {
+    val key: String
+
+    data class App(val app: AppEntry) : FavItem {
+        override val key: String get() = app.key
+    }
+
+    data class Web(val link: WebLink) : FavItem {
+        override val key: String get() = link.key
+    }
+}
+
+/**
+ * Las favoritas, todas: si no caben con el espacio elegido, se juntan un poco las filas y, si aún no caben, se ponen en
+ * dos columnas (antes, las que no cabían no salían, y con «Normal» se veían unas siete).
+ */
+@Composable
+fun FavoritesBlock(
+    items: List<FavItem>,
+    rowHeight: Dp,
+    hasLine: (FavItem) -> Boolean,
+    modifier: Modifier = Modifier,
+    row: @Composable (item: FavItem, height: Dp, twoColumns: Boolean) -> Unit,
+) {
+    BoxWithConstraints(modifier) {
+        val n = items.size
+        val line = 26.dp
+        val minRow = 44.dp
+        val lines = items.count(hasLine)
+        val available = maxHeight
+        when {
+            n == 0 -> Unit
+            !constraints.hasBoundedHeight || rowHeight * n + line * lines <= available ->
+                FitColumn(Modifier.fillMaxWidth()) { items.forEach { row(it, rowHeight, false) } }
+            (available - line * lines) / n >= minRow -> {
+                val squeezed = (available - line * lines) / n
+                FitColumn(Modifier.fillMaxWidth()) { items.forEach { row(it, squeezed, false) } }
+            }
+            else -> {
+                val perColumn = (n + 1) / 2
+                val height = minOf(rowHeight, maxOf(minRow, available / perColumn))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FitColumn(Modifier.weight(1f)) { items.take(perColumn).forEach { row(it, height, true) } }
+                    FitColumn(Modifier.weight(1f)) { items.drop(perColumn).forEach { row(it, height, true) } }
+                }
+            }
+        }
+    }
+}
+
+/** Una web en las favoritas: se abre en el navegador; mantener pulsada para cambiarla o quitarla. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun WebRow(
+    link: WebLink,
+    iconStyle: String,
+    rowHeight: Dp,
+    compact: Boolean,
+    coordinator: GestureCoordinator,
+    onOpen: () -> Unit,
+    onMenu: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = rowHeight)
+            .clip(RoundedCornerShape(14.dp))
+            .combinedClickable(
+                onClick = onOpen,
+                onLongClick = {
+                    coordinator.childLongPressed = true
+                    onMenu()
+                },
+            )
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (iconStyle != "none") {
+            WebIcon(link, iconStyle, 36.dp)
+            Spacer(Modifier.width(14.dp))
+        }
+        T(link.name, size = if (compact) 17.sp else 19.sp, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+    }
+}
+
+/** El icono de una web, con el estilo de los de las apps (un globo en vez del logo). */
+@Composable
+fun WebIcon(link: WebLink, style: String, size: Dp) {
+    val c = LocalMonso.current
+    when (style) {
+        "dot" -> Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(size * 0.3f).clip(CircleShape).background(c.accent))
+        }
+        "letter" -> Box(Modifier.size(size).border(1.dp, c.line, CircleShape), contentAlignment = Alignment.Center) {
+            T(link.name.take(1).uppercase(), size = (size.value * 0.42f).sp, family = LocalMonsoType.current.dot, weight = FontWeight.Bold, scale = false)
+        }
+        else -> Box(Modifier.size(size).border(1.dp, c.line, CircleShape), contentAlignment = Alignment.Center) {
+            Glyph(Glyphs.get("globe"), if (style == "original") c.accent else c.paper, size * 0.52f)
         }
     }
 }
