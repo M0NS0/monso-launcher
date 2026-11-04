@@ -377,7 +377,8 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   abrir_personalizar
   tap_text "=Bienestar"
   sleep 3
-  bajar_hasta "Resumen del día"
+  # Hasta que se vea lo que va justo debajo de las horas: así quedan en mitad de la pantalla.
+  bajar_hasta "Recordatorio en apps de ocio"
   # La lista puede seguir moviéndose un poco tras deslizar (el emulador dibuja despacio): si el toque no acierta, se
   # vuelve a buscar el botón y a tocar.
   sleep 4
