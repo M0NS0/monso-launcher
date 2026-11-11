@@ -149,6 +149,10 @@ data class HomeConfig(
     val clock24h: Boolean = true,
     /** Tiempo de pantalla de hoy (bienestar digital) en el inicio. */
     val showUsage: Boolean = true,
+    /** La próxima alarma del Reloj (si suena en menos de un día), bajo la hora. */
+    val showAlarm: Boolean = true,
+    /** La batería bajo la hora cuando importa: cargando o baja. */
+    val showBattery: Boolean = true,
 )
 
 @Serializable

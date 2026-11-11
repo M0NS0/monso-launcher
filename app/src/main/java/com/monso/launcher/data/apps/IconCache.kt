@@ -58,6 +58,19 @@ class IconCache(context: Context) {
         synchronized(dots) { dots.clear() }
     }
 
+    /**
+     * Olvida los iconos de un paquete: al actualizarse una app (o un pack de iconos), su icono nuevo se ve ya, sin
+     * tener que reiniciar Monso.
+     */
+    fun invalidate(packageName: String) {
+        val prefix = "$packageName/"
+        memory.snapshot().keys.filter { it.startsWith(prefix) }.forEach { memory.remove(it) }
+        synchronized(dots) { dots.keys.removeAll { it.startsWith(prefix) } }
+        // Si era el pack de iconos, todos sus dibujos pueden haber cambiado.
+        packs.forget(packageName)
+        memory.snapshot().keys.filter { it.endsWith("|$packageName") }.forEach { memory.remove(it) }
+    }
+
     private fun render(app: AppEntry, style: String, size: Int, tint: Int): Bitmap {
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)

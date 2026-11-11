@@ -43,6 +43,7 @@ import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.config.Goal
 import com.monso.launcher.data.config.LauncherConfig
 import com.monso.launcher.data.config.WebLink
+import com.monso.launcher.system.StatusText
 import com.monso.launcher.system.SystemActions
 import com.monso.launcher.ui.LauncherViewModel
 import com.monso.launcher.ui.sheets.AppMenu
@@ -241,6 +242,23 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                 onClock = { SystemActions.openClock(context) },
                 onWeather = { SystemActions.openWeather(context) },
             )
+            // Bajo la hora, solo si hay algo que contar: la próxima alarma, la lluvia de hoy y la batería si importa.
+            val alarm by vm.nextAlarm.collectAsStateWithLifecycle()
+            val battery by rememberBattery(cfg.home.showBattery)
+            val status = buildList {
+                val a = alarm
+                if (cfg.home.showAlarm && a != null) {
+                    StatusText.alarm(a.time, now, cfg.home.clock24h)?.let { add(StatusItem("clock", it, onClick = { vm.openNextAlarm() })) }
+                }
+                val w = weather
+                if (cfg.home.showWeather && w != null) {
+                    StatusText.rain(w.rain)?.let { add(StatusItem("rain", it, onClick = { SystemActions.openWeather(context) })) }
+                }
+                battery?.let { b ->
+                    StatusText.battery(b.level, b.charging, b.minutesToFull)?.let { add(StatusItem(if (b.charging) "bolt" else "battery", it, warn = !b.charging)) }
+                }
+            }
+            StatusLine(status)
             val next = events.firstOrNull()
             if (cfg.home.showEvent && next != null) {
                 EventRow(next, now) { SystemActions.openCalendar(context, next.id) }
@@ -314,9 +332,11 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                     )
                 }
                 if (cfg.home.showSuggestions && !focusActive) {
+                    // Se calculan al cambiar algo o cada minuto, no en cada redibujado (miran también los auriculares).
+                    val suggested = remember(apps, cfg.launchStats, cfg.hidden, favoriteKeys, now) { vm.suggestions(apps, cfg, favoriteKeys) }
                     Box(sidePadding) {
                         SuggestionsRow(
-                            apps = vm.suggestions(apps, cfg, favoriteKeys),
+                            apps = suggested,
                             label = { label(it) },
                             iconStyle = { iconStyle(it) },
                             onLaunch = { launch(it) },
@@ -387,6 +407,8 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                 onLaunch = { a, r -> launch(a, r) },
                 onMenu = { a, r -> overlay = Overlay.Menu(a, r) },
                 onClose = { overlay = Overlay.None },
+                notifCount = { notifsByApp[it.userKey]?.size ?: 0 },
+                now = now,
             )
         }
 
@@ -434,6 +456,7 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
                     label = { label(it) },
                     iconStyle = { iconStyle(it) },
                     itemBounds = popupBounds,
+                    now = now,
                 )
             }
         }

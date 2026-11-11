@@ -1,6 +1,8 @@
 package com.monso.launcher.service
 
 import android.app.Notification
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
@@ -19,14 +21,32 @@ class MonsoNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        handler.removeCallbacksAndMessages(null)
+        scheduled = false
         NotificationsHub.service = null
         NotificationsHub.setConnected(false)
         MediaHub.detach()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
+    override fun onNotificationPosted(sbn: StatusBarNotification?) = schedule()
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) = schedule()
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var scheduled = false
+
+    /**
+     * Las ráfagas (un grupo de WhatsApp que se llena, una descarga que avanza) se leen juntas: como mucho una vez cada
+     * 150 ms, en vez de releer todos los avisos con cada cambio.
+     */
+    private fun schedule() {
+        if (scheduled) return
+        scheduled = true
+        handler.postDelayed({
+            scheduled = false
+            refresh()
+        }, 150L)
+    }
 
     private fun refresh() {
         val active: Array<StatusBarNotification> = try {
@@ -34,8 +54,14 @@ class MonsoNotificationListener : NotificationListenerService() {
         } catch (e: Exception) {
             return
         }
-        NotificationsHub.publish(active.mapNotNull { toItem(it) }.sortedByDescending { it.time })
+        val list = active.mapNotNull { toItem(it) }.sortedByDescending { it.time }
+        // Si no cambia nada de lo que se ve (p. ej. avanza una descarga, que no sale en el inicio), no se redibuja.
+        if (signature(list) == signature(NotificationsHub.items.value)) return
+        NotificationsHub.publish(list)
     }
+
+    private fun signature(list: List<NotifItem>): List<Any> =
+        list.map { listOf(it.key, it.title, it.text, it.time, it.important, it.reply != null) }
 
     private fun toItem(sbn: StatusBarNotification): NotifItem? {
         val n = sbn.notification ?: return null

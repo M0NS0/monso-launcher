@@ -129,7 +129,8 @@ class MainActivity : ComponentActivity(), LauncherHost {
     }
 
     override fun exportConfig() {
-        runCatching { exportRequest.launch("monso-configuracion.json") }
+        // Con la fecha en el nombre, para que una copia nueva no pise a la anterior.
+        runCatching { exportRequest.launch("monso-configuracion-${java.time.LocalDate.now()}.json") }
     }
 
     override fun importConfig() {

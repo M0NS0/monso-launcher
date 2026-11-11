@@ -253,7 +253,7 @@ fun ColorPickerSheet(title: String, initial: Long, onDone: (Long) -> Unit, onDis
     SheetScaffold(onDismiss = onDismiss, heightFraction = 0.66f) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             T(title, size = 18.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            GlyphButton("x", "Cerrar", onClick = onDismiss)
+            GlyphButton("x", "Cerrar", onClick = LocalSheetDismiss.current ?: onDismiss)
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             val shape = RoundedCornerShape(16.dp)

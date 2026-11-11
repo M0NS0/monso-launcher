@@ -45,6 +45,11 @@ object Diagnostics {
             appendLine("Órdenes sencillas que ha tenido que hacer el cerebro (para que la próxima vez vayan al momento):")
             appendLine(SlowOrders.read(context).ifBlank { "(ninguna)" })
             appendLine()
+            appendLine("Configuración: ${graph.config.loadedFrom}")
+            appendLine()
+            appendLine("Último cierre inesperado:")
+            appendLine(CrashLog.read(context) ?: "(ninguno)")
+            appendLine()
             appendLine("Registro de Monso (lo último):")
             append(ownLog())
         }

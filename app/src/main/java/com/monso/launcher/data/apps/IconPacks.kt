@@ -46,6 +46,11 @@ class IconPacks(private val context: Context) {
 
     fun clear() = maps.clear()
 
+    /** Olvida lo leído de un pack (si se ha actualizado, para leer sus iconos nuevos). */
+    fun forget(pack: String) {
+        maps.remove(pack)
+    }
+
     private fun mapFor(pack: String): PackMap? {
         maps[pack]?.let { return it }
         val parsed = runCatching { parse(pack) }.getOrNull() ?: return null
