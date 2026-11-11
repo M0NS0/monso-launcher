@@ -3,6 +3,7 @@ package com.monso.launcher.data.apps
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
@@ -120,7 +121,8 @@ class AppsRepository(private val context: Context, private val scope: CoroutineS
                     label = label.ifEmpty { pkg },
                     isWork = user != main,
                     info = info,
-                    installedAt = runCatching { info.firstInstallTime }.getOrDefault(0L),
+                    // Solo las que instalas tú: las del sistema «se instalan» al estrenar el móvil y saldrían todas nuevas.
+                    installedAt = if ((info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0) 0L else runCatching { info.firstInstallTime }.getOrDefault(0L),
                     profile = profile,
                 )
             }

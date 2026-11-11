@@ -92,6 +92,40 @@ Launcher para Android, minimalista e inteligente, al estilo de Niagara, hecho a 
 - **Bienvenida** en tres pasos: pantalla de inicio, notificaciones y permisos de información.
 - **Diagnóstico** (Personalizar › Monso, al final): «Compartir el diagnóstico» prepara un informe con la versión, el móvil y su chip, la memoria, cómo va el cerebro (GPU o procesador y por qué), si el móvil ofrece OpenCL, el reconocimiento de voz, las últimas órdenes sencillas que no se entendieron al momento y tuvo que hacer el cerebro (con lo que tardaron; sin llamadas, mensajes, citas, rutas ni búsquedas), para añadir esas formas y que vayan al momento, y el registro de Monso (Android solo deja leer el de la propia app; no lleva claves ni mensajes), y abre «Compartir» para mandarlo.
 
+### Veinticinco mejoras tras la 0.1.56 (11 de noviembre)
+- **Inicio, de un vistazo:**
+  1. **Próxima alarma** bajo la hora («Alarma 07:30»), si suena en menos de un día; tocarla abre la alarma en su app. Se puede quitar en Personalizar › Inicio.
+  2. **Batería cuando importa:** cargando, con cuánto le falta («Cargando 82 % · llena en 35 min»; «Cargada» al 100 %), o baja (20 % o menos, en el color de acento). Se puede quitar.
+  3. **Lluvia:** «Lluvia 60 %» bajo la hora si la probabilidad de hoy es del 40 % o más (con el tiempo activado); tocarla abre el tiempo.
+  4. **Próximo evento con el día bien dicho:** «mañana», «pasado mañana» o el día de la semana (antes todo lo que no era hoy salía «mañana»); en curso, «hasta las 11:30»; a menos de tres horas, en horas aunque sea pasada la medianoche; y «en 1 min» en vez de «en 0 min».
+  5. **Música:** una línea fina en la tarjeta que avanza con la canción (si la app dice la duración).
+  6. **Música en pausa:** desaparece de verdad a los 15 minutos (antes solo se miraba al cambiar algo en la sesión y se podía quedar para siempre).
+  7. **Reloj de 12 horas** con «a. m.» / «p. m.» en pequeño.
+- **Apps y búsqueda:**
+  8. **Búsqueda que perdona erratas** («spotfy», «whatsaap», «instagarm», «calnedario»): una letra de más, de menos, cambiada o dos al revés. Puntúan poco, así que salen detrás y Monso nunca abre una app por una errata al hablarle.
+  9. **Las apps renombradas se encuentran también por su nombre de siempre**, en el buscador de Monso y en los selectores de apps (que además ordenan por parecido).
+  10. **Apps nuevas:** «nueva» junto al nombre los tres días después de instalarla, en la lista de todas las apps y en la ventana de la letra.
+  11. **Avisos en la lista de todas las apps:** el número de avisos pendientes junto a cada app (los del espacio de ahora).
+  12. **Apps duales de Xiaomi y espacio privado:** salen como «doble» (y un «2» en favoritas) o «privado» (con candado), en vez de todas como «trabajo» con el maletín.
+  13. **Icono «letra»** con la inicial del nombre que le has puesto (antes, la del original).
+  14. **Iconos al día:** al actualizar una app o un pack de iconos, su icono nuevo se ve ya, sin reiniciar Monso.
+- **Hojas (Personalizar, Monso, selectores):**
+  15. **Se cierran deslizando hacia abajo desde cualquier parte** de su contenido cuando está arriba del todo (no solo desde el asa): la hoja sigue al dedo y, al soltar, se cierra si ha bajado bastante o rápido, o vuelve a su sitio. Útil porque en HyperOS el gesto de «atrás» no siempre llega a otro launcher.
+  16. **Se van bajando** al cerrarlas (tocando fuera, con «Cerrar», el asa o deslizando), en vez de desaparecer de golpe.
+- **Más fluido:**
+  17. **Avisos en ráfagas:** se leen como mucho una vez cada 150 ms, y si no cambia nada de lo que se ve (una descarga que avanza) el inicio no se redibuja.
+  18. **Sugerencias** calculadas al cambiar algo o una vez por minuto, no en cada redibujado (miraban los auriculares cada vez).
+  19. **Resumen de avisos con IA:** si se quita un aviso del que habla, el resumen deja de verse al momento (antes podía seguir hasta minuto y medio hablando de algo que ya no estaba).
+- **Configuración a salvo:**
+  20. **Copia de la última configuración buena** (`config.bueno.json`): si el archivo se estropea o una versión no lo entiende, se recupera de ella en vez de empezar de cero, y el archivo estropeado se aparta (`config.roto-….json`) en vez de pisarse.
+  21. **Se revisa al cargarla y al restaurarla:** espacio activo fuera de rango, sin espacios, favoritas repetidas, número de favoritas, tamaño de letra, horas o límites imposibles… se arreglan sin tocar lo demás.
+  22. **Restaurar solo acepta copias de Monso:** antes cualquier JSON valía («{}» lo dejaba todo de serie).
+  23. **«Deshacer la restauración»** en Personalizar › Permisos › Copia de seguridad, durante un día.
+  24. **La copia lleva la fecha en el nombre** (`monso-configuracion-2026-11-11.json`), para que una nueva no pise a la anterior.
+- **Diagnóstico:**
+  25. **Último cierre inesperado:** si Monso se cierra por un fallo, queda apuntado (versión, hilo y dónde falló, sin datos personales) y va en «Compartir el diagnóstico» aunque haya pasado tiempo; también dice si la configuración se cargó normal, de la copia o de serie.
+- Pruebas unitarias nuevas: búsqueda con erratas, cuándo es un evento, textos de la línea de estado y revisión de la configuración.
+
 ### Pendiente
 - Que el cliente pruebe a hablarle a su manera y la pregunta «¿a cuál?» con sus contactos; con su diagnóstico (la lista de órdenes que han tenido que pasar por el cerebro), añadir las formas que aún no vayan al momento.
 - En el POCO ya carga con la GPU (con la 0.1.43), pero ocupaba casi toda la memoria mientras se quedaba cargado: comprobar que con el modo ligero el móvil va fluido y cuánto tarda en cargarse cuando hace falta.

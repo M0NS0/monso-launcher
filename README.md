@@ -5,9 +5,11 @@ Negro y amarillo, pensado para ver lo importante de un vistazo y usar menos el m
 
 ## Qué hace
 
-- **Inicio**: hora, fecha, tiempo, próximo evento, música que suena y objetivos del día.
+- **Inicio**: hora, fecha, tiempo, próxima alarma, lluvia y batería cuando importan, próximo evento, música que
+  suena (con su progreso) y objetivos del día.
   Favoritas con su último aviso debajo (leer, responder y descartar sin abrir la app).
-- **Abecedario** en el borde con efecto ola; al soltar sobre una app, se abre.
+- **Abecedario** en el borde con efecto ola; al soltar sobre una app, se abre. La lista de todas las apps marca las
+  nuevas, las duales y sus avisos, y el buscador perdona erratas.
 - **Espacios** (Personal, Trabajo, Concentración), cada uno con sus favoritas, sus avisos y sus widgets.
   Se cambia deslizando con dos dedos.
 - **Monso, el asistente**: deslizando hacia arriba, con el botón de encendido, desde los ajustes rápidos
