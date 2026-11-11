@@ -58,6 +58,9 @@ import java.time.LocalTime
 
 data class ShortcutUi(val info: ShortcutInfo, val label: String, val icon: ImageBitmap?)
 
+/** La próxima alarma del Reloj: cuándo suena y cómo abrirla (la pone la app de la alarma). */
+data class NextAlarm(val time: Long, val show: android.app.PendingIntent?)
+
 data class WidgetChoice(val info: AppWidgetProviderInfo, val label: String, val size: String, val preview: ImageBitmap?)
 
 data class SearchResults(
@@ -107,6 +110,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val homePressesFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val homePresses: SharedFlow<Unit> = homePressesFlow.asSharedFlow()
 
+    /** La próxima alarma (del Reloj o de la app que la ponga), para verla bajo la hora. */
+    private val alarmState = MutableStateFlow<NextAlarm?>(null)
+    val nextAlarm: StateFlow<NextAlarm?> = alarmState.asStateFlow()
+
+    private val alarmReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) = refreshAlarm()
+    }
+
     /** Cambia al volver a la app o al responder a un permiso: la interfaz vuelve a comprobar los permisos. */
     private val permissionTickState = MutableStateFlow(0)
     val permissionTick: StateFlow<Int> = permissionTickState.asStateFlow()
@@ -121,6 +132,43 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
         }
         refreshWeather()
+        refreshAlarm()
+        // Android avisa cuando cambia la próxima alarma (puesta, quitada o cambiada, también por Monso).
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                app,
+                alarmReceiver,
+                android.content.IntentFilter(android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+    }
+
+    override fun onCleared() {
+        runCatching { app.unregisterReceiver(alarmReceiver) }
+        super.onCleared()
+    }
+
+    fun refreshAlarm() {
+        val info = runCatching { app.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock }.getOrNull()
+        alarmState.value = info?.let { NextAlarm(it.triggerTime, it.showIntent) }
+    }
+
+    /** Abre la alarma en su app (o el Reloj, si no dice cómo). */
+    @Suppress("DEPRECATION")
+    fun openNextAlarm() {
+        val show = alarmState.value?.show
+        val sent = show != null && runCatching {
+            val options = if (android.os.Build.VERSION.SDK_INT >= 34) {
+                ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                    .toBundle()
+            } else {
+                null
+            }
+            show.send(app, 0, null, null, null, null, options)
+        }.isSuccess
+        if (!sent) SystemActions.openClock(app)
     }
 
     fun update(transform: (LauncherConfig) -> LauncherConfig) = graph.config.update(transform)
@@ -131,6 +179,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun onResume() {
         permissionTickState.value++
+        refreshAlarm()
         refreshEvents()
         refreshWeather()
         refreshUsage()
@@ -503,7 +552,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val hidden = cfg.hidden.toSet()
         val appsFound = all.asSequence()
             .filter { it.key !in hidden }
-            .map { it to LocalSearch.score(LocalSearch.normalize(cfg.renamed[it.key] ?: it.label), q) }
+            // Una app renombrada se encuentra por su nombre nuevo y también por el de siempre.
+            .map { app ->
+                val renamed = cfg.renamed[app.key]
+                val own = LocalSearch.score(LocalSearch.normalize(renamed ?: app.label), q)
+                app to if (renamed == null) own else maxOf(own, LocalSearch.score(LocalSearch.normalize(app.label), q) - 1)
+            }
             .filter { it.second > 0 }
             .sortedByDescending { it.second }
             .take(6)
@@ -580,6 +634,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             Scheduler.rearmAll(app, config.value)
         }
         return ok
+    }
+
+    /** Si se puede volver a como estaba antes de restaurar la última copia (durante un día). */
+    fun canUndoImport(): Boolean = graph.config.canUndoImport()
+
+    fun undoImport() {
+        if (graph.config.undoImport()) {
+            graph.icons.clear()
+            Scheduler.rearmAll(app, config.value)
+            toast("Configuración de antes recuperada")
+        } else {
+            toast("No se ha podido deshacer")
+        }
     }
 
     fun moveFavorite(spaceIndex: Int, key: String, delta: Int) = update { c ->

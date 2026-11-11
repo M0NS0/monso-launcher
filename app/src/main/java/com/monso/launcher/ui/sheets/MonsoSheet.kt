@@ -221,7 +221,7 @@ fun MonsoSheet(
                 }
                 T(sub, size = 12.sp, color = if (voiceError != null && !listening) c.accent else c.muted, maxLines = 2)
             }
-            GlyphButton("x", "Cerrar", onClick = close)
+            GlyphButton("x", "Cerrar", onClick = LocalSheetDismiss.current ?: close)
         }
 
         val shape = RoundedCornerShape(26.dp)

@@ -21,7 +21,20 @@ data class NowPlaying(
     val playing: Boolean,
     val art: Bitmap?,
     val since: Long,
-)
+    /** Duración de la canción en ms (0 si la app no la dice). */
+    val duration: Long = 0L,
+    /** Por dónde iba (ms) en [positionAt] (reloj desde el arranque) y a qué velocidad avanza. */
+    val position: Long = -1L,
+    val positionAt: Long = 0L,
+    val speed: Float = 1f,
+) {
+    /** Cuánto va de la canción (de 0 a 1) en este momento, o null si la app no lo dice. */
+    fun progressAt(elapsedRealtime: Long): Float? {
+        if (duration <= 0L || position < 0L) return null
+        val now = if (playing) position + ((elapsedRealtime - positionAt) * speed).toLong() else position
+        return (now.toFloat() / duration).coerceIn(0f, 1f)
+    }
+}
 
 /**
  * Lo que suena ahora, a partir de las sesiones multimedia activas.
@@ -91,10 +104,13 @@ object MediaHub {
         val isOn = isPlaying(chosen)
         if (isOn) lastPlaying = now
         // Una sesión en pausa solo se muestra un rato: luego desaparece para no distraer.
+        main.removeCallbacks(expire)
         if (!isOn && now - lastPlaying > PAUSED_VISIBLE_MS) {
             state.value = null
             return
         }
+        // Antes solo se miraba al cambiar algo en la sesión: una canción en pausa se quedaba en el inicio para siempre.
+        if (!isOn) main.postDelayed(expire, PAUSED_VISIBLE_MS - (now - lastPlaying) + 1_000L)
         val title = meta.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
             ?: return run { state.value = null }
@@ -107,6 +123,7 @@ object MediaHub {
                 ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         }.getOrNull()
         val previous = state.value
+        val playback = chosen.playbackState
         state.value = NowPlaying(
             packageName = chosen.packageName,
             title = title,
@@ -114,8 +131,14 @@ object MediaHub {
             playing = isOn,
             art = art,
             since = if (previous?.title == title) previous.since else now,
+            duration = runCatching { meta.getLong(MediaMetadata.METADATA_KEY_DURATION) }.getOrDefault(0L).coerceAtLeast(0L),
+            position = playback?.position ?: -1L,
+            positionAt = playback?.lastPositionUpdateTime ?: 0L,
+            speed = playback?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
         )
     }
+
+    private val expire = Runnable { refresh() }
 
     /** App de la última sesión, para pedirle que reproduzca algo. */
     fun lastPackage(): String? = current?.packageName

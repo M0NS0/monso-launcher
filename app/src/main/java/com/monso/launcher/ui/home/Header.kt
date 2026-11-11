@@ -1,5 +1,12 @@
 package com.monso.launcher.ui.home
 
+import android.os.SystemClock
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.calendar.CalEvent
+import com.monso.launcher.data.calendar.EventWhen
 import com.monso.launcher.data.config.Goal
 import com.monso.launcher.data.media.NowPlaying
 import com.monso.launcher.data.notifications.NotifItem
@@ -152,6 +160,13 @@ fun ClockBlock(
                         append(hour)
                         withStyle(SpanStyle(color = c.accent)) { append(":") }
                         append(minute)
+                        // Con el reloj de 12 horas, «a. m.» o «p. m.» en pequeño (antes no se sabía si eran las 8 de la
+                        // mañana o de la tarde).
+                        if (!use24h) {
+                            withStyle(SpanStyle(color = c.muted, fontSize = (t.clockSize * 0.2f).sp, fontFamily = t.ui, fontWeight = FontWeight.Medium)) {
+                                append(if (time.hour < 12) " a. m." else " p. m.")
+                            }
+                        }
                     },
                     style = clockStyle,
                 )
@@ -188,15 +203,7 @@ fun weatherDescription(weather: WeatherNow): String = weatherLabel(weather.code)
 fun EventRow(event: CalEvent, now: Long, onClick: () -> Unit) {
     val c = LocalMonso.current
     val start = LocalDateTime.ofInstant(Instant.ofEpochMilli(event.begin), ZoneId.systemDefault())
-    val today = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault()).toLocalDate()
-    val minutes = ((event.begin - now) / 60_000L).toInt()
-    val relative = when {
-        event.begin <= now -> "ahora"
-        minutes < 60 -> "en $minutes min"
-        start.toLocalDate() == today && minutes < 180 -> "en ${minutes / 60} h" + if (minutes % 60 != 0) " ${minutes % 60} min" else ""
-        start.toLocalDate() != today -> "mañana"
-        else -> ""
-    }
+    val relative = EventWhen.relative(event.begin, event.end, now)
     Row(
         Modifier
             .fillMaxWidth()
@@ -221,11 +228,26 @@ fun EventRow(event: CalEvent, now: Long, onClick: () -> Unit) {
 fun MusicCard(now: NowPlaying, onOpen: () -> Unit, onPrevious: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit) {
     val c = LocalMonso.current
     val shape = RoundedCornerShape(16.dp)
+    // Por dónde va la canción: una línea fina abajo que avanza cada segundo mientras suena (y se para con Monso oculto).
+    val progress by produceState(now.progressAt(SystemClock.elapsedRealtime()), now) {
+        while (true) {
+            value = now.progressAt(SystemClock.elapsedRealtime())
+            if (!now.playing || value == null) break
+            delay(1_000L)
+            withFrameNanos { }
+        }
+    }
     Row(
         Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
             .clip(shape)
+            .drawBehind {
+                val p = progress ?: return@drawBehind
+                val h = 2.dp.toPx()
+                drawRect(c.line, topLeft = Offset(0f, size.height - h), size = Size(size.width, h))
+                drawRect(c.accent, topLeft = Offset(0f, size.height - h), size = Size(size.width * p, h))
+            }
             .border(1.dp, c.line, shape)
             .clickable(onClick = onOpen)
             .padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -432,7 +454,7 @@ fun SuggestionsRow(apps: List<AppEntry>, label: (AppEntry) -> String, iconStyle:
                 ) {
                     val style = iconStyle(app)
                     if (style != "none") {
-                        AppIcon(app, style, 22.dp)
+                        AppIcon(app, style, 22.dp, label = label(app))
                         Spacer(Modifier.width(6.dp))
                     }
                     T(label(app), size = 13.sp, maxLines = 1)

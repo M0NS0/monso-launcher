@@ -30,7 +30,57 @@ object LocalSearch {
         if (label.contains(query)) return 50
         var matched = 0
         for (ch in label) if (matched < query.length && ch == query[matched]) matched++
-        return if (query.length >= 3 && matched == query.length) 20 else 0
+        if (query.length >= 3 && matched == query.length) return 20
+        return typoScore(label, words, query)
+    }
+
+    /**
+     * Erratas al escribir («spotfy», «whatsaap», «instagarm», «telegarm»): una letra de más, de menos, cambiada o dos
+     * letras al revés (dos fallos si la búsqueda es larga). Se compara con el principio de cada palabra y con la
+     * etiqueta entera. Puntúa poco (por debajo de 50) para que Monso no abra una app por una errata al hablarle.
+     */
+    private fun typoScore(label: String, words: List<String>, query: String): Int {
+        if (query.length < 4) return 0
+        val allowed = if (query.length >= 7) 2 else 1
+        var best = Int.MAX_VALUE
+        val candidates = (words + label.replace(" ", "")).distinct()
+        for (word in candidates) {
+            if (word.length < query.length - allowed) continue
+            // El principio de la palabra con la largura de la búsqueda (±1), para «whatsa» → «whatsapp».
+            for (len in (query.length - 1)..(query.length + 1)) {
+                if (len < 1 || len > word.length) continue
+                best = minOf(best, distance(word.substring(0, len), query, allowed))
+                if (best == 0) break
+            }
+        }
+        return when {
+            best == 0 -> 20
+            best == 1 -> 15
+            best <= allowed -> 10
+            else -> 0
+        }
+    }
+
+    /** Distancia de edición con trasposiciones (Damerau, alineación óptima); corta en cuanto pasa de [limit]. */
+    internal fun distance(a: String, b: String, limit: Int = Int.MAX_VALUE): Int {
+        if (kotlin.math.abs(a.length - b.length) > limit) return limit + 1
+        val rows = a.length + 1
+        val cols = b.length + 1
+        val d = Array(rows) { IntArray(cols) }
+        for (i in 0 until rows) d[i][0] = i
+        for (j in 0 until cols) d[0][j] = j
+        for (i in 1 until rows) {
+            var rowMin = Int.MAX_VALUE
+            for (j in 1 until cols) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                var v = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) v = minOf(v, d[i - 2][j - 2] + 1)
+                d[i][j] = v
+                rowMin = minOf(rowMin, v)
+            }
+            if (rowMin > limit) return limit + 1
+        }
+        return d[a.length][b.length]
     }
 
     val settings: List<SettingShortcut> = listOf(

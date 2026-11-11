@@ -28,23 +28,25 @@ import com.monso.launcher.ui.theme.LocalMonso
 import com.monso.launcher.ui.theme.LocalMonsoType
 import com.monso.launcher.ui.theme.T
 
-/** Icono de una app con el estilo elegido: mono, original, dot, letter o none. */
+/** Icono de una app con el estilo elegido: mono, original, dot, letter o none ([label]: el nombre que se ve). */
 @Composable
-fun AppIcon(app: AppEntry, style: String, size: Dp, modifier: Modifier = Modifier) {
+fun AppIcon(app: AppEntry, style: String, size: Dp, modifier: Modifier = Modifier, label: String? = null) {
     val c = LocalMonso.current
     val graph = (LocalContext.current.applicationContext as MonsoApp).graph
     when (style) {
         "none" -> Unit
         "dot" -> {
-            val color by produceState(initialValue = c.muted, app.key) { value = Color(graph.icons.dotColor(app)) }
+            val color by produceState(initialValue = c.muted, app) { value = Color(graph.icons.dotColor(app)) }
             Box(modifier.size(size), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(size * 0.3f).clip(CircleShape).background(color))
             }
         }
         "letter" -> {
             Box(modifier.size(size).border(1.dp, c.line, CircleShape), contentAlignment = Alignment.Center) {
+                // La inicial del nombre que se ve (antes, la del original aunque la hubieras renombrado).
+                val shown = label ?: graph.config.current.renamed[app.key] ?: app.label
                 T(
-                    app.label.take(1).uppercase(),
+                    shown.trim().take(1).uppercase(),
                     size = (size.value * 0.42f).sp,
                     family = LocalMonsoType.current.dot,
                     weight = FontWeight.Bold,
@@ -56,7 +58,8 @@ fun AppIcon(app: AppEntry, style: String, size: Dp, modifier: Modifier = Modifie
             val px = with(LocalDensity.current) { size.roundToPx() }
             val tint = c.paper.toArgb()
             val pack = LocalMonsoType.current.iconPack
-            val bitmap by produceState<Bitmap?>(graph.icons.peek(app, style, px, tint, pack), app.key, style, px, tint, pack) {
+            // Con la app entera como clave: al actualizarse, se pide su icono otra vez (el nuevo).
+            val bitmap by produceState<Bitmap?>(graph.icons.peek(app, style, px, tint, pack), app, style, px, tint, pack) {
                 value = graph.icons.icon(app, style, px, tint, pack)
             }
             val ring = if (style == "mono") Modifier.border(1.dp, c.line, CircleShape) else Modifier

@@ -45,6 +45,8 @@ class AppGraph(private val app: Application) {
     val wake = WakeWord(app, this)
 
     init {
+        // Al instalar o actualizar una app, su icono se vuelve a dibujar (antes se veía el viejo hasta reiniciar Monso).
+        apps.onPackagesChanged = { packages -> packages.forEach { icons.invalidate(it) } }
         // El cerebro del móvil se libera al poco de dejar de usarlo (salvo «siempre listo»), y nunca mientras Monso
         // está a la vista, hay una conversación o una petición en marcha.
         brain.keepLoaded = { config.current.ai.brainKeep }

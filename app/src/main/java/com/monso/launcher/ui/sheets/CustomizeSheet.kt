@@ -101,7 +101,7 @@ fun CustomizeSheet(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEnt
             verticalAlignment = Alignment.CenterVertically,
         ) {
             T("Personalizar", size = 18.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            GlyphButton("x", "Cerrar", onClick = onDismiss)
+            GlyphButton("x", "Cerrar", onClick = LocalSheetDismiss.current ?: onDismiss)
         }
         Row(
             Modifier
@@ -348,7 +348,9 @@ private fun HomeTab(vm: LauncherViewModel, cfg: LauncherConfig, onAddWeb: () -> 
 
     Section("Qué ver en el inicio") {
         ToggleRow("Próximo evento de la agenda", home.showEvent) { v -> set { it.copy(showEvent = v) } }
-        ToggleRow("El tiempo", home.showWeather) { v -> set { it.copy(showWeather = v) } }
+        ToggleRow("El tiempo", home.showWeather, "Y, bajo la hora, si va a llover hoy") { v -> set { it.copy(showWeather = v) } }
+        ToggleRow("Próxima alarma", home.showAlarm, "Bajo la hora, si suena en menos de un día") { v -> set { it.copy(showAlarm = v) } }
+        ToggleRow("Batería", home.showBattery, "Bajo la hora, solo cargando (y cuánto le falta) o con poca batería") { v -> set { it.copy(showBattery = v) } }
         ToggleRow("Música que suena", home.showMusic, "Con controles, solo mientras hay algo sonando") { v -> set { it.copy(showMusic = v) } }
         ToggleRow("Objetivos del día", home.showGoals) { v -> set { it.copy(showGoals = v) } }
         ToggleRow("Resumen de avisos", home.showSummary) { v -> set { it.copy(showSummary = v) } }
@@ -641,7 +643,12 @@ private fun AppsTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEn
         }
     }
     Section("Instaladas") {
-        T("${apps.size} apps en total, ${apps.count { it.isWork }} del perfil de trabajo.", size = 14.sp, color = c.muted)
+        val other = listOfNotNull(
+            apps.count { it.profile == "work" }.takeIf { it > 0 }?.let { "$it del perfil de trabajo" },
+            apps.count { it.profile == "clone" }.takeIf { it > 0 }?.let { "$it duales" },
+            apps.count { it.profile == "private" }.takeIf { it > 0 }?.let { "$it del espacio privado" },
+        )
+        T("${apps.size} apps en total" + (if (other.isEmpty()) "." else ", " + other.joinToString(", ") + "."), size = 14.sp, color = c.muted)
     }
 }
 
@@ -700,6 +707,13 @@ private fun PermissionsTab(vm: LauncherViewModel, cfg: LauncherConfig) {
             Pill("Guardar copia", glyph = "down") { host?.exportConfig() }
             Pill("Restaurar", glyph = "up") { host?.importConfig() }
         }
+        // Tras restaurar una copia (durante un día), se puede volver a como estaba.
+        val canUndo = remember(cfg) { vm.canUndoImport() }
+        if (canUndo) {
+            Row(Modifier.padding(top = 8.dp)) {
+                Pill("Deshacer la restauración", glyph = "back") { vm.undoImport() }
+            }
+        }
     }
     Section("Monso") {
         T("Versión ${BuildConfig.VERSION_NAME}", size = 14.sp)
@@ -739,7 +753,15 @@ private fun AppPicker(
     val t = LocalMonsoType.current
     var query by remember { mutableStateOf("") }
     val q = LocalSearch.normalize(query)
-    val shown = if (q.isEmpty()) apps else apps.filter { LocalSearch.score(LocalSearch.normalize(label(it)), q) > 0 }
+    val shown = if (q.isEmpty()) {
+        apps
+    } else {
+        // Por el nombre que se ve y por el de siempre (si la has renombrado), con las mejores primero.
+        apps.map { it to maxOf(LocalSearch.score(LocalSearch.normalize(label(it)), q), LocalSearch.score(LocalSearch.normalize(it.label), q)) }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .map { it.first }
+    }
 
     SheetScaffold(onDismiss = onDismiss, heightFraction = 0.9f) {
         Row(
@@ -750,7 +772,8 @@ private fun AppPicker(
                 T(title, size = 17.sp, weight = FontWeight.SemiBold, maxLines = 1)
                 if (multiple) T("${selected.size} elegidas", size = 12.sp, color = c.muted)
             }
-            if (multiple) Pill("Listo", selected = true, onClick = onDismiss) else GlyphButton("x", "Cerrar", onClick = onDismiss)
+            val close = LocalSheetDismiss.current ?: onDismiss
+            if (multiple) Pill("Listo", selected = true, onClick = close) else GlyphButton("x", "Cerrar", onClick = close)
         }
         val shape = RoundedCornerShape(26.dp)
         Row(
@@ -792,7 +815,7 @@ private fun AppPicker(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val style = iconStyle(app)
-                    AppIcon(app, if (style == "none") "mono" else style, 32.dp)
+                    AppIcon(app, if (style == "none") "mono" else style, 32.dp, label = label(app))
                     Spacer(Modifier.width(12.dp))
                     T(label(app), size = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
                     Box(

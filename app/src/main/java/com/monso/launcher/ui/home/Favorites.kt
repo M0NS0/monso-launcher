@@ -134,13 +134,24 @@ fun FavoriteRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (iconStyle != "none") {
-                AppIcon(app, iconStyle, iconSize)
+                AppIcon(app, iconStyle, iconSize, label = label)
                 Spacer(Modifier.width(14.dp))
             }
             T(label, size = if (compact) 17.sp else 19.sp, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-            if (app.isWork) {
-                Spacer(Modifier.width(6.dp))
-                Glyph(Glyphs.get("briefcase"), c.muted, 14.dp)
+            // El perfil: maletín (trabajo), candado (espacio privado) o «2» (app dual de Xiaomi).
+            when (app.profile) {
+                "work" -> {
+                    Spacer(Modifier.width(6.dp))
+                    Glyph(Glyphs.get("briefcase"), c.muted, 14.dp)
+                }
+                "private" -> {
+                    Spacer(Modifier.width(6.dp))
+                    Glyph(Glyphs.get("lock"), c.muted, 14.dp)
+                }
+                "clone" -> {
+                    Spacer(Modifier.width(6.dp))
+                    T("2", size = 12.sp, weight = FontWeight.Bold, color = c.muted, scale = false)
+                }
             }
             if (notifs.isNotEmpty()) {
                 Spacer(Modifier.width(8.dp))

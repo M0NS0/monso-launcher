@@ -453,6 +453,45 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   adb shell input keyevent KEYCODE_HOME
   sleep 3
 
+  # ---------- Las veinticinco mejoras de noviembre ----------
+  # Bajo la hora, la batería cuando importa: el emulador está siempre enchufado («Cargada» o «Cargando»).
+  shot 17a-inicio-linea-de-estado
+  if has_text "Cargada\|Cargando"; then echo "OK: la batería sale bajo la hora al cargar"; else echo "FALLO: no sale la batería bajo la hora (el emulador está enchufado)"; fi
+  # La búsqueda perdona erratas: «settigns» encuentra Settings.
+  cerrar_cuelgues
+  adb shell input swipe 540 1900 540 900 500
+  sleep 5
+  adb shell input text "settigns"
+  sleep 4
+  shot 17b-busqueda-errata
+  if has_text 'text="Settings"\|text="Ajustes"'; then echo "OK: la búsqueda perdona erratas («settigns» → Settings)"; else echo "FALLO: «settigns» no encuentra Settings"; fi
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  # Las hojas se cierran deslizando hacia abajo desde su contenido (no solo desde el asa).
+  abrir_personalizar
+  if has_text "Aspecto"; then
+    adb shell input swipe 540 1100 540 2100 350
+    sleep 3
+    shot 17c-hoja-deslizada
+    if has_text "Aspecto"; then
+      echo "FALLO: Personalizar no se cierra deslizando hacia abajo"
+      adb shell input keyevent KEYCODE_BACK
+      sleep 2
+    else
+      echo "OK: Personalizar se cierra deslizando hacia abajo"
+    fi
+  else
+    echo "AVISO: no se ha abierto Personalizar para probar a cerrarlo deslizando"
+  fi
+  # La lista de todas las apps sigue abriéndose desde el abecedario (con las etiquetas nuevas).
+  adb shell input swipe 1050 1500 1050 2000 900
+  sleep 4
+  shot 17d-todas-las-apps
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+
   # «Oye Monso»: activarlo descarga el modelo de voz, lo prepara y arranca la escucha.
   adb shell input swipe 540 600 540 600 1200
   sleep 4

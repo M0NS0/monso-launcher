@@ -218,6 +218,7 @@ fun LetterPopup(
     label: (AppEntry) -> String,
     iconStyle: (AppEntry) -> String,
     itemBounds: MutableMap<String, Rect>,
+    now: Long = System.currentTimeMillis(),
 ) {
     val c = LocalMonso.current
     var popupHeight by remember { mutableIntStateOf(0) }
@@ -261,10 +262,11 @@ fun LetterPopup(
                 ) {
                     val style = iconStyle(app)
                     if (style != "none") {
-                        AppIcon(app, style, 28.dp)
+                        AppIcon(app, style, 28.dp, label = label(app))
                         Spacer(Modifier.width(10.dp))
                     }
-                    T(label(app), size = 16.sp, maxLines = 1, color = if (selected) c.accent else c.paper)
+                    T(label(app), size = 16.sp, maxLines = 1, color = if (selected) c.accent else c.paper, modifier = Modifier.weight(1f, fill = false))
+                    AppTags(app, now)
                 }
             }
             if (apps.size > 9) T("y ${apps.size - 9} más: suelta en el borde para verlas", size = 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
@@ -286,6 +288,9 @@ fun AllAppsDrawer(
     onLaunch: (AppEntry, android.graphics.Rect?) -> Unit,
     onMenu: (AppEntry, Rect?) -> Unit,
     onClose: () -> Unit,
+    /** Avisos pendientes de cada app (los del espacio de ahora). */
+    notifCount: (AppEntry) -> Int = { 0 },
+    now: Long = System.currentTimeMillis(),
 ) {
     val c = LocalMonso.current
     val t = LocalMonsoType.current
@@ -399,7 +404,7 @@ fun AllAppsDrawer(
                     }
                 }
                 items(groups[l].orEmpty(), key = { it.key }) { app ->
-                    DrawerRow(app, label(app), iconStyle(app), coordinator, onLaunch, onMenu)
+                    DrawerRow(app, label(app), iconStyle(app), coordinator, onLaunch, onMenu, notifCount(app), now)
                 }
             }
             item { Spacer(Modifier.height(48.dp)) }
@@ -416,8 +421,9 @@ private fun DrawerRow(
     coordinator: GestureCoordinator,
     onLaunch: (AppEntry, android.graphics.Rect?) -> Unit,
     onMenu: (AppEntry, Rect?) -> Unit,
+    notifs: Int,
+    now: Long,
 ) {
-    val c = LocalMonso.current
     val bounds = remember { BoundsHolder() }
     Row(
         Modifier
@@ -435,14 +441,32 @@ private fun DrawerRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (style != "none") {
-            AppIcon(app, style, 34.dp)
+            AppIcon(app, style, 34.dp, label = label)
             Spacer(Modifier.width(12.dp))
         }
-        T(label, size = 17.sp, maxLines = 1)
-        if (app.isWork) {
-            Spacer(Modifier.width(6.dp))
-            T("trabajo", size = 11.sp, color = c.muted)
+        T(label, size = 17.sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+        AppTags(app, now)
+        if (notifs > 0) {
+            Spacer(Modifier.width(8.dp))
+            CountBadge(notifs, important = false)
         }
+    }
+}
+
+/**
+ * Lo que se dice junto al nombre en las listas: el perfil («trabajo», «doble» para las apps duales de Xiaomi,
+ * «privado») y «nueva» los tres días después de instalarla, para encontrarla sin buscar.
+ */
+@Composable
+fun AppTags(app: AppEntry, now: Long) {
+    val c = LocalMonso.current
+    app.profileLabel?.let {
+        Spacer(Modifier.width(6.dp))
+        T(it, size = 11.sp, color = c.muted, maxLines = 1)
+    }
+    if (app.isNew(now)) {
+        Spacer(Modifier.width(6.dp))
+        T("nueva", size = 11.sp, color = c.accent, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

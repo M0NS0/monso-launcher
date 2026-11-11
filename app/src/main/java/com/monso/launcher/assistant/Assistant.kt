@@ -761,6 +761,10 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         }
         val keys = relevant.map { it.key + "#" + it.text.hashCode() }.toSet()
         if (keys == summaryKeys) return
+        // Si ya no está alguno de los avisos de los que habla el resumen (descartado o leído), deja de verse ya: antes
+        // seguía hasta minuto y medio hablando de algo que ya no estaba. Mientras, se ven los avisos tal cual.
+        val ids = relevant.map { it.key }.toSet()
+        if (summaryState.value != null && summaryKeys.any { it.substringBeforeLast('#') !in ids }) summaryState.value = null
         summaryJob?.cancel()
         summaryJob = scope.launch {
             val wait = (summaryAt + 90_000L - System.currentTimeMillis()).coerceAtLeast(1_500L)
