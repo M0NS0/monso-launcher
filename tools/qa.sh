@@ -51,6 +51,23 @@ has_text() {
   return 1
 }
 
+# Si Monso está cerrado: la pantalla se ha podido leer y no está su cuadro de búsqueda. Mientras el cerebro piensa,
+# la animación de los pasos no deja a uiautomator leer la pantalla; entonces no se sabe y se deja estar (deslizar
+# hacia arriba con Monso abierto movería la conversación y la respuesta nueva quedaría fuera de la pantalla).
+monso_closed() {
+  local xml
+  for _ in 1 2 3; do
+    adb shell rm -f /sdcard/ui.xml > /dev/null 2>&1
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    xml=$(adb shell cat /sdcard/ui.xml 2>/dev/null)
+    if grep -q "<hierarchy" <<<"$xml"; then
+      if grep -qi "Busca o pide algo\|Habla ahora" <<<"$xml"; then return 1; else return 0; fi
+    fi
+    sleep 2
+  done
+  return 1
+}
+
 # Escribe en el cuadro que tenga el foco ($1 con «%s» por espacios). El teclado del emulador pierde letras si
 # le llega una frase entera de golpe: se escribe palabra a palabra, con su espacio, y se espera a que esté entera.
 escribir() {
@@ -544,7 +561,7 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
       if [ "$(count_text "ha fallado\|no ha podido arrancar\|no ha respondido")" -gt "$errores" ]; then ok=error; break; fi
       # Si Monso se ha cerrado (al cambiar una alarma se abre el Reloj y Monso lo cierra), se vuelve a abrir: la
       # respuesta sigue en la conversación.
-      if ! has_text "Busca o pide algo"; then adb shell input swipe 540 1900 540 900 500; sleep 4; fi
+      if monso_closed; then adb shell input swipe 540 1900 540 900 500; sleep 4; fi
     done
     shot "$3"
     case "$ok" in
