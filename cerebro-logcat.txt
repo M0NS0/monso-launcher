@@ -1,0 +1,200 @@
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 3 out of 5 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 4 partitions for subgraph 808 (XlaCallModule_odml.cache_update.impl_2047_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 809 (XlaCallModule_odml.runtime_bmm.impl_2061_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 810 (XlaCallModule_odml.runtime_bmm.impl_2065_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 811 (XlaCallModule_odml.rms_norm.impl_2075_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 812 (XlaCallModule_odml.rms_norm.impl_2077_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 813 (XlaCallModule_odml.rms_norm.impl_2099_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 814 (XlaCallModule_odml.rms_norm.impl_2115_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 815 (XlaCallModule_odml.rms_norm.impl_2117_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 816 (XlaCallModule_odml.rms_norm.impl_2125_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 817 (XlaCallModule_odml.runtime_bmm.impl_2127_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 818 (XlaCallModule_odml.runtime_bmm.impl_2133_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 819 (XlaCallModule_odml.rms_norm.impl_2147_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 820 (XlaCallModule_odml.rms_norm.impl_2149_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 821 (XlaCallModule_odml.rms_norm.impl_2213_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 822 (XlaCallModule_odml.rms_norm.impl_2229_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 823 (XlaCallModule_odml.rms_norm.impl_2231_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 824 (XlaCallModule_odml.rms_norm.impl_2239_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 825 (XlaCallModule_odml.runtime_bmm.impl_2241_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 826 (XlaCallModule_odml.runtime_bmm.impl_2247_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 827 (XlaCallModule_odml.rms_norm.impl_2261_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 828 (XlaCallModule_odml.rms_norm.impl_2263_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 829 (XlaCallModule_odml.rms_norm.impl_2285_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 830 (XlaCallModule_odml.rms_norm.impl_2301_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 831 (XlaCallModule_odml.rms_norm.impl_2303_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 832 (XlaCallModule_odml.rms_norm.impl_2311_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 833 (XlaCallModule_odml.runtime_bmm.impl_2313_0).
+11-12 09:30:00.569  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 834 (XlaCallModule_odml.runtime_bmm.impl_2319_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 835 (XlaCallModule_odml.rms_norm.impl_2333_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 836 (XlaCallModule_odml.rms_norm.impl_2335_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 837 (XlaCallModule_odml.rms_norm.impl_2357_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 838 (XlaCallModule_odml.rms_norm.impl_2373_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 839 (XlaCallModule_odml.rms_norm.impl_2375_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 840 (XlaCallModule_odml.rms_norm.impl_2383_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 841 (XlaCallModule_odml.runtime_bmm.impl_2385_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 842 (XlaCallModule_odml.runtime_bmm.impl_2391_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 843 (XlaCallModule_odml.rms_norm.impl_2405_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 844 (XlaCallModule_odml.rms_norm.impl_2407_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 845 (XlaCallModule_odml.rms_norm.impl_2429_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 846 (XlaCallModule_odml.rms_norm.impl_2445_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 847 (XlaCallModule_odml.rms_norm.impl_2447_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 848 (XlaCallModule_odml.rms_norm.impl_2455_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 849 (XlaCallModule_odml.runtime_bmm.impl_2457_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 850 (XlaCallModule_odml.runtime_bmm.impl_2461_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 851 (XlaCallModule_odml.rms_norm.impl_2471_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 852 (XlaCallModule_odml.rms_norm.impl_2473_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 853 (XlaCallModule_odml.rms_norm.impl_2495_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 854 (XlaCallModule_odml.rms_norm.impl_2511_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 855 (XlaCallModule_odml.rms_norm.impl_2513_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 856 (XlaCallModule_odml.rms_norm.impl_2521_0).
+11-12 09:30:00.570  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 857 (XlaCallModule_odml.runtime_bmm.impl_2523_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 858 (XlaCallModule_odml.runtime_bmm.impl_2529_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 859 (XlaCallModule_odml.rms_norm.impl_2543_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 860 (XlaCallModule_odml.rms_norm.impl_2545_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 861 (XlaCallModule_odml.rms_norm.impl_2567_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 862 (XlaCallModule_odml.rms_norm.impl_2583_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 863 (XlaCallModule_odml.rms_norm.impl_2585_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 864 (XlaCallModule_odml.rms_norm.impl_2593_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 865 (XlaCallModule_odml.runtime_bmm.impl_2595_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 866 (XlaCallModule_odml.runtime_bmm.impl_2601_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 867 (XlaCallModule_odml.rms_norm.impl_2615_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 868 (XlaCallModule_odml.rms_norm.impl_2617_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 869 (XlaCallModule_odml.rms_norm.impl_2639_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 870 (XlaCallModule_odml.rms_norm.impl_2655_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 871 (XlaCallModule_odml.rms_norm.impl_2657_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 872 (XlaCallModule_odml.rms_norm.impl_2665_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 873 (XlaCallModule_odml.runtime_bmm.impl_2667_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 874 (XlaCallModule_odml.runtime_bmm.impl_2673_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 875 (XlaCallModule_odml.rms_norm.impl_2687_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 876 (XlaCallModule_odml.rms_norm.impl_2689_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 877 (XlaCallModule_odml.rms_norm.impl_2711_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 878 (XlaCallModule_odml.rms_norm.impl_2727_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 879 (XlaCallModule_odml.rms_norm.impl_2729_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 880 (XlaCallModule_odml.rms_norm.impl_2737_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 881 (XlaCallModule_odml.runtime_bmm.impl_2739_0).
+11-12 09:30:00.571  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 882 (XlaCallModule_odml.runtime_bmm.impl_2745_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 883 (XlaCallModule_odml.rms_norm.impl_2759_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 884 (XlaCallModule_odml.rms_norm.impl_2761_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 885 (XlaCallModule_odml.rms_norm.impl_2783_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 886 (XlaCallModule_odml.rms_norm.impl_2799_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 887 (XlaCallModule_odml.rms_norm.impl_2801_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 888 (XlaCallModule_odml.rms_norm.impl_2809_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 889 (XlaCallModule_odml.runtime_bmm.impl_2811_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 890 (XlaCallModule_odml.runtime_bmm.impl_2815_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 891 (XlaCallModule_odml.rms_norm.impl_2825_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 892 (XlaCallModule_odml.rms_norm.impl_2827_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 893 (XlaCallModule_odml.rms_norm.impl_2849_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 894 (XlaCallModule_odml.rms_norm.impl_2865_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 895 (XlaCallModule_odml.rms_norm.impl_2867_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 896 (XlaCallModule_odml.rms_norm.impl_2875_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 897 (XlaCallModule_odml.runtime_bmm.impl_2877_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 898 (XlaCallModule_odml.runtime_bmm.impl_2883_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 899 (XlaCallModule_odml.rms_norm.impl_2897_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 900 (XlaCallModule_odml.rms_norm.impl_2899_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 901 (XlaCallModule_odml.rms_norm.impl_2921_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 902 (XlaCallModule_odml.rms_norm.impl_2937_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 903 (XlaCallModule_odml.rms_norm.impl_2939_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 904 (XlaCallModule_odml.rms_norm.impl_2947_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 905 (XlaCallModule_odml.runtime_bmm.impl_2949_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 906 (XlaCallModule_odml.runtime_bmm.impl_2955_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 907 (XlaCallModule_odml.rms_norm.impl_2969_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 908 (XlaCallModule_odml.rms_norm.impl_2971_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 909 (XlaCallModule_odml.rms_norm.impl_2993_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 910 (XlaCallModule_odml.rms_norm.impl_3009_0).
+11-12 09:30:00.572  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 911 (XlaCallModule_odml.rms_norm.impl_3011_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 912 (XlaCallModule_odml.rms_norm.impl_3019_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 913 (XlaCallModule_odml.runtime_bmm.impl_3021_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 914 (XlaCallModule_odml.runtime_bmm.impl_3027_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 915 (XlaCallModule_odml.rms_norm.impl_3041_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 916 (XlaCallModule_odml.rms_norm.impl_3043_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 917 (XlaCallModule_odml.rms_norm.impl_3065_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 918 (XlaCallModule_odml.rms_norm.impl_3081_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 919 (XlaCallModule_odml.rms_norm.impl_3083_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 920 (XlaCallModule_odml.rms_norm.impl_3091_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 921 (XlaCallModule_odml.runtime_bmm.impl_3093_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 922 (XlaCallModule_odml.runtime_bmm.impl_3099_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 923 (XlaCallModule_odml.rms_norm.impl_3113_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 924 (XlaCallModule_odml.rms_norm.impl_3115_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 925 (XlaCallModule_odml.rms_norm.impl_3137_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 926 (XlaCallModule_odml.rms_norm.impl_3153_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 927 (XlaCallModule_odml.rms_norm.impl_3155_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 928 (XlaCallModule_odml.rms_norm.impl_3163_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 929 (XlaCallModule_odml.runtime_bmm.impl_3165_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 930 (XlaCallModule_odml.runtime_bmm.impl_3169_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 931 (XlaCallModule_odml.rms_norm.impl_3179_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 932 (XlaCallModule_odml.rms_norm.impl_3181_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 933 (XlaCallModule_odml.rms_norm.impl_3203_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 934 (XlaCallModule_odml.rms_norm.impl_3219_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 935 (XlaCallModule_odml.rms_norm.impl_3221_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 936 (XlaCallModule_odml.rms_norm.impl_3229_0).
+11-12 09:30:00.573  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 937 (XlaCallModule_odml.runtime_bmm.impl_3231_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 938 (XlaCallModule_odml.runtime_bmm.impl_3237_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 939 (XlaCallModule_odml.rms_norm.impl_3251_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 940 (XlaCallModule_odml.rms_norm.impl_3253_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 941 (XlaCallModule_odml.rms_norm.impl_3275_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 942 (XlaCallModule_odml.rms_norm.impl_3291_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 943 (XlaCallModule_odml.rms_norm.impl_3293_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 944 (XlaCallModule_odml.rms_norm.impl_3301_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 945 (XlaCallModule_odml.runtime_bmm.impl_3303_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 946 (XlaCallModule_odml.runtime_bmm.impl_3309_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 947 (XlaCallModule_odml.rms_norm.impl_3323_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 948 (XlaCallModule_odml.rms_norm.impl_3325_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 949 (XlaCallModule_odml.rms_norm.impl_3347_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 950 (XlaCallModule_odml.rms_norm.impl_3363_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 951 (XlaCallModule_odml.rms_norm.impl_3365_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 952 (XlaCallModule_odml.rms_norm.impl_3373_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 953 (XlaCallModule_odml.runtime_bmm.impl_3375_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 954 (XlaCallModule_odml.runtime_bmm.impl_3381_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 955 (XlaCallModule_odml.rms_norm.impl_3395_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 956 (XlaCallModule_odml.rms_norm.impl_3397_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 957 (XlaCallModule_odml.rms_norm.impl_3419_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 958 (XlaCallModule_odml.rms_norm.impl_3435_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 959 (XlaCallModule_odml.rms_norm.impl_3437_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 960 (XlaCallModule_odml.rms_norm.impl_3445_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 961 (XlaCallModule_odml.runtime_bmm.impl_3447_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 962 (XlaCallModule_odml.runtime_bmm.impl_3453_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 963 (XlaCallModule_odml.rms_norm.impl_3467_0).
+11-12 09:30:00.574  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 964 (XlaCallModule_odml.rms_norm.impl_3469_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 965 (XlaCallModule_odml.rms_norm.impl_3491_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 966 (XlaCallModule_odml.rms_norm.impl_3507_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 967 (XlaCallModule_odml.rms_norm.impl_3509_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 8 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 968 (XlaCallModule_odml.rms_norm.impl_3517_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 969 (XlaCallModule_odml.runtime_bmm.impl_3519_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 970 (XlaCallModule_odml.runtime_bmm.impl_3523_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 971 (XlaCallModule_odml.rms_norm.impl_3533_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 972 (XlaCallModule_odml.rms_norm.impl_3535_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 973 (XlaCallModule_odml.rms_norm.impl_3557_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 974 (XlaCallModule_odml.rms_norm.impl_3573_0).
+11-12 09:30:00.575  3773  5197 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 975 (XlaCallModule_odml.rms_norm.impl_3576_0).
+11-12 09:30:00.617  3773  5197 I litert  : [magic_number_utils.cc:101] Loaded: num_subgraphs=1, num_signatures=1
+11-12 09:30:00.618  3773  5197 I litert  : [magic_number_utils.cc:109]   signature=embedder, subgraph_index=0, num_tensors=16, num_inputs=1, num_outputs=1, num_ops=8
+11-12 09:30:00.618  3773  5197 I litert  : [magic_number_utils.cc:113] Magic number configs: num_configs=1
+11-12 09:30:00.618  3773  5197 I litert  : [magic_number_utils.cc:120]   config[0]: magic_number=32003, target_number=8192, signature_prefix=null
+11-12 09:30:00.618  3773  5197 I litert  : [compiled_model.cc:829] Flatbuffer model initialized directly from incoming litert model.
+11-12 09:30:00.628  3773  5197 I tflite  : Replacing 2 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+11-12 09:30:00.628  3773  5197 I litert  : [magic_number_utils.cc:101] Loaded: num_subgraphs=1, num_signatures=1
+11-12 09:30:00.628  3773  5197 I litert  : [magic_number_utils.cc:109]   signature=eoa, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+11-12 09:30:00.628  3773  5197 I litert  : [magic_number_utils.cc:113] Magic number configs: num_configs=1
+11-12 09:30:00.628  3773  5197 I litert  : [magic_number_utils.cc:120]   config[0]: magic_number=32003, target_number=8192, signature_prefix=null
+11-12 09:30:00.628  3773  5197 I litert  : [compiled_model.cc:829] Flatbuffer model initialized directly from incoming litert model.
+11-12 09:30:00.628  3773  5197 I litert  : [compiled_model.cc:1856] Tracked constant output tensor eoa_embedding with locked address
+11-12 09:30:00.628  3773  5197 I litert  : [magic_number_utils.cc:101] Loaded: num_subgraphs=1, num_signatures=1
+11-12 09:30:00.628  3773  5197 I litert  : [magic_number_utils.cc:109]   signature=eoi, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+11-12 09:30:00.628  3773  5197 I litert  : [magic_number_utils.cc:113] Magic number configs: num_configs=1
+11-12 09:30:00.628  3773  5197 I litert  : [magic_number_utils.cc:120]   config[0]: magic_number=32003, target_number=8192, signature_prefix=null
+11-12 09:30:00.628  3773  5197 I litert  : [compiled_model.cc:829] Flatbuffer model initialized directly from incoming litert model.
+11-12 09:30:00.629  3773  5197 I litert  : [compiled_model.cc:1856] Tracked constant output tensor eoi_embedding with locked address
+11-12 09:30:00.631  3773  5197 I litert  : [magic_number_utils.cc:101] Loaded: num_subgraphs=1, num_signatures=1
+11-12 09:30:00.631  3773  5197 I litert  : [magic_number_utils.cc:109]   signature=per_layer_embedder, subgraph_index=0, num_tensors=83, num_inputs=1, num_outputs=1, num_ops=42
+11-12 09:30:00.631  3773  5197 I litert  : [magic_number_utils.cc:113] Magic number configs: num_configs=1
+11-12 09:30:00.631  3773  5197 I litert  : [magic_number_utils.cc:120]   config[0]: magic_number=32003, target_number=8192, signature_prefix=null
+11-12 09:30:00.631  3773  5197 I litert  : [compiled_model.cc:829] Flatbuffer model initialized directly from incoming litert model.
+11-12 09:30:00.801  3773  5197 I tflite  : Replacing 1 out of 42 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+11-12 09:30:02.641  3773  7216 I tflite  : Replacing 1924 out of 2235 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 155 partitions for subgraph 1 (prefill_1024).
+11-12 09:31:31.598  3773  7216 I tflite  : Replacing 1924 out of 2235 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 155 partitions for subgraph 2 (prefill_128).
+11-12 09:31:58.099  3773  7216 I tflite  : Replacing 3565 out of 4218 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 300 partitions for subgraph 0 (decode).
+11-12 09:32:06.415  3773  7643 I MonsoCerebro: Respuesta: empezó a responder en 123,9 s y acabó en 123,9 s (gpu=false, especulativa=false)
+11-12 09:32:14.110  3773  7643 I MonsoCerebro: Respuesta: empezó a responder en 4,5 s y acabó en 7,7 s (gpu=false, especulativa=false)
+11-12 09:47:45.142  3773  3773 I MonsoCerebro: Libero el cerebro de la memoria (sin usar)
+11-12 09:47:45.448  3773  9823 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x76e6a0b04280, name=CpuAccelerator
+11-12 09:47:45.448  3773  9823 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x76e6a0b03170, name=LiteRT GPU

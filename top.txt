@@ -1,0 +1,1 @@
+      topResumedActivity=ActivityRecord{6d050ad u0 com.monso.launcher/.MainActivity t9}

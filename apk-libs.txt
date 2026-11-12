@@ -1,0 +1,13 @@
+    10096  1981-01-01 01:01   lib/arm64-v8a/libandroidx.graphics.path.so
+   176520  1981-01-01 01:01   lib/arm64-v8a/libjnidispatch.so
+ 22155680  1981-01-01 01:01   lib/arm64-v8a/liblitertlm_jni.so
+ 10042800  1981-01-01 01:01   lib/arm64-v8a/libvosk.so
+    10760  1981-01-01 01:01   lib/x86_64/libandroidx.graphics.path.so
+   126912  1981-01-01 01:01   lib/x86_64/libjnidispatch.so
+ 26353160  1981-01-01 01:01   lib/x86_64/liblitertlm_jni.so
+ 10335120  1981-01-01 01:01   lib/x86_64/libvosk.so
+    15436  1981-01-01 01:01   assets/cerebro/herramientas.json
+     1548  1981-01-01 01:01   assets/cerebro/pantalla.txt
+     2264  1981-01-01 01:01   assets/cerebro/pantalla_herramientas.json
+     1774  1981-01-01 01:01   assets/cerebro/sistema.txt
+-rw-r--r-- 1 runner runner 74742853 Nov 12 09:13 app/build/outputs/apk/release/app-release.apk

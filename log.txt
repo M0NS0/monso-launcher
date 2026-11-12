@@ -1,0 +1,84 @@
+APK: app/build/outputs/apk/release/app-release.apk
+Esperando a que el emulador se calme…
+Performing Streamed Install
+Success
+Success
+Starting: Intent { cmp=com.monso.launcher/.MainActivity }
+Status: ok
+LaunchState: WARM
+Activity: com.monso.launcher/.MainActivity
+TotalTime: 2163
+WaitTime: 2503
+Complete
+captura 01-bienvenida
+nodo: Empezar bounds="[453,1545][628,1604]"
+nodo: Empezar bounds="[453,1545][628,1604]"
+toque 'Empezar' -> 540 1574
+captura 02-manana
+nodo: Hoy no, gracias bounds="[395,2074][686,2129]"
+nodo: Hoy no, gracias bounds="[395,2074][686,2129]"
+toque 'Hoy no, gracias' -> 540 2101
+captura 02-inicio
+Cerebro: copiando el modelo al emulador…
+modelo copiado
+nodo: Monso bounds="[446,371][550,415]"
+nodo: Monso bounds="[446,371][550,415]"
+toque 'Monso' -> 498 393
+nodo: En el móvil bounds="[257,898][424,942]"
+nodo: En el móvil bounds="[257,898][424,942]"
+toque '=En el móvil' -> 340 920
+captura 15-cerebro-ajustes
+OK: cerebro listo en los ajustes
+nodo: Pedírselo a Monso: «cuanta bateria me queda» bounds="[179,549][1022,659]"
+nodo: Pedírselo a Monso: «cuanta bateria me queda» bounds="[179,549][1022,659]"
+toque 'Pedírselo a Monso' -> 600 604
+captura 16-cerebro-bateria
+OK: cerebro responde (16-cerebro-bateria) en 22 s
+nodo: Pedírselo a Monso: «anade a mis objetivos comprar pan» bounds="[179,549][1022,659]"
+nodo: Pedírselo a Monso: «anade a mis objetivos comprar pan» bounds="[179,549][1022,659]"
+toque 'Pedírselo a Monso' -> 600 604
+captura 17-cerebro-objetivo
+OK: cerebro responde (17-cerebro-objetivo) en 21 s
+nodo: Pedírselo a Monso: «pon una alarma a las 7 y media» bounds="[179,549][1022,659]"
+nodo: Pedírselo a Monso: «pon una alarma a las 7 y media» bounds="[179,549][1022,659]"
+toque 'Pedírselo a Monso' -> 600 604
+captura 18-cerebro-alarma
+OK: cerebro responde (18-cerebro-alarma) en 21 s
+nodo: Pedírselo a Monso: «mejor a las 8» bounds="[179,566][832,621]"
+nodo: Pedírselo a Monso: «mejor a las 8» bounds="[179,566][832,621]"
+toque 'Pedírselo a Monso' -> 505 593
+captura 18b-cerebro-alarma-cambio
+OK: cerebro responde (18b-cerebro-alarma-cambio) en 21 s
+nodo: Pedírselo a Monso: «cual es la capital de francia» bounds="[179,549][1022,659]"
+nodo: Pedírselo a Monso: «cual es la capital de francia» bounds="[179,549][1022,659]"
+toque 'Pedírselo a Monso' -> 600 604
+captura 18c-cerebro-pregunta
+OK: cerebro responde (18c-cerebro-pregunta) en 192 s
+nodo: Pedírselo a Monso: «recuerdame dentro de diez minutos sacar la ropa» bounds="[179,549][1022,659]"
+nodo: Pedírselo a Monso: «recuerdame dentro de diez minutos sacar la ropa» bounds="[179,549][1022,659]"
+toque 'Pedírselo a Monso' -> 600 604
+captura 18d-cerebro-recordatorio
+OK: cerebro responde (18d-cerebro-recordatorio) en 21 s
+OK: el objetivo aparece en el inicio
+captura 20-reloj-alarmas
+Reloj: 7:30 no está, 8:00 encendida
+nodo: Monso bounds="[446,371][550,415]"
+nodo: Monso bounds="[446,371][550,415]"
+toque 'Monso' -> 498 393
+captura 19-cerebro-estado
+nodo: Claude bounds="[507,898][615,942]"
+nodo: Claude bounds="[507,898][615,942]"
+toque '=Claude' -> 561 920
+captura 21-reserva-ajustes
+OK: el cerebro de reserva aparece con Claude
+nodo: Pedírselo a Monso: «cual es la capital de italia» bounds="[179,549][1022,659]"
+nodo: Pedírselo a Monso: «cual es la capital de italia» bounds="[179,549][1022,659]"
+toque 'Pedírselo a Monso' -> 600 604
+captura 22-reserva-pregunta
+FALLO: el cerebro no responde «Roma» (22-reserva-pregunta)
+nodo: Pedírselo a Monso: «pon un temporizador de cinco minutos» bounds="[179,549][1022,659]"
+nodo: Pedírselo a Monso: «pon un temporizador de cinco minutos» bounds="[179,549][1022,659]"
+toque 'Pedírselo a Monso' -> 600 604
+captura 23-reserva-orden-clara
+OK: cerebro responde (23-reserva-orden-clara) en 22 s
+QA terminado

@@ -1,0 +1,7 @@
+Filesystem       Size Used Avail Use% Mounted on
+/dev/block/dm-46 7.7G 1.0G  6.5G  14% /data/user/0
+MemTotal:        6072632 kB
+MemFree:          260676 kB
+MemAvailable:    4243208 kB
+Buffers:          228388 kB
+Cached:          4139464 kB

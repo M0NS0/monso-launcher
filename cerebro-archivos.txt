@@ -1,0 +1,5 @@
+total 2527520
+drwxrws--- 2 shell   ext_data_rw       4096 2026-11-12 09:18 .
+drwxrws--- 3 u0_a209 ext_data_rw       4096 2026-11-12 09:18 ..
+-rw-rw-rw- 1 shell   ext_data_rw 2588147712 2026-11-12 08:23 gemma-4-E2B-it.litertlm
+-rw-rw---- 1 shell   ext_data_rw         64 2026-11-12 09:18 gemma-4-E2B-it.litertlm.ok
