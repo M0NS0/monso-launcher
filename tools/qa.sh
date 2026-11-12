@@ -563,9 +563,21 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
       # respuesta sigue en la conversación.
       if monso_closed; then adb shell input swipe 540 1900 540 900 500; sleep 4; fi
     done
+    # Con respuestas de minutos, en el emulador la conversación se queda abajo y la respuesta nueva fuera de la
+    # pantalla: se vuelve a abrir Monso (empieza arriba) para mirar si ha contestado.
+    local reabierto=""
+    if [ "$ok" = no ]; then
+      adb shell input keyevent KEYCODE_BACK
+      sleep 1
+      adb shell input keyevent KEYCODE_HOME
+      sleep 3
+      adb shell input swipe 540 1900 540 900 500
+      sleep 5
+      if has_text "$2"; then ok=yes; reabierto=", al volver a abrir Monso"; fi
+    fi
     shot "$3"
     case "$ok" in
-      yes) echo "OK: cerebro responde ($3) en $((SECONDS - t0)) s" ;;
+      yes) echo "OK: cerebro responde ($3) en $((SECONDS - t0)) s$reabierto" ;;
       error) echo "FALLO: el cerebro da error ($3) en $((SECONDS - t0)) s" ;;
       *) echo "FALLO: el cerebro no responde «$2» ($3)" ;;
     esac
