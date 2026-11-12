@@ -49,7 +49,7 @@ class AppGraph(private val app: Application) {
         apps.onPackagesChanged = { packages -> packages.forEach { icons.invalidate(it) } }
         // El cerebro del móvil se libera al poco de dejar de usarlo (salvo «siempre listo»), y nunca mientras Monso
         // está a la vista, hay una conversación o una petición en marcha.
-        brain.keepLoaded = { config.current.ai.brainKeep }
+        brain.keepLoaded = { config.current.ai.let { it.brainKeep && it.provider == "local" } }
         brain.inUse = { assistant.visibleUis > 0 || talk.busy || assistant.working }
     }
 

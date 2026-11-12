@@ -314,6 +314,17 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
             } else {
                 list
             }
+        }.let { list -> withoutStaleThinking(messages, list) }
+    }
+
+    /**
+     * Claude solo admite lo que pensó si todo lo anterior sigue igual: desde el primer mensaje recortado, se quita
+     * lo pensado (lo demás de la conversación sigue intacto).
+     */
+    private fun withoutStaleThinking(original: List<Message>, compacted: List<Message>): List<Message> {
+        val firstChanged = compacted.indices.firstOrNull { compacted[it] != original[it] } ?: return compacted
+        return compacted.mapIndexed { i, m ->
+            if (i < firstChanged || m.parts.none { it is Part.Thinking }) m else Message(m.role, m.parts.filter { it !is Part.Thinking })
         }
     }
 

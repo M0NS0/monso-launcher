@@ -76,6 +76,11 @@ data class AiConfig(
      * antes). Si no, se carga solo cuando hace falta y se libera al poco de terminar, para que el móvil vaya fluido.
      */
     val brainKeep: Boolean = false,
+    /**
+     * Con Claude o Gemini: sin internet (o si el servicio no responde), contesta el cerebro del móvil, si está
+     * descargado. Con conexión no se carga, así que no ocupa memoria.
+     */
+    val brainReserve: Boolean = true,
 )
 
 @Serializable

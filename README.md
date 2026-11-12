@@ -18,8 +18,10 @@ Negro y amarillo, pensado para ver lo importante de un vistazo y usar menos el m
   gracias, también encima de otras apps (en una burbuja).
   Con IA hace casi cualquier cosa: mensajes, llamadas, alarmas, eventos, recordatorios, música, wifi,
   bluetooth, brillo, modo silencio, capturas… y puede usar otras apps por ti tocando la pantalla.
-  La IA puede ser **el cerebro del propio móvil** (Gemma 4, gratis y sin internet) o Claude o Gemini
-  con tu clave. Nunca paga, no escribe contraseñas ni códigos y no toca apps de banca.
+  La IA puede ser Claude o Gemini con tu clave (lo más listo y rápido: contesta mientras escribe) o
+  **el cerebro del propio móvil** (Gemma 4, gratis y sin internet); con Claude o Gemini, el cerebro del
+  móvil se queda de reserva para cuando no hay conexión. Las órdenes claras se hacen al momento con
+  cualquiera. Nunca paga, no escribe contraseñas ni códigos y no toca apps de banca.
 - **Bienestar**: uso del día, límites por app con aviso encima de la app, concentración con
   No molestar, pregunta de objetivos por la mañana, recordatorios y resumen por la noche.
 - **Personalización**: fondo, color de acento, letra, reloj, iconos, tamaño, densidad, gestos, apps ocultas
@@ -40,8 +42,8 @@ contiene ninguna. Sin ese secreto el código se compila igual, pero el APK sale 
 1. Instala el APK y abre Monso. En la bienvenida, haz que sea la pantalla de inicio.
 2. Da acceso a las notificaciones. Si Android dice que es un «ajuste restringido», abre la
    información de Monso, toca ⋮ y «Permitir ajustes restringidos».
-3. En Personalizar › Monso: elige la IA («En el móvil» descarga el cerebro, 2,6 GB, mejor con wifi; o pega
-   tu clave de Claude o Gemini), activa el servicio de accesibilidad (para usar apps, los interruptores y la
+3. En Personalizar › Monso: elige la IA (pega tu clave de Claude o Gemini; «En el móvil» o «Sin internet,
+   el cerebro del móvil» descargan el cerebro, 2,6 GB, mejor con wifi), activa el servicio de accesibilidad (para usar apps, los interruptores y la
    burbuja de la conversación) y permite «Modificar ajustes del sistema» (brillo y rotación).
 4. En Personalizar › Bienestar: da acceso al uso y pon tus límites.
 5. Para «Oye Monso»: en Personalizar › Monso, actívalo (descarga el modelo de voz, 39 MB),

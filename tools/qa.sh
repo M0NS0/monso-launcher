@@ -51,6 +51,23 @@ has_text() {
   return 1
 }
 
+# Si Monso está cerrado: la pantalla se ha podido leer y no está su cuadro de búsqueda. Mientras el cerebro piensa,
+# la animación de los pasos no deja a uiautomator leer la pantalla; entonces no se sabe y se deja estar (deslizar
+# hacia arriba con Monso abierto movería la conversación y la respuesta nueva quedaría fuera de la pantalla).
+monso_closed() {
+  local xml
+  for _ in 1 2 3; do
+    adb shell rm -f /sdcard/ui.xml > /dev/null 2>&1
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    xml=$(adb shell cat /sdcard/ui.xml 2>/dev/null)
+    if grep -q "<hierarchy" <<<"$xml"; then
+      if grep -qi "Busca o pide algo\|Habla ahora" <<<"$xml"; then return 1; else return 0; fi
+    fi
+    sleep 2
+  done
+  return 1
+}
+
 # Escribe en el cuadro que tenga el foco ($1 con «%s» por espacios). El teclado del emulador pierde letras si
 # le llega una frase entera de golpe: se escribe palabra a palabra, con su espacio, y se espera a que esté entera.
 escribir() {
@@ -544,11 +561,23 @@ if [ "${QA_PARTE:-base}" = "cerebro" ]; then
       if [ "$(count_text "ha fallado\|no ha podido arrancar\|no ha respondido")" -gt "$errores" ]; then ok=error; break; fi
       # Si Monso se ha cerrado (al cambiar una alarma se abre el Reloj y Monso lo cierra), se vuelve a abrir: la
       # respuesta sigue en la conversación.
-      if ! has_text "Busca o pide algo"; then adb shell input swipe 540 1900 540 900 500; sleep 4; fi
+      if monso_closed; then adb shell input swipe 540 1900 540 900 500; sleep 4; fi
     done
+    # Con respuestas de minutos, en el emulador la conversación se queda abajo y la respuesta nueva fuera de la
+    # pantalla: se vuelve a abrir Monso (empieza arriba) para mirar si ha contestado.
+    local reabierto=""
+    if [ "$ok" = no ]; then
+      adb shell input keyevent KEYCODE_BACK
+      sleep 1
+      adb shell input keyevent KEYCODE_HOME
+      sleep 3
+      adb shell input swipe 540 1900 540 900 500
+      sleep 5
+      if has_text "$2"; then ok=yes; reabierto=", al volver a abrir Monso"; fi
+    fi
     shot "$3"
     case "$ok" in
-      yes) echo "OK: cerebro responde ($3) en $((SECONDS - t0)) s" ;;
+      yes) echo "OK: cerebro responde ($3) en $((SECONDS - t0)) s$reabierto" ;;
       error) echo "FALLO: el cerebro da error ($3) en $((SECONDS - t0)) s" ;;
       *) echo "FALLO: el cerebro no responde «$2» ($3)" ;;
     esac
@@ -618,8 +647,17 @@ PY
     tap_text "Monso"
     sleep 4
     shot 19-cerebro-estado
+    # Claude elegido (aquí sin clave): el cerebro del móvil queda de reserva y contesta él.
+    tap_text "=Claude"
+    sleep 4
+    shot 21-reserva-ajustes
+    if has_text "Sin internet, el cerebro del móvil"; then echo "OK: el cerebro de reserva aparece con Claude"; else echo "AVISO: no se ve «Sin internet, el cerebro del móvil»"; fi
     adb shell input keyevent KEYCODE_BACK
     sleep 2
+    adb shell input keyevent KEYCODE_HOME
+    sleep 3
+    ask_monso "cual%ses%sla%scapital%sde%sitalia" "Roma" 22-reserva-pregunta
+    ask_monso "pon%sun%stemporizador%sde%scinco%sminutos" "Temporizador de" 23-reserva-orden-clara
     adb logcat -d | grep -iE "MonsoCerebro|litert|tflite|liblitertlm|UnsatisfiedLink" | tail -200 > "$OUT/cerebro-logcat.txt" || true
   fi
 
