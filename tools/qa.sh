@@ -618,8 +618,17 @@ PY
     tap_text "Monso"
     sleep 4
     shot 19-cerebro-estado
+    # Claude elegido (aquí sin clave): el cerebro del móvil queda de reserva y contesta él.
+    tap_text "=Claude"
+    sleep 4
+    shot 21-reserva-ajustes
+    if has_text "Sin internet, el cerebro del móvil"; then echo "OK: el cerebro de reserva aparece con Claude"; else echo "AVISO: no se ve «Sin internet, el cerebro del móvil»"; fi
     adb shell input keyevent KEYCODE_BACK
     sleep 2
+    adb shell input keyevent KEYCODE_HOME
+    sleep 3
+    ask_monso "cual%ses%sla%scapital%sde%sitalia" "Roma" 22-reserva-pregunta
+    ask_monso "pon%sun%stemporizador%sde%scinco%sminutos" "Temporizador de" 23-reserva-orden-clara
     adb logcat -d | grep -iE "MonsoCerebro|litert|tflite|liblitertlm|UnsatisfiedLink" | tail -200 > "$OUT/cerebro-logcat.txt" || true
   fi
 
