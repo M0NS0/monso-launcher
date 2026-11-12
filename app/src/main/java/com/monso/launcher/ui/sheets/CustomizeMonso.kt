@@ -100,7 +100,7 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
 
     Section("Inteligencia artificial") {
         T(
-            "Con IA, Monso entiende cualquier petición, conversa contigo y usa apps por ti. «En el móvil» es gratis y privado: piensa dentro del teléfono, sin internet. Claude y Gemini usan tu propia clave y pagas lo que uses.",
+            "Con IA, Monso entiende cualquier petición, conversa contigo y usa apps por ti. Claude y Gemini son lo más listo y rápido (contestan en un segundo y no ocupan memoria): usan tu propia clave y pagas lo que uses, muy poco. «En el móvil» es gratis y privado, pero más lento y ocupa unos 2 GB de memoria mientras piensa. Las órdenes claras («alarma a las 7», «apaga el wifi») van al momento con cualquiera.",
             size = 13.sp,
             color = c.muted,
             modifier = Modifier.padding(bottom = 10.dp),
@@ -162,6 +162,13 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
             ModelField("Modelo para usar apps", agent, models) { v ->
                 set { if (it.provider == "gemini") it.copy(geminiAgentModel = v) else it.copy(anthropicAgentModel = v) }
             }
+            Spacer(Modifier.height(10.dp))
+            ToggleRow(
+                "Sin internet, el cerebro del móvil",
+                ai.brainReserve,
+                "Si no hay conexión (o ${if (ai.provider == "gemini") "Gemini" else "Claude"} no responde), contesta el cerebro del móvil, si está descargado. Con conexión no se carga, así que no ocupa memoria.",
+            ) { vm.setBrainReserve(it) }
+            if (ai.brainReserve) LocalBrainBlock(vm, ai, reserve = true)
         }
     }
 
@@ -302,7 +309,7 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
 
 /** El cerebro del móvil: descarga, estado y borrado. */
 @Composable
-private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
+private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig, reserve: Boolean = false) {
     val c = LocalMonso.current
     val file by vm.brain.model.states.collectAsStateWithLifecycle()
     val status by vm.brain.statuses.collectAsStateWithLifecycle()
@@ -310,7 +317,8 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
     val gpuProblem = remember(status) { vm.brain.gpuProblem() }
     Spacer(Modifier.height(12.dp))
     T(
-        "Gemma 4 de Google (libre y gratis) funcionando en tu POCO, con su GPU. Lo que le dices no sale del móvil y funciona sin conexión. Ocupa 2,6 GB.",
+        if (reserve) "Gemma 4 de Google, dentro del móvil: solo se usa sin conexión. Ocupa 2,6 GB de almacenamiento."
+        else "Gemma 4 de Google (libre y gratis) funcionando en tu POCO, con su GPU. Lo que le dices no sale del móvil y funciona sin conexión. Ocupa 2,6 GB.",
         size = 13.sp,
         color = c.muted,
     )
@@ -322,7 +330,8 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
         is BrainFile.Failed -> f.message
         BrainFile.Ready -> when (val st = status) {
             BrainStatus.Off ->
-                if (ai.brainKeep) "Listo. Se carga al abrir Monso y se queda en la memoria media hora sin usarlo."
+                if (reserve) "Listo para cuando no haya conexión. Mientras tanto no ocupa memoria."
+                else if (ai.brainKeep) "Listo. Se carga al abrir Monso y se queda en la memoria media hora sin usarlo."
                 else "Listo. Se carga solo cuando hace falta y se libera al poco de terminar, para que el móvil vaya fluido."
             BrainStatus.Loading -> "Cargándolo en la memoria…"
             is BrainStatus.Ready ->
@@ -337,7 +346,7 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
             BrainFile.Missing, is BrainFile.Failed -> Pill("Descargar", glyph = "globe", accent = true) { vm.downloadBrain() }
             is BrainFile.Waiting, is BrainFile.Downloading -> Pill("Cancelar la descarga") { vm.cancelBrainDownload() }
             BrainFile.Ready -> {
-                if (status == BrainStatus.Off) Pill("Cargarlo ahora", accent = true) { vm.assistant.prepareBrain() }
+                if (status == BrainStatus.Off && !reserve) Pill("Cargarlo ahora", accent = true) { vm.assistant.prepareBrain() }
                 if (gpuProblem != null || (status as? BrainStatus.Ready)?.gpu == false) {
                     Pill("Probar con la GPU", accent = true) { vm.retryBrainGpu() }
                 }
@@ -348,7 +357,7 @@ private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig) {
     }
     if (file !is BrainFile.Ready) {
         ToggleRow("Descargar también con datos móviles", ai.brainMobileData, "Si no, la descarga espera a que tengas wifi") { vm.setBrainMobileData(it) }
-    } else {
+    } else if (!reserve) {
         ToggleRow(
             "Tenerlo siempre listo",
             ai.brainKeep,

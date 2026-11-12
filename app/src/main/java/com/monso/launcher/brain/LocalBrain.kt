@@ -424,7 +424,7 @@ class LocalBrain(private val context: Context, private val scope: CoroutineScope
                     }
                     is Part.Call -> "Tú: usaste ${p.name}."
                     is Part.Result -> "Resultado: ${p.content.trim()}"
-                    is Part.Image -> null
+                    is Part.Image, is Part.Thinking -> null
                 }
                 if (line != null) lines.add(line)
             }
