@@ -166,6 +166,9 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   echo "Fluidez del abecedario:"
   cat "$OUT/fluidez-abecedario.txt"
   adb shell dumpsys meminfo "$PKG" | grep -E "TOTAL PSS|TOTAL RSS|Native Heap|Java Heap" > "$OUT/memoria.txt" 2>&1 || true
+  echo "Memoria de Monso:"
+  cat "$OUT/memoria.txt"
+  adb shell ls -l "/data/app/*/$PKG*/base.apk" 2>/dev/null || true
 
   # Abecedario: arrastrar por el borde derecho
   adb shell input swipe 1050 1500 1050 2000 900
