@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PERMITIDAS = new Set(["sqrt", "abs", "min", "max", "floor", "ceil", "round", "trunc", "sign", "imul"]);
-const CARPETAS = ["src/mundo", "src/banco", "src/util"];
+const CARPETAS = ["src/mundo", "src/banco", "src/util", "src/bloques"];
 
 function sinCadenas(fuente: string): string {
   // Fuera comentarios y textos (las fuentes de las reglas del catálogo van en plantillas).

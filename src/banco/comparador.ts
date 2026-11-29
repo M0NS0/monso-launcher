@@ -4,7 +4,6 @@
 // verdad pasaría en el mundo) es el mismo, salvo ruido de redondeo.
 
 import type { Ejecutor } from "../caja/ejecutor.ts";
-import { numerosDeFuente } from "../caja/fuente.ts";
 import { PROPIEDADES, type DatosCuerpo } from "../mundo/esquema.ts";
 import { calcularDesenlace, validarEfectos, type Desenlace } from "../mundo/efectos.ts";
 import { instantanea } from "../mundo/simulacion.ts";
@@ -132,8 +131,8 @@ export interface OpcionesComparacion {
   /** Casos aleatorios, además de los de borde. */
   casos?: number;
   semilla?: number;
-  /** Fuentes de las reglas, para sacar de ellas valores interesantes. */
-  fuentes?: readonly string[];
+  /** Valores que conviene probar tal cual (por ejemplo, los números de la fuente de las reglas). */
+  valores?: readonly number[];
   nombres?: readonly [string, string];
   /** Si el primer contraejemplo se reduce al más pequeño posible (por defecto sí). */
   encoger?: boolean;
@@ -141,7 +140,7 @@ export interface OpcionesComparacion {
 
 export function comparar(a: Ejecutor, b: Ejecutor, opciones: OpcionesComparacion = {}): Comparacion {
   const nombres = opciones.nombres ?? ["A", "B"];
-  const valores = (opciones.fuentes ?? []).flatMap(numerosDeFuente);
+  const valores = opciones.valores ?? [];
   const casos = generarCasos(opciones.semilla ?? 1, opciones.casos ?? 400, valores);
   let evaluados = 0;
   let coincidencias = 0;

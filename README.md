@@ -4,6 +4,10 @@ Compilador de reglas de juego: de una frase en castellano a una regla ejecutable
 Es la pieza común de La ley oculta, Un mundo con todos los géneros, El enemigo también programa y los
 mundos bifurcables.
 
+Ya se puede jugar a **La ley oculta**, sin IA y sin gastar nada: en el laboratorio manda una ley que
+no conoces, experimentas, la escribes con bloques y el comparador te dice en qué porcentaje coincide
+con la real y te enseña un caso en el que no.
+
 ```
 frase + esquema del mundo
   1 Interpretar   el modelo devuelve código, paráfrasis, supuestos y ejemplos    (hito 3)
@@ -19,9 +23,9 @@ frase + esquema del mundo
 | --- | --- | --- |
 | 1 | Núcleo: mundo, física determinista y caja aislada | ✓ La misma simulación da la misma huella, bit a bit, en Node, en Chromium y en QuickJS haciendo de anfitrión (6 escenarios, 1.900 ticks) |
 | 2 | Banco de pruebas: generador, invariantes y comparador | ✓ Detecta los 20 sabotajes, acepta los 10 equivalentes y da por buenas las 10 referencias, en unos 8 s |
-| 3 | Compilador con Claude y banco de frases | Pendiente: necesita una clave de Claude |
-| 4 | La ley oculta v0, el laboratorio en el navegador | Pendiente |
-| 5 | Leyes generadas cada noche | Pendiente |
+| 3 | Banco de frases y compilador con el modelo intercambiable | Pendiente. Sin clave de pago: primero con reglas escritas en esta sesión y después con Gemma 4 en GitHub Actions |
+| 4 | La ley oculta v0 | ✓ Jugable en el navegador con leyes de bloques: 12 leyes ocultas, una al día, y una partida completa probada en Chromium en cada subida |
+| 5 | Leyes generadas cada noche | Pendiente. Con bloques no hace falta modelo: se pueden generar al azar y filtrar con jugadores simulados |
 
 ## Cómo funciona
 
@@ -52,6 +56,17 @@ devuelve el porcentaje de acuerdo y el contraejemplo más pequeño que encuentra
 Por ejemplo: «cuerpo 11: color pasa a rojo con la referencia y a azul con el sabotaje; caso: un cuerpo
 azul quieto a 500 grados». No interviene ningún modelo: es el veredicto de La ley oculta.
 
+**Las leyes de bloques** (`src/bloques/`) son el camino sin modelo. Una ley se monta con piezas
+(«cada cuerpo con temperatura ≥ 500 → se vuelve rojo», «cuando chocan dos cuerpos → el más frío toma
+el color del otro») y se puede ejecutar de dos maneras que tienen que dar lo mismo: con el intérprete,
+que no usa `eval` ni WebAssembly y por eso funciona en cualquier página, o compilada a una regla de
+JavaScript para la caja. Las pruebas exigen que el intérprete y el código compilado coincidan al 100 %
+en las 12 leyes ocultas, y que cada ley de bloques coincida con la regla escrita a mano que dice lo mismo.
+
+**La ley oculta** (`src/juego/`) es una sola página de 60 KB. La ley oculta y la del jugador son leyes
+de bloques, el laboratorio las simula con el mismo motor y el juez es el comparador, que prueba la ley
+del jugador en 300 mundos y le enseña el contraejemplo más pequeño en el propio laboratorio.
+
 **El generador** (`src/banco/generador.ts`) no sabe nada de las reglas que prueba. Los casos raros
 salen de sesgos genéricos (bordes de cada rango, números redondos, empates, cuerpos que se tocan) y de
 los números que aparecen en la fuente de las reglas: si una regla dice `>= 500`, se prueba el 500.
@@ -62,13 +77,17 @@ Necesita Node 22.18 o posterior (ejecuta TypeScript directamente, sin compilar).
 
 ```sh
 npm ci
-npm test          # 92 pruebas, unos 11 s
-npm run banco     # el banco del hito 2, con el informe de cada ley
-npm run paridad   # el hito 1: Node, Chromium y QuickJS (necesita Chromium de Playwright)
-npm run tipos     # comprobación de tipos
+npm test               # 143 pruebas, unos 11 s
+npm run banco          # el banco del hito 2, con el informe de cada ley
+npm run paridad        # el hito 1: Node, Chromium y QuickJS (necesita Chromium de Playwright)
+npm run juego          # empaqueta La ley oculta en dist/la-ley-oculta.html
+npm run juego:probar   # juega una partida completa en Chromium, en móvil y en escritorio
+npm run tipos          # comprobación de tipos
 ```
 
-Cada subida a GitHub ejecuta las cuatro cosas (`.github/workflows/forja.yml`).
+`dist/la-ley-oculta.html` no lleva `<html>`, `<head>` ni `<body>`: está pensado para publicarse como
+página dentro de otra que pone el esqueleto. Cada subida a GitHub ejecuta todo lo anterior
+(`.github/workflows/forja.yml`).
 
 ## Carpetas
 
@@ -76,10 +95,12 @@ Cada subida a GitHub ejecuta las cuatro cosas (`.github/workflows/forja.yml`).
 src/mundo/      esquema del laboratorio, efectos, física y simulación
 src/caja/       la caja de QuickJS, su preludio y la comprobación de la fuente
 src/banco/      generador, comparador, encogedor, revisión de una regla y el catálogo de leyes
+src/bloques/    lenguaje de bloques: tipos, intérprete, compilador a JavaScript y descripción en castellano
+src/juego/      La ley oculta: leyes ocultas, laboratorio, editor de bloques y plantilla de la página
 src/paridad/    escenarios de la prueba de paridad y sus entradas para el navegador y QuickJS
 src/util/       azar con semilla, texto canónico y huellas
 pruebas/        pruebas automáticas (node --test)
-herramientas/   banco y paridad desde la línea de órdenes
+herramientas/   banco, paridad, empaquetado y prueba del juego desde la línea de órdenes
 ```
 
 ## Decisiones y límites conocidos

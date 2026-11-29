@@ -11,7 +11,9 @@
     "tipos": "tsc --noEmit",
     "test": "node --test --test-reporter=spec \"pruebas/**/*.test.ts\"",
     "banco": "node herramientas/banco.ts",
-    "paridad": "node herramientas/paridad.ts"
+    "paridad": "node herramientas/paridad.ts",
+    "juego": "node herramientas/juego.ts",
+    "juego:probar": "node herramientas/probar-juego.ts"
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",

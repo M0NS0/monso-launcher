@@ -5,6 +5,7 @@
 
 import type { QuickJSWASMModule } from "quickjs-emscripten-core";
 import { Caja } from "../caja/caja.ts";
+import { numerosDeFuente } from "../caja/fuente.ts";
 import { LEYES, type Ley } from "./catalogo.ts";
 import { comparar, type Comparacion } from "./comparador.ts";
 import { revisarRegla, type Revision } from "./invariantes.ts";
@@ -47,13 +48,13 @@ export function ejecutarBanco(motor: QuickJSWASMModule, opciones: OpcionesBanco 
     const referencia = revisarRegla(ref, { casos, semilla, fuente: ley.referencia });
     const equivalentes = ley.equivalentes.map((fuente) => {
       const otra = cajaDeFuente(motor, fuente);
-      const c = comparar(ref, otra, { casos, semilla, fuentes: [ley.referencia, fuente], nombres: ["la referencia", "el equivalente"] });
+      const c = comparar(ref, otra, { casos, semilla, valores: [...numerosDeFuente(ley.referencia), ...numerosDeFuente(fuente)], nombres: ["la referencia", "el equivalente"] });
       otra.liberar();
       return c;
     });
     const sabotajes = ley.sabotajes.map(({ fuente }) => {
       const otra = cajaDeFuente(motor, fuente);
-      const c = comparar(ref, otra, { casos, semilla, fuentes: [ley.referencia, fuente], nombres: ["la referencia", "el sabotaje"] });
+      const c = comparar(ref, otra, { casos, semilla, valores: [...numerosDeFuente(ley.referencia), ...numerosDeFuente(fuente)], nombres: ["la referencia", "el sabotaje"] });
       otra.liberar();
       return c;
     });

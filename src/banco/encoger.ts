@@ -35,9 +35,15 @@ export function encoger(caso: Caso, falla: (c: Caso) => boolean, opciones: Opcio
         if (probar(conCuerpos(actual, cuerpos))) mejoro = true;
       }
     }
-    // 2. Tick más sencillo.
-    for (const t of [0, 1, 10, Math.round(actual.mundo.tick / 10) * 10]) {
-      if (t !== actual.mundo.tick && probar({ ...actual, mundo: { ...actual.mundo, tick: t } })) mejoro = true;
+    // 2. Tick más sencillo (solo los preferidos que van antes que el actual, para no oscilar).
+    const preferidos = [0, 1, 10];
+    const i = preferidos.indexOf(actual.mundo.tick);
+    const ticks = i >= 0 ? preferidos.slice(0, i) : [...preferidos, Math.round(actual.mundo.tick / 10) * 10];
+    for (const t of ticks) {
+      if (t !== actual.mundo.tick && probar({ ...actual, mundo: { ...actual.mundo, tick: t } })) {
+        mejoro = true;
+        break;
+      }
     }
     // 3. Valores más sencillos, cuerpo a cuerpo.
     for (let i = 0; i < actual.mundo.cuerpos.length; i++) {
@@ -70,13 +76,18 @@ export function encoger(caso: Caso, falla: (c: Caso) => boolean, opciones: Opcio
   return actual;
 }
 
+/** Valores más sencillos que v, del más preferido al menos. Si v ya es uno de los preferidos, solo
+ *  se prueban los que van antes que él (así no se salta de 50 a 0 y vuelta). En las posiciones no
+ *  se prueba el 0, que deja el cuerpo pegado a la pared y casi no se ve. */
 function sencillos(p: PropiedadNumerica, v: number): number[] {
   const [min, max] = LABORATORIO.rangos[p];
-  const por: Partial<Record<PropiedadNumerica, number>> = { ...LABORATORIO.porDefecto, x: 50, y: 50 };
-  const candidatos = [por[p], 0, Math.round(v), Math.round(v * 10) / 10];
+  const posicion = p === "x" || p === "y";
+  const preferidos = posicion ? [50, 25, 75] : [(LABORATORIO.porDefecto as Partial<Record<PropiedadNumerica, number>>)[p] ?? 0, 0, 1];
+  const i = preferidos.indexOf(v);
+  const candidatos = i >= 0 ? preferidos.slice(0, i) : [...preferidos, Math.round(v), Math.round(v * 10) / 10];
   const vistos = new Set<number>();
-  return candidatos.filter((c): c is number => {
-    if (c === undefined || c === v || c < min || c > max || vistos.has(c)) return false;
+  return candidatos.filter((c) => {
+    if (c === v || c < min || c > max || vistos.has(c)) return false;
     vistos.add(c);
     return true;
   });

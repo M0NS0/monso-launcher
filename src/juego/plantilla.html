@@ -1,0 +1,257 @@
+<title>La ley oculta</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Descubre la ley que manda en el laboratorio: experimenta, escríbela con bloques y compruébala.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Cuaderno de laboratorio: la placa de papel milimetrado arriba y la libreta de leyes debajo;
+     de 900 px en adelante, una al lado de la otra. */
+  :root {
+    --papel: #eef2f1;
+    --papel-placa: #f8faf9;
+    --superficie: #ffffff;
+    --tinta: #15243a;
+    --apagado: #5b6b78;
+    --borde: #d3dcdd;
+    --rejilla: #dde7e8;
+    --rejilla-fuerte: #b7cbcf;
+    --acento: #0d6b7d;
+    --sobre-acento: #ffffff;
+    --calor: #ff8a2a;
+    --signo: #ffffff;
+    --bien: #1f7a4d;
+    --cuerpo-rojo: #d63b36;
+    --cuerpo-azul: #2c68d6;
+    --cuerpo-verde: #23905a;
+    --cuerpo-amarillo: #e0aa12;
+    --f-titulo: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+    --f-texto: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-datos: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --radio: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --papel: #0d1721;
+      --papel-placa: #111f2b;
+      --superficie: #142331;
+      --tinta: #e2ebf0;
+      --apagado: #8fa3b2;
+      --borde: #253a4b;
+      --rejilla: #1b2d3c;
+      --rejilla-fuerte: #2a4356;
+      --acento: #4cc0d6;
+      --sobre-acento: #06212a;
+      --calor: #ff9a45;
+      --signo: #0d1721;
+      --bien: #4fd08f;
+      --cuerpo-rojo: #ff6b61;
+      --cuerpo-azul: #6c9dff;
+      --cuerpo-verde: #49cf86;
+      --cuerpo-amarillo: #ffd04a;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --papel: #0d1721;
+    --papel-placa: #111f2b;
+    --superficie: #142331;
+    --tinta: #e2ebf0;
+    --apagado: #8fa3b2;
+    --borde: #253a4b;
+    --rejilla: #1b2d3c;
+    --rejilla-fuerte: #2a4356;
+    --acento: #4cc0d6;
+    --sobre-acento: #06212a;
+    --calor: #ff9a45;
+    --signo: #0d1721;
+    --bien: #4fd08f;
+    --cuerpo-rojo: #ff6b61;
+    --cuerpo-azul: #6c9dff;
+    --cuerpo-verde: #49cf86;
+    --cuerpo-amarillo: #ffd04a;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--papel);
+    color: var(--tinta);
+    font-family: var(--f-texto);
+    font-size: 15px;
+    line-height: 1.5;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 20px 40px;
+  }
+  .pagina { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px; }
+  h1, h2, h3 { font-family: var(--f-titulo); line-height: 1.1; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(30px, 6vw, 44px); font-weight: 750; letter-spacing: -0.02em; }
+  h2 { font-size: 22px; font-weight: 600; }
+  h3 { font-size: 17px; font-weight: 600; }
+  p { margin: 0; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+  .cabecera { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+  .sub { font-family: var(--f-datos); font-size: 13px; color: var(--apagado); letter-spacing: 0.02em; margin-top: 6px; }
+  .sub b { color: var(--tinta); font-weight: 600; }
+  .ayuda { max-width: 560px; min-width: 0; }
+  .ayuda summary { cursor: pointer; color: var(--acento); font-weight: 500; }
+  .ayuda ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; color: var(--apagado); }
+  .pista { font-family: var(--f-titulo); font-size: 19px; font-weight: 600; color: var(--acento); }
+  .pista::before { content: "Pista: "; color: var(--apagado); font-family: var(--f-texto); font-size: 14px; font-weight: 500; }
+
+  .mesa { display: grid; gap: 18px; align-items: start; }
+  @media (min-width: 900px) { .mesa { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } }
+
+  .panel { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px; display: grid; gap: 14px; min-width: 0; }
+  .placa { position: relative; }
+  #lienzo { display: block; width: 100%; aspect-ratio: 1; max-width: 100%; border-radius: 6px; border: 1px solid var(--rejilla-fuerte); touch-action: none; cursor: pointer; background: var(--papel-placa); }
+  .leyenda { font-size: 12px; color: var(--apagado); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .mandos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .reloj { margin-left: auto; font-family: var(--f-datos); font-size: 13px; color: var(--apagado); font-variant-numeric: tabular-nums; }
+  .reloj b { color: var(--tinta); font-weight: 600; }
+
+  button { cursor: pointer; border-radius: 8px; border: 1px solid var(--borde); background: var(--papel-placa); padding: 7px 12px; }
+  button:hover { border-color: var(--acento); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .principal { background: var(--acento); color: var(--sobre-acento); border-color: var(--acento); font-weight: 600; padding: 10px 16px; }
+  .principal:hover { filter: brightness(1.08); }
+  #play { min-width: 92px; font-weight: 600; }
+  .secundario { justify-self: start; color: var(--apagado); }
+  .mini { padding: 3px 8px; font-size: 13px; }
+
+  .aviso-caso { border: 1px dashed var(--calor); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; font-size: 14px; }
+  .aviso-caso button { justify-self: start; }
+
+  .ficha { border-top: 1px solid var(--borde); padding-top: 12px; display: grid; gap: 10px; }
+  .ficha-vacia { color: var(--apagado); font-size: 14px; }
+  .ficha-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .colores { display: flex; gap: 8px; }
+  .color { width: 30px; height: 30px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
+  .color[aria-pressed="true"] { border-color: var(--tinta); box-shadow: 0 0 0 2px var(--superficie) inset; }
+  .color-rojo { background: var(--cuerpo-rojo); }
+  .color-azul { background: var(--cuerpo-azul); }
+  .color-verde { background: var(--cuerpo-verde); }
+  .color-amarillo { background: var(--cuerpo-amarillo); }
+  .campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+  .campo { display: grid; gap: 2px; font-size: 12px; color: var(--apagado); letter-spacing: 0.02em; }
+  .campo input { width: 100%; }
+  .lectura { font-family: var(--f-datos); font-size: 12px; color: var(--apagado); min-height: 1.5em; }
+
+  .reglas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: regla; }
+  .regla { counter-increment: regla; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; border: 1px solid var(--borde); border-radius: 8px; padding: 10px; background: var(--papel-placa); }
+  .regla::before { content: counter(regla); font-family: var(--f-datos); font-size: 12px; color: var(--apagado); padding-top: 6px; }
+  .vacia { color: var(--apagado); font-size: 14px; border: 1px dashed var(--borde); border-radius: 8px; padding: 12px; }
+  .cuerpo-regla { display: grid; gap: 6px; min-width: 0; }
+  .frase { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .condicion { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .palabra { font-size: 14px; }
+  .fuerte { font-weight: 600; }
+  .flecha { color: var(--acento); font-weight: 600; }
+  .pieza { border: 1px solid var(--borde); border-radius: 6px; background: var(--superficie); padding: 4px 6px; max-width: 100%; }
+  .numero { width: 82px; font-family: var(--f-datos); font-variant-numeric: tabular-nums; }
+  .quitar { padding: 2px 9px; color: var(--apagado); }
+  .quitar-condicion { color: var(--apagado); }
+  .anadir-regla { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .veredicto { display: grid; gap: 8px; }
+  .porcentaje { font-family: var(--f-titulo); font-size: 36px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .barra { height: 8px; border-radius: 4px; background: var(--rejilla); overflow: hidden; }
+  .barra::after { content: ""; display: block; height: 100%; width: var(--avance, 0%); background: var(--acento); transition: width 0.4s ease; }
+  .historial { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; font-family: var(--f-datos); font-size: 12px; color: var(--apagado); }
+  #diferencia { font-size: 14px; }
+
+  .victoria { border: 1px solid var(--bien); border-radius: var(--radio); padding: 16px; display: grid; gap: 10px; }
+  .victoria h3 { color: var(--bien); font-size: 22px; }
+  .victoria ul { margin: 0; padding-left: 20px; }
+  .victoria textarea { width: 100%; min-height: 76px; resize: vertical; font-family: var(--f-datos); font-size: 13px; border: 1px solid var(--borde); border-radius: 6px; background: var(--papel-placa); padding: 8px; }
+  .fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  pre { margin: 0; overflow-x: auto; font-family: var(--f-datos); font-size: 12px; background: var(--papel-placa); border: 1px solid var(--borde); border-radius: 6px; padding: 10px; }
+
+  .pie { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; color: var(--apagado); font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { .barra::after { transition: none; } }
+</style>
+
+<main class="pagina">
+  <header class="cabecera">
+    <div>
+      <h1>La ley oculta</h1>
+      <p class="sub"><b>n.º <span id="numero">1</span></b> · <span id="modo">La de hoy</span> · <span id="fecha"></span></p>
+    </div>
+    <details class="ayuda">
+      <summary>Cómo se juega</summary>
+      <ol>
+        <li>En el laboratorio manda una ley que no conoces. Además, el mundo hace lo de siempre: los cuerpos siguen con su velocidad, rebotan en las paredes y chocan entre sí.</li>
+        <li>Experimenta: toca un cuerpo para cambiar su color, masa, carga o temperatura, arrástralo, añade otros y pulsa Probar.</li>
+        <li>Escribe tu ley con los bloques y compruébala. El juez la prueba en 300 mundos distintos, te dice en qué porcentaje coincide con la real y te enseña un caso en el que no.</li>
+        <li>Gana quien la descubre con menos comprobaciones.</li>
+      </ol>
+    </details>
+  </header>
+
+  <p class="pista" id="pista"></p>
+
+  <div class="mesa">
+    <section class="panel" id="laboratorio" aria-label="Laboratorio">
+      <div class="aviso-caso" id="avisoCaso" hidden>
+        <p id="textoCaso"></p>
+        <button type="button" id="volverCaso">Volver a mi experimento</button>
+      </div>
+      <div class="placa">
+        <canvas id="lienzo" role="img" aria-label="Laboratorio"></canvas>
+      </div>
+      <p class="leyenda"><span>Halo: temperatura</span><span>Borde grueso: mucha masa</span><span>+ y −: carga</span><span>y crece hacia arriba</span></p>
+      <div class="mandos">
+        <button type="button" id="play" aria-pressed="false">Probar</button>
+        <button type="button" id="paso">+1 tick</button>
+        <button type="button" id="reiniciar">Al principio</button>
+        <span class="reloj">tick <b id="tick">0</b></span>
+      </div>
+      <div class="mandos">
+        <button type="button" id="anadir">Añadir cuerpo</button>
+        <button type="button" id="inicial">Montaje inicial</button>
+        <button type="button" id="vaciar">Vaciar</button>
+      </div>
+      <div class="ficha" id="ficha"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="titulo-ley">
+      <h2 id="titulo-ley">Tu ley</h2>
+      <ol class="reglas" id="reglas"></ol>
+      <div class="anadir-regla">
+        <button type="button" id="nuevaCuerpo">+ Cada cuerpo…</button>
+        <button type="button" id="nuevaChoque">+ Cuando chocan…</button>
+      </div>
+      <button type="button" class="principal" id="comprobar">Comprobar mi ley</button>
+      <div class="veredicto" id="veredicto" hidden aria-live="polite">
+        <p class="porcentaje" id="porcentaje"></p>
+        <div class="barra" id="barra"></div>
+        <p id="diferencia"></p>
+        <button type="button" id="verCaso" class="secundario">Ver este caso en el laboratorio</button>
+        <ol class="historial" id="historial" aria-label="Comprobaciones"></ol>
+      </div>
+      <div class="victoria" id="victoria" hidden>
+        <h3>Ley descubierta</h3>
+        <p id="resumenVictoria"></p>
+        <p>La ley real era:</p>
+        <ul id="leyReal"></ul>
+        <label for="compartir">Para compartir</label>
+        <textarea id="compartir" readonly></textarea>
+        <div class="fila"><button type="button" id="copiar">Copiar</button><span id="copiado" aria-live="polite"></span></div>
+        <details>
+          <summary>El código de tu ley</summary>
+          <pre id="codigo"></pre>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <footer class="pie">
+    <span>Sin IA ni servidor: el juez es el comparador de Forja, y todo corre en tu navegador.</span>
+    <span class="fila"><button type="button" id="anterior">Ley anterior</button><button type="button" id="siguiente">Ley siguiente</button></span>
+  </footer>
+</main>
+<script>/*JUEGO*/</script>

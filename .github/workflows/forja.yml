@@ -38,3 +38,6 @@ jobs:
 
       - name: Paridad entre Node, Chromium y QuickJS
         run: npm run paridad
+
+      - name: La ley oculta, jugada de principio a fin en Chromium
+        run: npm run juego && npm run juego:probar
