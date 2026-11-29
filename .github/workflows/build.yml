@@ -4,7 +4,7 @@ on:
   push:
     # main publica una versión; claude/compilar solo comprueba que compila.
     branches: [main, 'claude/compilar']
-    paths-ignore: ['**.md', 'docs/**', 'tools/voz/**', 'tools/cerebro/**', '.github/workflows/cerebro.yml', '.github/workflows/modelos.yml', 'tools/qa.sh', 'tools/qa_find.py', '.github/workflows/qa.yml', '.github/workflows/voz.yml', '.github/workflows/modelo.yml']
+    paths-ignore: ['**.md', 'docs/**', 'tools/voz/**', 'tools/qa.sh', 'tools/qa_find.py', '.github/workflows/qa.yml', '.github/workflows/voz.yml', '.github/workflows/modelo.yml']
   workflow_dispatch:
 
 concurrency:

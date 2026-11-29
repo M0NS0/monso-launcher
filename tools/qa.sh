@@ -151,8 +151,22 @@ if has_text "Hoy no, gracias"; then
 fi
 shot 02-inicio
 
-# QA_PARTE=base prueba las pantallas y «Oye Monso»; QA_PARTE=cerebro, el cerebro del móvil (en otra máquina).
+# QA_PARTE=base prueba las pantallas, la fluidez del abecedario y «Oye Monso»; QA_PARTE=voz, la conversación hablada.
 if [ "${QA_PARTE:-base}" = "base" ]; then
+  # Fluidez del abecedario: cinco pasadas largas por el borde (de arriba abajo), contando solo sus fotogramas.
+  # Al soltar se abre la lista de todas las apps, que se cierra con «atrás» antes de la siguiente.
+  adb shell dumpsys gfxinfo "$PKG" reset > /dev/null 2>&1 || true
+  for _ in 1 2 3 4 5; do
+    adb shell input swipe 1050 700 1050 2050 1500
+    sleep 2
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+  done
+  adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky|percentile|Slow UI|Frame deadline" > "$OUT/fluidez-abecedario.txt" || true
+  echo "Fluidez del abecedario:"
+  cat "$OUT/fluidez-abecedario.txt"
+  adb shell dumpsys meminfo "$PKG" | grep -E "TOTAL PSS|TOTAL RSS|Native Heap|Java Heap" > "$OUT/memoria.txt" 2>&1 || true
+
   # Abecedario: arrastrar por el borde derecho
   adb shell input swipe 1050 1500 1050 2000 900
   sleep 4
@@ -535,131 +549,6 @@ if [ "${QA_PARTE:-base}" = "base" ]; then
   adb shell input keyevent KEYCODE_HOME
   sleep 3
   shot 14-inicio-escuchando
-
-fi
-
-# ---------- Cerebro del móvil (Gemma 4 con LiteRT-LM) ----------
-if [ "${QA_PARTE:-base}" = "cerebro" ]; then
-  adb shell df -h /data > "$OUT/cerebro-disco-emulador.txt" 2>&1 || true
-  adb shell cat /proc/meminfo | head -5 >> "$OUT/cerebro-disco-emulador.txt" 2>&1 || true
-  # El modelo no se descarga en el emulador: se copia el mismo archivo (comprobado) y se le marca como listo.
-  ask_monso() {  # $1 texto para «input text» (%s = espacio), $2 texto esperado en la respuesta, $3 nombre de la captura
-    adb shell input swipe 540 1900 540 900 500
-    sleep 5
-    escribir "$1"
-    tap_text "Pedírselo a Monso"
-    local ok=no t0=$SECONDS
-    # Leer la pantalla con uiautomator desconecta un momento la accesibilidad (con la que Monso, por ejemplo,
-    # cierra el Reloj tras cambiar una alarma): se le deja trabajar un rato antes de empezar a mirar.
-    sleep 12
-    # Los errores de antes siguen en la lista: solo cuenta uno nuevo.
-    local errores
-    errores=$(count_text "ha fallado\|no ha podido arrancar\|no ha respondido")
-    for _ in $(seq 1 40); do
-      sleep 5
-      if has_text "$2"; then ok=yes; break; fi
-      if [ "$(count_text "ha fallado\|no ha podido arrancar\|no ha respondido")" -gt "$errores" ]; then ok=error; break; fi
-      # Si Monso se ha cerrado (al cambiar una alarma se abre el Reloj y Monso lo cierra), se vuelve a abrir: la
-      # respuesta sigue en la conversación.
-      if monso_closed; then adb shell input swipe 540 1900 540 900 500; sleep 4; fi
-    done
-    # Con respuestas de minutos, en el emulador la conversación se queda abajo y la respuesta nueva fuera de la
-    # pantalla: se vuelve a abrir Monso (empieza arriba) para mirar si ha contestado.
-    local reabierto=""
-    if [ "$ok" = no ]; then
-      adb shell input keyevent KEYCODE_BACK
-      sleep 1
-      adb shell input keyevent KEYCODE_HOME
-      sleep 3
-      adb shell input swipe 540 1900 540 900 500
-      sleep 5
-      if has_text "$2"; then ok=yes; reabierto=", al volver a abrir Monso"; fi
-    fi
-    shot "$3"
-    case "$ok" in
-      yes) echo "OK: cerebro responde ($3) en $((SECONDS - t0)) s$reabierto" ;;
-      error) echo "FALLO: el cerebro da error ($3) en $((SECONDS - t0)) s" ;;
-      *) echo "FALLO: el cerebro no responde «$2» ($3)" ;;
-    esac
-    adb shell input keyevent KEYCODE_BACK
-    sleep 1
-    adb shell input keyevent KEYCODE_BACK
-    sleep 1
-    # Por si se ha quedado delante otra app (el Reloj, el navegador…): de vuelta al inicio.
-    adb shell input keyevent KEYCODE_HOME
-    sleep 2
-  }
-  if [ -n "${QA_MODELO:-}" ] && [ -f "${QA_MODELO}" ]; then
-    echo "Cerebro: copiando el modelo al emulador…"
-    DIR=/sdcard/Android/data/$PKG/files/cerebro
-    adb shell mkdir -p "$DIR"
-    adb push "$QA_MODELO" "$DIR/gemma-4-E2B-it.litertlm" > /dev/null 2>&1 && echo "modelo copiado"
-    adb shell "printf %s 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c > $DIR/gemma-4-E2B-it.litertlm.ok"
-    adb shell ls -la "$DIR" > "$OUT/cerebro-archivos.txt" 2>&1
-    adb shell input keyevent KEYCODE_HOME
-    sleep 3
-    adb shell input swipe 540 600 540 600 1200
-    sleep 4
-    tap_text "Monso"
-    sleep 3
-    tap_text "=En el móvil"
-    sleep 5
-    shot 15-cerebro-ajustes
-    if has_text "Listo"; then echo "OK: cerebro listo en los ajustes"; else echo "AVISO: el cerebro no aparece listo"; fi
-    adb shell input keyevent KEYCODE_BACK
-    sleep 2
-    adb shell input keyevent KEYCODE_HOME
-    sleep 3
-    ask_monso "cuanta%sbateria%sme%squeda" "100" 16-cerebro-bateria
-    ask_monso "anade%sa%smis%sobjetivos%scomprar%span" "adido\|apuntad" 17-cerebro-objetivo
-    # Orden clara (sin pasar por el modelo) y después una corrección que sí necesita recordar la conversación.
-    ask_monso "pon%suna%salarma%sa%slas%s7%sy%smedia" "7:30" 18-cerebro-alarma
-    ask_monso "mejor%sa%slas%s8" "8:00" 18b-cerebro-alarma-cambio
-    # Estas sí pasan por el modelo (las de antes son órdenes claras que Monso hace al momento).
-    ask_monso "cual%ses%sla%scapital%sde%sfrancia" "París" 18c-cerebro-pregunta
-    ask_monso "recuerdame%sdentro%sde%sdiez%sminutos%ssacar%sla%sropa" "recordar" 18d-cerebro-recordatorio
-    if has_text "comprar pan"; then echo "OK: el objetivo aparece en el inicio"; else echo "AVISO: el objetivo no aparece en el inicio"; fi
-    # En el Reloj: la de las 8:00 puesta y la de las 7:30, quitada (apagada).
-    adb shell am start -a android.intent.action.SHOW_ALARMS > /dev/null 2>&1
-    sleep 6
-    shot 20-reloj-alarmas
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-    adb pull /sdcard/ui.xml "$OUT/reloj.xml" > /dev/null 2>&1
-    python3 - "$OUT/reloj.xml" <<'PY' || true
-import re, sys
-xml = open(sys.argv[1], encoding="utf-8").read()
-nodes = re.findall(r'<node [^>]*>', xml)
-def estado(hora):
-    # La hora y, después, el primer interruptor que la sigue en el árbol.
-    for i, n in enumerate(nodes):
-        if re.search(r'(text|content-desc)="%s' % re.escape(hora), n):
-            for m in nodes[i + 1:i + 25]:
-                if 'Switch' in m or 'checkable="true"' in m:
-                    return "encendida" if 'checked="true"' in m else "apagada"
-            return "sin interruptor"
-    return "no está"
-print("Reloj: 7:30 %s, 8:00 %s" % (estado("7:30"), estado("8:00")))
-PY
-    adb shell input keyevent KEYCODE_HOME
-    sleep 3
-    adb shell input swipe 540 600 540 600 1200
-    sleep 4
-    tap_text "Monso"
-    sleep 4
-    shot 19-cerebro-estado
-    # Claude elegido (aquí sin clave): el cerebro del móvil queda de reserva y contesta él.
-    tap_text "=Claude"
-    sleep 4
-    shot 21-reserva-ajustes
-    if has_text "Sin internet, el cerebro del móvil"; then echo "OK: el cerebro de reserva aparece con Claude"; else echo "AVISO: no se ve «Sin internet, el cerebro del móvil»"; fi
-    adb shell input keyevent KEYCODE_BACK
-    sleep 2
-    adb shell input keyevent KEYCODE_HOME
-    sleep 3
-    ask_monso "cual%ses%sla%scapital%sde%sitalia" "Roma" 22-reserva-pregunta
-    ask_monso "pon%sun%stemporizador%sde%scinco%sminutos" "Temporizador de" 23-reserva-orden-clara
-    adb logcat -d | grep -iE "MonsoCerebro|litert|tflite|liblitertlm|UnsatisfiedLink" | tail -200 > "$OUT/cerebro-logcat.txt" || true
-  fi
 
 fi
 

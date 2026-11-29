@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -69,8 +68,6 @@ sealed interface Overlay {
     data class GoalActions(val goal: Goal) : Overlay
 }
 
-private data class AlphaDrag(val letter: Char?, val fingerY: Float, val pick: String?)
-
 @Composable
 fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
     val c = LocalMonso.current
@@ -91,10 +88,8 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
     var expandedNotif by remember { mutableStateOf<String?>(null) }
     var summaryExpanded by remember { mutableStateOf(false) }
     var alphaTop by remember { mutableFloatStateOf(0f) }
-    var drag by remember { mutableStateOf<AlphaDrag?>(null) }
     /** «Luego» en la pregunta de la mañana: vuelve a salir pasada media hora. */
     var morningLaterUntil by remember { mutableLongStateOf(0L) }
-    val popupBounds = remember { HashMap<String, Rect>() }
     val widgetBounds = remember { HashMap<Int, Rect>() }
     val coordinator = remember { GestureCoordinator() }
 
@@ -149,20 +144,24 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
     }
 
     // Avisos del espacio activo.
-    val spaceNotifs = when {
-        focusActive || space?.notifications == "none" -> emptyList()
-        space?.notifications == "own" -> notifications.filter { it.userKey in favoriteUsers }
-        else -> notifications
+    // Calculados solo cuando cambian los avisos o el espacio (antes, en cada vuelta: con el reloj de cada minuto
+    // salía una lista nueva y las favoritas se volvían a componer aunque no hubiera cambiado nada).
+    val notifMode = space?.notifications
+    val spaceNotifs = remember(notifications, focusActive, notifMode, favoriteUsers) {
+        when {
+            focusActive || notifMode == "none" -> emptyList()
+            notifMode == "own" -> notifications.filter { it.userKey in favoriteUsers }
+            else -> notifications
+        }
     }
     val notifsByApp = remember(spaceNotifs) { spaceNotifs.groupBy { it.userKey } }
-    val important = spaceNotifs.filter { it.important }
+    val important = remember(spaceNotifs) { spaceNotifs.filter { it.important } }
     val others = spaceNotifs.size - important.size
     val appByUser = remember(apps) { apps.associateBy { it.userKey } }
 
     fun launch(app: AppEntry, bounds: android.graphics.Rect? = null) {
         vm.launch(app, view, bounds)
         overlay = Overlay.None
-        drag = null
     }
 
     /** Pasa al espacio de al lado; si es Concentración, antes pregunta cuánto tiempo (si así está elegido). */
@@ -414,51 +413,22 @@ fun HomeScreen(vm: LauncherViewModel, cfg: LauncherConfig) {
 
         if (currentOverlay == Overlay.None || currentOverlay is Overlay.Drawer) {
             val topPx = if (currentOverlay is Overlay.Drawer) with(density) { 96.dp.toPx() } else alphaTop
-            AlphabetStrip(
-                available = groups.keys,
+            // El abecedario guarda él solo dónde está el dedo: moverlo ya no vuelve a componer toda la pantalla de inicio.
+            AlphabetLayer(
+                groups = groups,
+                byKey = byKey,
                 rightSide = rightSide,
                 haptics = cfg.look.haptics,
-                modifier = Modifier
-                    .align(if (rightSide) Alignment.TopEnd else Alignment.TopStart)
-                    .alphabetArea(rightSide, topPx, navBottom + 18.dp, density),
-                onStart = {
-                    drag = AlphaDrag(null, 0f, null)
-                    popupBounds.clear()
-                },
-                onLetter = { l ->
-                    drag = (drag ?: AlphaDrag(null, 0f, null)).copy(letter = l)
-                    if (overlay is Overlay.Drawer) overlay = Overlay.Drawer(l)
-                },
-                onMove = { p: Offset, outside: Boolean ->
-                    val pick = if (outside) popupBounds.entries.firstOrNull { it.value.contains(p) }?.key else null
-                    drag = (drag ?: AlphaDrag(null, 0f, null)).copy(fingerY = p.y, pick = pick)
-                },
-                onEnd = { p: Offset, outside: Boolean ->
-                    val letter = drag?.letter
-                    drag = null
-                    val pick = if (outside) popupBounds.entries.firstOrNull { it.value.contains(p) }?.key else null
-                    val target = pick?.let { byKey[it] }
-                    when {
-                        target != null -> launch(target)
-                        overlay !is Overlay.Drawer && letter != null -> overlay = Overlay.Drawer(letter)
-                    }
-                },
+                inDrawer = currentOverlay is Overlay.Drawer,
+                topPx = topPx,
+                bottomPadding = navBottom + 18.dp,
+                label = { label(it) },
+                iconStyle = { iconStyle(it) },
+                now = now,
+                onLetterInDrawer = { l -> overlay = Overlay.Drawer(l) },
+                onOpenDrawer = { l -> overlay = Overlay.Drawer(l) },
+                onLaunch = { launch(it) },
             )
-            val d = drag
-            val popupLetter = d?.letter
-            if (d != null && popupLetter != null && overlay !is Overlay.Drawer) {
-                LetterPopup(
-                    letter = popupLetter,
-                    apps = groups[popupLetter].orEmpty(),
-                    fingerY = d.fingerY,
-                    highlighted = d.pick,
-                    rightSide = rightSide,
-                    label = { label(it) },
-                    iconStyle = { iconStyle(it) },
-                    itemBounds = popupBounds,
-                    now = now,
-                )
-            }
         }
 
         val morning = cfg.wellbeing.morningPrompt && currentOverlay == Overlay.None && !cfg.goals.prompted &&

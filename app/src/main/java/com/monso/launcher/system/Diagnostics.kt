@@ -14,8 +14,8 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Un informe para saber qué pasa en el móvil del cliente sin tenerlo delante: versión, móvil, cómo va el
- * cerebro (GPU o procesador y por qué), la voz, y el registro de Monso (solo el suyo: Android no deja a una app
+ * Un informe para saber qué pasa en el móvil del cliente sin tenerlo delante: versión, móvil, memoria, la IA,
+ * la voz, y el registro de Monso (solo el suyo: Android no deja a una app
  * leer el de las demás). No lleva claves ni el contenido de los avisos; lo comparte el cliente si quiere.
  */
 object Diagnostics {
@@ -34,9 +34,6 @@ object Diagnostics {
             appendLine("Memoria: " + memory(context))
             appendLine()
             appendLine("IA: ${ai.provider} · respuesta en voz: ${ai.speak} · conversación seguida: ${ai.conversation} · escucha continua: ${ai.liveListening}")
-            appendLine("Cerebro: archivo ${graph.brain.model.states.value} · estado ${graph.brain.statuses.value}")
-            appendLine(graph.brain.gpuReport())
-            appendLine("OpenCL: " + openCl())
             appendLine()
             appendLine("Voz: reconocimiento ${available { SpeechRecognizer.isRecognitionAvailable(context) }}, en el móvil ${available { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }}")
             appendLine("Servicio de reconocimiento: " + (runCatching { Settings.Secure.getString(context.contentResolver, "voice_recognition_service") }.getOrNull() ?: "?"))
@@ -73,23 +70,12 @@ object Diagnostics {
     private fun memory(context: Context): String = runCatching {
         val am = context.getSystemService(android.app.ActivityManager::class.java)
         val info = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
-        "%.1f GB en total, %.1f GB libres%s".format(info.totalMem / 1e9, info.availMem / 1e9, if (info.lowMemory) " (poca memoria)" else "")
+        // Lo que ocupa Monso ahora (para comprobar que la pantalla de inicio va ligera).
+        val own = runCatching { am.getProcessMemoryInfo(intArrayOf(android.os.Process.myPid()))[0].totalPss / 1024 }.getOrNull()
+        "%.1f GB en total, %.1f GB libres%s".format(info.totalMem / 1e9, info.availMem / 1e9, if (info.lowMemory) " (poca memoria)" else "") +
+            (own?.let { " · Monso ocupa $it MB" } ?: "")
     }.getOrDefault("?")
 
-    /** Si el móvil ofrece OpenCL a las apps (lo que usa el cerebro con la GPU). */
-    private fun openCl(): String {
-        val libs = listOf("/vendor/lib64/libOpenCL.so", "/system/vendor/lib64/libOpenCL.so", "/system/lib64/libOpenCL.so", "/vendor/lib64/egl/libGLES_mali.so")
-            .filter { runCatching { File(it).exists() }.getOrDefault(false) }
-        val public = runCatching { File("/vendor/etc/public.libraries.txt").readLines().any { it.trim().startsWith("libOpenCL") } }.getOrNull()
-        return (if (libs.isEmpty()) "no se ven las librerías" else libs.joinToString()) +
-            " · en la lista pública del fabricante: " + when (public) {
-                true -> "sí"
-                false -> "no"
-                null -> "no se puede leer"
-            }
-    }
-
-    /** El registro de las últimas horas de Monso (Android solo deja leer el de la propia app). */
     private fun ownLog(): String = runCatching {
         val process = ProcessBuilder("logcat", "-d", "-v", "time", "-b", "main", "-b", "crash", "-t", "4000")
             .redirectErrorStream(true)

@@ -4,7 +4,6 @@ import android.app.Application
 import com.monso.launcher.agent.ScreenAgent
 import com.monso.launcher.assistant.Assistant
 import com.monso.launcher.assistant.Talk
-import com.monso.launcher.brain.LocalBrain
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.apps.AppsRepository
 import com.monso.launcher.data.apps.IconCache
@@ -39,7 +38,6 @@ class AppGraph(private val app: Application) {
     val widgets = WidgetRepository(app)
     val wellbeing = WellbeingEngine(app, this)
     val agent = ScreenAgent(app, this)
-    val brain = LocalBrain(app, scope)
     val assistant = Assistant(app, this)
     val talk = Talk(app, this)
     val wake = WakeWord(app, this)
@@ -47,10 +45,16 @@ class AppGraph(private val app: Application) {
     init {
         // Al instalar o actualizar una app, su icono se vuelve a dibujar (antes se veía el viejo hasta reiniciar Monso).
         apps.onPackagesChanged = { packages -> packages.forEach { icons.invalidate(it) } }
-        // El cerebro del móvil se libera al poco de dejar de usarlo (salvo «siempre listo»), y nunca mientras Monso
-        // está a la vista, hay una conversación o una petición en marcha.
-        brain.keepLoaded = { config.current.ai.let { it.brainKeep && it.provider == "local" } }
-        brain.inUse = { assistant.visibleUis > 0 || talk.busy || assistant.working }
+        // El cerebro del móvil se quitó para que el móvil vaya fluido: quien lo tenía elegido pasa a Claude o Gemini si
+        // ya tiene su clave guardada y, si no, a «Sin IA» (las órdenes al momento siguen funcionando).
+        if (config.current.ai.provider == "local") {
+            val next = when {
+                secrets.has(SecretStore.ANTHROPIC) -> "anthropic"
+                secrets.has(SecretStore.GEMINI) -> "gemini"
+                else -> "none"
+            }
+            config.update { it.copy(ai = it.ai.copy(provider = next)) }
+        }
     }
 
     /** Nombre visible de una app a partir de su paquete. */

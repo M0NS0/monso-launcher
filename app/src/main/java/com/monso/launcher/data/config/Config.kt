@@ -43,7 +43,7 @@ data class WebLink(val id: Long, val name: String, val url: String) {
 
 @Serializable
 data class AiConfig(
-    /** none, local (en el móvil, gratis), anthropic o gemini */
+    /** none, anthropic o gemini («local», el cerebro del móvil, ya no existe: se pasa a la nube o a «none» al arrancar). */
     val provider: String = "none",
     val anthropicModel: String = "claude-haiku-5-5",
     val anthropicAgentModel: String = "claude-sonnet-5-5",
@@ -69,18 +69,6 @@ data class AiConfig(
     val conversation: Boolean = true,
     /** Escucha continua en la conversación: el micrófono no se cierra entre frases y se le puede interrumpir. */
     val liveListening: Boolean = true,
-    /** Descargar el cerebro del móvil también con datos móviles (si no, solo con wifi). */
-    val brainMobileData: Boolean = false,
-    /**
-     * Tener el cerebro del móvil siempre listo: se carga al abrir Monso y se queda en la memoria media hora (contesta
-     * antes). Si no, se carga solo cuando hace falta y se libera al poco de terminar, para que el móvil vaya fluido.
-     */
-    val brainKeep: Boolean = false,
-    /**
-     * Con Claude o Gemini: sin internet (o si el servicio no responde), contesta el cerebro del móvil, si está
-     * descargado. Con conexión no se carga, así que no ocupa memoria.
-     */
-    val brainReserve: Boolean = true,
 )
 
 @Serializable
