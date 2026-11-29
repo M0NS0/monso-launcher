@@ -9,12 +9,15 @@ on:
       partes:
         description: 'Partes a probar, en JSON (por ejemplo ["voz"])'
         required: false
-        default: '["base","cerebro","voz"]'
+        default: '["base","voz"]'
+      app_de:
+        description: 'Probar la app de otra rama o commit (por ejemplo main, para medir el antes) con las pruebas de esta'
+        required: false
+        default: ''
 
-# Tres máquinas a la vez: «base» (pantallas y «Oye Monso», informe en qa-out), «cerebro» (el cerebro
-# del móvil con el modelo copiado al emulador, informe en qa-cerebro-out) y «voz» (una conversación hablada
-# de verdad: frases sintetizadas que suenan en el micrófono del emulador, informe en qa-voz-out). Si una
-# falla, las otras siguen.
+# Dos máquinas a la vez: «base» (pantallas, fluidez del abecedario y «Oye Monso», informe en qa-out) y «voz»
+# (una conversación hablada de verdad: frases sintetizadas que suenan en el micrófono del emulador, informe en
+# qa-voz-out). Si una falla, la otra sigue.
 jobs:
   emulator:
     runs-on: ubuntu-latest
@@ -24,15 +27,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: ${{ fromJSON(github.event.inputs.partes || '["base","cerebro","voz"]') }}
+        parte: ${{ fromJSON(github.event.inputs.partes || '["base","voz"]') }}
     env:
       QA_PARTE: ${{ matrix.parte }}
-      QA_RAMA: ${{ matrix.parte == 'base' && 'qa-out' || matrix.parte == 'cerebro' && 'qa-cerebro-out' || 'qa-voz-out' }}
+      QA_RAMA: ${{ matrix.parte == 'base' && 'qa-out' || 'qa-voz-out' }}
     steps:
       - uses: actions/checkout@v4
 
-      # El emulador lleva dentro el modelo del cerebro (2,6 GB): el modelo y el emulador van al disco
-      # temporal grande (/mnt) y se quita software que no se usa.
+      # El emulador va al disco temporal grande (/mnt) y se quita software que no se usa.
       - name: Hacer sitio en el disco
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
@@ -67,6 +69,16 @@ jobs:
             echo "QA_VARIANT=release"
           } >> "$GITHUB_ENV"
 
+      # Para comparar: la app de otra rama (por ejemplo main) con estas mismas pruebas.
+      - name: Usar la app de otra rama
+        if: github.event.inputs.app_de != ''
+        env:
+          APP_DE: ${{ github.event.inputs.app_de }}
+        run: |
+          git fetch --depth=1 origin "$APP_DE"
+          rm -rf app && git checkout FETCH_HEAD -- app
+          echo "App de $APP_DE ($(git rev-parse --short FETCH_HEAD))"
+
       - name: Compilar APK de prueba
         run: |
           chmod +x gradlew
@@ -85,26 +97,6 @@ jobs:
           mkdir -p qa-out
           unzip -l "$QA_APK" | grep -E "lib/|assets/cerebro" > qa-out/apk-libs.txt || true
           ls -la "$QA_APK" >> qa-out/apk-libs.txt
-
-      # El cerebro del móvil: el mismo modelo que descarga la app, guardado entre ejecuciones.
-      - name: Modelo guardado
-        if: matrix.parte == 'cerebro'
-        id: cache
-        uses: actions/cache@v4
-        with:
-          path: /mnt/modelos
-          key: qa-gemma-4-E2B-it-181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
-
-      - name: Descargar el modelo
-        if: matrix.parte == 'cerebro' && steps.cache.outputs.cache-hit != 'true'
-        run: |
-          curl -sSfL --retry 3 -o /mnt/modelos/gemma.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm
-          echo "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c  /mnt/modelos/gemma.litertlm" | sha256sum -c
-          echo "QA_MODELO=/mnt/modelos/gemma.litertlm" >> "$GITHUB_ENV"
-
-      - name: Usar el modelo guardado
-        if: matrix.parte == 'cerebro' && steps.cache.outputs.cache-hit == 'true'
-        run: echo "QA_MODELO=/mnt/modelos/gemma.litertlm" >> "$GITHUB_ENV"
 
       - name: Memoria y disco antes del emulador
         run: |

@@ -16,8 +16,4 @@
 -dontwarn java.awt.**
 -dontwarn com.sun.jna.**
 
-# LiteRT-LM (cerebro del móvil): la parte nativa llama a sus clases y campos por nombre.
--keep class com.google.ai.edge.litertlm.** { *; }
--keep class com.google.gson.** { *; }
--dontwarn com.google.ai.edge.litertlm.**
 -dontwarn kotlin.reflect.**

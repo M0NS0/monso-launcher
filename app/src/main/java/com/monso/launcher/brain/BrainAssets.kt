@@ -9,14 +9,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Las instrucciones y las herramientas de Monso viven en assets/cerebro: las usa la app y también
- * el banco de pruebas (tools/cerebro/banco.py), así lo que se prueba es exactamente lo que se instala.
+ * Las herramientas del asistente (lo que Claude y Gemini pueden hacer en el móvil) viven en assets/cerebro, en un
+ * archivo que se comprueba en las pruebas unitarias.
  */
 object BrainAssets {
     const val TOOLS = "cerebro/herramientas.json"
-    const val SYSTEM = "cerebro/sistema.txt"
-    const val SCREEN = "cerebro/pantalla.txt"
-    const val SCREEN_TOOLS = "cerebro/pantalla_herramientas.json"
 
     private val cache = HashMap<String, Any>()
 

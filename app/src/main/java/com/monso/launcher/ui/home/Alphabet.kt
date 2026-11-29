@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -175,11 +177,6 @@ fun AlphabetStrip(
         val t = LocalMonsoType.current
         Column(Modifier.fillMaxSize()) {
             LETTERS.forEachIndexed { i, letter ->
-                val center = (i + 0.5f) * height / n
-                val w = if (dragY < 0f) 0f else {
-                    val d = (center - dragY) / spread
-                    exp(-(d * d))
-                }
                 val color = when {
                     letter == active -> c.accent
                     letter in available -> c.muted
@@ -188,7 +185,14 @@ fun AlphabetStrip(
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     BasicText(
                         text = letter.toString(),
+                        // La ola se calcula al dibujar, con la posición del dedo leída aquí: mover el dedo solo
+                        // vuelve a dibujar las letras, sin componerlas otra vez (antes, las 28 en cada movimiento).
                         modifier = Modifier.graphicsLayer {
+                            val y = dragY
+                            val w = if (y < 0f) 0f else {
+                                val d = ((i + 0.5f) * height / n - y) / spread
+                                exp(-(d * d))
+                            }
                             translationX = (if (rightSide) -1f else 1f) * w * push
                             scaleX = 1f + w * 0.9f
                             scaleY = 1f + w * 0.9f
@@ -207,12 +211,92 @@ fun AlphabetStrip(
     }
 }
 
+/**
+ * El abecedario del borde y la ventana con las apps de la letra. Dónde está el dedo se guarda aquí, y no en la pantalla
+ * de inicio: antes, cada movimiento del dedo volvía a componer el inicio entero (favoritas, avisos, cabecera); ahora
+ * solo se mueven las letras y la ventana, y la ventana solo se vuelve a componer al cambiar de letra o de app elegida.
+ */
+@Composable
+fun BoxScope.AlphabetLayer(
+    groups: Map<Char, List<AppEntry>>,
+    byKey: Map<String, AppEntry>,
+    rightSide: Boolean,
+    haptics: Boolean,
+    /** Con la lista de todas las apps abierta: la letra la lleva a su sitio en vez de abrir la ventana. */
+    inDrawer: Boolean,
+    topPx: Float,
+    bottomPadding: Dp,
+    label: (AppEntry) -> String,
+    iconStyle: (AppEntry) -> String,
+    now: Long,
+    onLetterInDrawer: (Char) -> Unit,
+    onOpenDrawer: (Char) -> Unit,
+    onLaunch: (AppEntry) -> Unit,
+) {
+    val density = LocalDensity.current
+    var letter by remember { mutableStateOf<Char?>(null) }
+    var pick by remember { mutableStateOf<String?>(null) }
+    val fingerY = remember { mutableFloatStateOf(0f) }
+    val popupBounds = remember { HashMap<String, Rect>() }
+
+    fun pickAt(p: Offset, outside: Boolean): String? =
+        if (outside) popupBounds.entries.firstOrNull { it.value.contains(p) }?.key else null
+
+    AlphabetStrip(
+        available = groups.keys,
+        rightSide = rightSide,
+        haptics = haptics,
+        modifier = Modifier
+            .align(if (rightSide) Alignment.TopEnd else Alignment.TopStart)
+            .alphabetArea(rightSide, topPx, bottomPadding, density),
+        onStart = {
+            letter = null
+            pick = null
+            popupBounds.clear()
+        },
+        onLetter = { l ->
+            letter = l
+            if (inDrawer) onLetterInDrawer(l)
+        },
+        onMove = { p: Offset, outside: Boolean ->
+            fingerY.floatValue = p.y
+            // Solo cambia (y vuelve a componer la ventana) al pasar a otra app.
+            pick = pickAt(p, outside)
+        },
+        onEnd = { p: Offset, outside: Boolean ->
+            val last = letter
+            val target = pickAt(p, outside)?.let { byKey[it] }
+            letter = null
+            pick = null
+            when {
+                target != null -> onLaunch(target)
+                !inDrawer && last != null -> onOpenDrawer(last)
+            }
+        },
+    )
+    val shown = letter
+    if (shown != null && !inDrawer) {
+        LetterPopup(
+            letter = shown,
+            apps = groups[shown].orEmpty(),
+            fingerY = { fingerY.floatValue },
+            highlighted = pick,
+            rightSide = rightSide,
+            label = label,
+            iconStyle = iconStyle,
+            itemBounds = popupBounds,
+            now = now,
+        )
+    }
+}
+
 /** Las apps de la letra activa junto al dedo; deslizando hacia ellas y soltando se abre una. */
 @Composable
 fun LetterPopup(
     letter: Char,
     apps: List<AppEntry>,
-    fingerY: Float,
+    /** Dónde está el dedo: se lee al colocar la ventana, así que moverlo no vuelve a componerla. */
+    fingerY: () -> Float,
     highlighted: String?,
     rightSide: Boolean,
     label: (AppEntry) -> String,
@@ -228,12 +312,14 @@ fun LetterPopup(
             .fillMaxSize()
             .onSizeChanged { containerHeight = it.height },
     ) {
-        val top = (fingerY - popupHeight / 2f).coerceIn(24f, (containerHeight - popupHeight - 24f).coerceAtLeast(24f))
         val shape = RoundedCornerShape(20.dp)
         Column(
             Modifier
                 .align(if (rightSide) Alignment.TopEnd else Alignment.TopStart)
-                .offset { IntOffset(0, top.roundToInt()) }
+                .offset {
+                    val top = (fingerY() - popupHeight / 2f).coerceIn(24f, (containerHeight - popupHeight - 24f).coerceAtLeast(24f))
+                    IntOffset(0, top.roundToInt())
+                }
                 .padding(start = if (rightSide) 0.dp else 56.dp, end = if (rightSide) 56.dp else 0.dp)
                 .widthIn(min = 180.dp, max = 260.dp)
                 .onSizeChanged { popupHeight = it.height }
