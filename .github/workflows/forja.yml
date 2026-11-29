@@ -1,0 +1,40 @@
+name: forja
+
+# Tipos, pruebas, banco de reglas (hito 2) y paridad entre Node, Chromium y QuickJS (hito 1).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: forja-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tipos
+        run: npm run tipos
+
+      - name: Pruebas
+        run: npm test
+
+      - name: Banco de reglas
+        run: npm run banco
+
+      - name: Chromium para la paridad
+        run: npx playwright install --with-deps chromium
+
+      - name: Paridad entre Node, Chromium y QuickJS
+        run: npm run paridad
