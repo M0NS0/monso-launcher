@@ -1,0 +1,4 @@
+11-29 16:51:23.519  3772  3772 I MonsoDiagnostico: Informe listo (26944 bytes)
+11-29 16:51:23.539   562  1037 D CompatChangeReporter: Compat change id reported: 151861875; UID 10105; state: ENABLED
+11-29 16:51:23.539   562  1037 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+11-29 16:51:23.539   562  1037 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE

@@ -1,0 +1,229 @@
+APK: app/build/outputs/apk/release/app-release.apk
+Esperando a que el emulador se calme…
+Performing Streamed Install
+Success
+Success
+Starting: Intent { cmp=com.monso.launcher/.MainActivity }
+Status: ok
+LaunchState: WARM
+Activity: com.monso.launcher/.MainActivity
+TotalTime: 2681
+WaitTime: 2754
+Complete
+captura 01-bienvenida
+nodo: Empezar bounds="[453,1545][628,1604]"
+nodo: Empezar bounds="[453,1545][628,1604]"
+toque 'Empezar' -> 540 1574
+captura 02-inicio
+Fluidez del abecedario:
+Fotogramas medidos: 90
+Hilo de la app por fotograma: mediana 11.5 ms, p90 79.8 ms, máximo 133.7 ms
+Por encima de 16 ms: 38 de 90
+Memoria de Monso:
+  Native Heap    20806    20760        0        0    24808    38080    26867     6687
+           Java Heap:     5688                          42100
+         Native Heap:    20760                          24808
+           TOTAL PSS:    44255            TOTAL RSS:   182240      TOTAL SWAP (KB):        0
+captura 03-abecedario
+captura 04-monso
+OK: Monso se abre deslizando hacia arriba
+captura 05-buscar
+OK: calcula sin IA
+nodo: Pedírselo a Monso: «18% de 240» bounds="[179,585][808,640]"
+nodo: Pedírselo a Monso: «18% de 240» bounds="[179,585][808,640]"
+toque 'Pedírselo a Monso' -> 493 612
+captura 06-respuesta
+captura 07-personalizar
+nodo: Monso bounds="[446,371][550,415]"
+nodo: Monso bounds="[446,371][550,415]"
+toque 'Monso' -> 498 393
+captura 08-ajustes-monso
+nodo: Compartir el diagnóstico bounds="[87,2216][466,2260]"
+toque diagnóstico -> 276 2238
+toque diagnóstico -> 276 2138
+captura 08b-diagnostico
+OK: el diagnóstico se puede compartir
+nodo: Bienestar bounds="[634,371][777,415]"
+nodo: Bienestar bounds="[634,371][777,415]"
+toque 'Bienestar' -> 705 393
+captura 09-bienestar
+captura 10-menu-app
+Starting: Intent { act=android.intent.action.ASSIST cmp=com.monso.launcher/.assist.AssistActivity }
+Status: ok
+LaunchState: WARM
+Activity: com.monso.launcher/.assist.AssistActivity
+TotalTime: 669
+WaitTime: 790
+Complete
+captura 11-asistente-encima
+captura 12-inicio-final
+captura 12a-ajustes
+nodo: Pedírselo a Monso: «toca battery» bounds="[179,585][822,640]"
+nodo: Pedírselo a Monso: «toca battery» bounds="[179,585][822,640]"
+toque 'Pedírselo a Monso' -> 500 612
+captura 12b-orden-toca
+OK: «toca» entra en la opción de la app de delante
+nodo: Pedírselo a Monso: «atras» bounds="[179,585][686,640]"
+nodo: Pedírselo a Monso: «atras» bounds="[179,585][686,640]"
+toque 'Pedírselo a Monso' -> 432 612
+captura 12c-orden-atras
+OK: «atrás» vuelve en la app de delante
+nodo: Pedírselo a Monso: «llama a laura» bounds="[179,585][833,640]"
+nodo: Pedírselo a Monso: «llama a laura» bounds="[179,585][833,640]"
+toque 'Pedírselo a Monso' -> 506 612
+captura 12d-a-cual-llamo
+OK: con varias Lauras pregunta a cuál llamar, con las opciones
+nodo: Ninguno bounds="[118,1096][243,1140]"
+nodo: Ninguno bounds="[118,1096][243,1140]"
+toque 'Ninguno' -> 180 1118
+captura 12e-ninguno
+OK: tocar «Ninguno» no llama a nadie
+nodo: Pedírselo a Monso: «escribe a laura que llego tarde» bounds="[179,585][1022,695]"
+nodo: Pedírselo a Monso: «escribe a laura que llego tarde» bounds="[179,585][1022,695]"
+toque 'Pedírselo a Monso' -> 600 640
+captura 12f-a-cual-envio
+OK: con varias Lauras pregunta a cuál enviar el mensaje
+nodo: Pedírselo a Monso: «la segunda» bounds="[179,585][791,640]"
+nodo: Pedírselo a Monso: «la segunda» bounds="[179,585][791,640]"
+toque 'Pedírselo a Monso' -> 485 612
+captura 12g-la-segunda
+OK: «la segunda» envía el mensaje a Laura Martin
+nodo: Añadir un objetivo bounds="[252,651][331,730]"
+nodo: Añadir un objetivo bounds="[252,651][331,730]"
+toque 'Añadir un objetivo' -> 291 690
+captura 15a-objetivo-nuevo
+nodo: Cada día bounds="[337,1092][472,1136]"
+nodo: Cada día bounds="[337,1092][472,1136]"
+toque '=Cada día' -> 404 1114
+nodo: Añadir bounds="[477,1339][603,1394]"
+nodo: Añadir bounds="[477,1339][603,1394]"
+toque '=Añadir' -> 540 1366
+captura 15b-objetivo-anadido
+OK: el «+» de objetivos deja escribir y lo añade
+captura 15c-todas-las-apps
+nodo: Cerrar bounds="[767,160][869,204]"
+nodo: Cerrar bounds="[767,160][869,204]"
+toque '=Cerrar' -> 818 182
+OK: la lista de todas las apps se cierra con «Cerrar»
+nodo: Inicio bounds="[281,371][362,415]"
+nodo: Inicio bounds="[281,371][362,415]"
+toque '=Inicio' -> 321 393
+nodo: Añadir una web bounds="[142,1884][380,1928]"
+nodo: Añadir una web bounds="[142,1884][380,1928]"
+toque 'Añadir una web' -> 261 1906
+captura 15d-web-nueva
+nodo: Classroom bounds="[453,1457][618,1501]"
+nodo: Classroom bounds="[453,1457][618,1501]"
+toque '=Classroom' -> 535 1479
+nodo: Añadir al inicio bounds="[400,2159][681,2214]"
+nodo: Añadir al inicio bounds="[400,2159][681,2214]"
+toque 'Añadir al inicio' -> 540 2186
+nodo: Inicio bounds="[281,371][362,415]"
+nodo: Inicio bounds="[281,371][362,415]"
+toque '=Inicio' -> 321 393
+nodo: 12 bounds="[949,2092][987,2136]"
+nodo: 12 bounds="[949,2092][987,2136]"
+toque '=12' -> 968 2114
+nodo: Espacios bounds="[1053,371][1080,415]"
+nodo: Espacios bounds="[1053,371][1080,415]"
+toque '=Espacios' -> 1066 393
+nodo: Añadir o quitar bounds="[142,1616][372,1660]"
+nodo: Añadir o quitar bounds="[142,1616][372,1660]"
+toque 'Añadir o quitar' -> 257 1638
+nodo: Calendar bounds="[174,620][959,675]"
+nodo: Calendar bounds="[174,620][959,675]"
+toque '=Calendar' -> 566 647
+nodo: Camera bounds="[174,740][959,795]"
+nodo: Camera bounds="[174,740][959,795]"
+toque '=Camera' -> 566 767
+nodo: Clock bounds="[174,980][959,1035]"
+nodo: Clock bounds="[174,980][959,1035]"
+toque '=Clock' -> 566 1007
+nodo: Contacts bounds="[174,1100][959,1155]"
+nodo: Contacts bounds="[174,1100][959,1155]"
+toque '=Contacts' -> 566 1127
+nodo: Files bounds="[174,1340][959,1395]"
+nodo: Files bounds="[174,1340][959,1395]"
+toque '=Files' -> 566 1367
+captura 15e-inicio-favoritas-y-web
+OK: la web añadida sale en el inicio
+OK: con más de 7 favoritas se ven todas (sin modo compacto)
+OK: el tiempo de pantalla de hoy sale en el inicio
+nodo: Classroom bounds="[179,1651][416,1716]"
+nodo: Classroom bounds="[179,1651][416,1716]"
+toque '=Classroom' -> 297 1683
+delante:     topResumedActivity=ActivityRecord{3e211c1 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t16}
+OK: la web del inicio se abre en el navegador
+nodo: Bienestar bounds="[634,371][777,415]"
+nodo: Bienestar bounds="[634,371][777,415]"
+toque '=Bienestar' -> 705 393
+nodo: 23:00 bounds="[87,1493][171,1537]"
+toque 23:00 -> 129 1515
+toque 23:00 -> 129 1415
+captura 15f-resumen-23
+OK: el resumen del día se puede poner a otra hora
+nodo: Cuero amarillo bounds="[718,1143][902,1181]"
+nodo: Cuero amarillo bounds="[718,1143][902,1181]"
+toque 'Cuero amarillo' -> 810 1162
+captura 16a-aspecto-cuero
+nodo: Grueso bounds="[437,1392][540,1433]"
+nodo: Grueso bounds="[437,1392][540,1433]"
+toque '=Grueso' -> 488 1412
+captura 16b-relojes
+captura 16c-inicio-cuero-grueso
+nodo: Papel bounds="[556,1143][625,1181]"
+nodo: Papel bounds="[556,1143][625,1181]"
+toque '=Papel' -> 590 1162
+captura 16d-inicio-papel
+nodo: Negro cálido bounds="[72,808][229,846]"
+nodo: Negro cálido bounds="[72,808][229,846]"
+toque 'Negro cálido' -> 150 827
+nodo: Condensado bounds="[101,2045][278,2086]"
+nodo: Condensado bounds="[101,2045][278,2086]"
+toque '=Condensado' -> 189 2065
+captura 16e-inicio-condensado
+nodo: PERSONAL bounds="[751,167][919,205]"
+nodo: PERSONAL bounds="[751,167][919,205]"
+toque '=Personal' -> 835 186
+nodo: TRABAJO bounds="[772,167][919,205]"
+nodo: TRABAJO bounds="[772,167][919,205]"
+toque '=Trabajo' -> 845 186
+captura 16f-concentracion-cuanto
+OK: al entrar en Concentración pregunta cuánto tiempo
+nodo: 45 min bounds="[305,1592][407,1636]"
+nodo: 45 min bounds="[305,1592][407,1636]"
+toque '=45 min' -> 356 1614
+nodo: Empezar · 45 min bounds="[376,2156][705,2211]"
+nodo: Empezar · 45 min bounds="[376,2156][705,2211]"
+toque 'Empezar' -> 540 2183
+captura 16g-concentracion
+OK: la concentración empieza con la duración elegida
+nodo: CONCENTRACIÓN · 45 MIN bounds="[456,167][919,205]"
+nodo: CONCENTRACIÓN · 45 MIN bounds="[456,167][919,205]"
+toque 'Concentraci' -> 687 186
+nodo: +15 min bounds="[174,1912][295,1956]"
+nodo: +15 min bounds="[174,1912][295,1956]"
+toque '=+15 min' -> 234 1934
+captura 16h-concentracion-alargada
+OK: la concentración se alarga desde el inicio
+nodo: Terminar ahora bounds="[394,2159][687,2214]"
+nodo: Terminar ahora bounds="[394,2159][687,2214]"
+toque 'Terminar ahora' -> 540 2186
+OK: «Terminar ahora» termina la concentración
+captura 17a-inicio-linea-de-estado
+OK: la batería sale bajo la hora al cargar
+captura 17b-busqueda-errata
+OK: la búsqueda perdona erratas («settigns» → Settings)
+captura 17c-hoja-deslizada
+FALLO: Personalizar no se cierra deslizando hacia abajo
+captura 17d-todas-las-apps
+nodo: Monso bounds="[446,371][550,415]"
+nodo: Monso bounds="[446,371][550,415]"
+toque 'Monso' -> 498 393
+nodo: Activar «Oye Monso» bounds="[53,2257][422,2308]"
+nodo: Activar «Oye Monso» bounds="[53,2257][422,2308]"
+toque 'Activar «Oye Monso»' -> 237 2282
+captura 13a-oye-monso-activado
+captura 13-oye-monso
+captura 14-inicio-escuchando
+QA terminado

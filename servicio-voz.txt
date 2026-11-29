@@ -1,0 +1,4 @@
+  * ServiceRecord{36f87c6 u0 com.monso.launcher/.voice.WakeWordService c:com.monso.launcher}
+    intent={cmp=com.monso.launcher/.voice.WakeWordService}
+    infoAllowStartForeground=[callingPackage: com.monso.launcher; callingUid: 10209; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.monso.launcher/.voice.WakeWordService }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+    isForeground=true foregroundId=7400 types=0x00000080 foregroundNoti=Notification(channel=escucha shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|NO_CLEAR|FOREGROUND_SERVICE color=0xffe9c857 category=service groupKey=silent actions=1 vis=PRIVATE)
