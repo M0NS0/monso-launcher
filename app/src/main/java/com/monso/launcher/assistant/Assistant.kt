@@ -13,6 +13,8 @@ import com.monso.launcher.ai.Message
 import com.monso.launcher.ai.Part
 import com.monso.launcher.ai.Role
 import com.monso.launcher.ai.argString
+import com.monso.launcher.brain.BrainAssets
+import com.monso.launcher.brain.LocalBrain
 import com.monso.launcher.data.AppGraph
 import com.monso.launcher.data.config.AiConfig
 import com.monso.launcher.data.config.SecretStore
@@ -117,18 +119,27 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
 
     // ------------------------------------------------------------ proveedor de IA
 
-    /** El proveedor elegido en los ajustes (Claude o Gemini, con la clave del usuario), haya o no conexión ahora. */
+    /** El proveedor elegido en los ajustes (la nube o el móvil), haya o no conexión ahora. */
     fun provider(cfg: AiConfig = graph.config.current.ai): AiProvider? = when (cfg.provider) {
+        "local" -> graph.brain.provider()
         "anthropic" -> graph.secrets.get(SecretStore.ANTHROPIC)?.takeIf { it.isNotBlank() }?.let { AnthropicProvider(it) }
         "gemini" -> graph.secrets.get(SecretStore.GEMINI)?.takeIf { it.isNotBlank() }?.let { GeminiProvider(it) }
         else -> null
     }
 
+    /** El cerebro del móvil como reserva de Claude o Gemini (si está descargado y se permite). */
+    private fun reserve(cfg: AiConfig): AiProvider? =
+        if (cfg.provider in CLOUD && cfg.brainReserve) graph.brain.provider() else null
+
     /**
-     * El proveedor para esta petición: Claude o Gemini. Sin conexión no hay IA (el cerebro del móvil se quitó para que
-     * el móvil vaya fluido): lo que se puede hacer sin internet son las órdenes al momento.
+     * El proveedor para esta petición: Claude o Gemini si hay conexión (contestan antes, saben más y no ocupan
+     * memoria); sin conexión, el cerebro del móvil si está de reserva. Sin clave, también el del móvil.
      */
-    private fun providerNow(cfg: AiConfig): AiProvider? = provider(cfg)
+    private fun providerNow(cfg: AiConfig): AiProvider? {
+        val main = provider(cfg) ?: return reserve(cfg)
+        if (LocalBrain.isLocal(main)) return main
+        return if (online()) main else reserve(cfg) ?: main
+    }
 
     /** Si hay internet de verdad (una red con salida comprobada por Android). */
     private fun online(): Boolean = runCatching {
@@ -140,27 +151,32 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     private fun fastModel(cfg: AiConfig) = if (cfg.provider == "gemini") cfg.geminiModel else cfg.anthropicModel
     private fun agentModel(cfg: AiConfig) = if (cfg.provider == "gemini") cfg.geminiAgentModel else cfg.anthropicAgentModel
 
-    fun aiReady(): Boolean = provider() != null
+    fun aiReady(): Boolean = provider() != null || reserve(graph.config.current.ai) != null
 
     /** Cuándo se calentó la nube por última vez (o se le pidió algo): su caché dura 5 minutos. */
     @Volatile private var cloudWarmAt = 0L
 
     /**
-     * Se prepara para contestar antes mientras hablas o escribes: con Claude o Gemini, abre la conexión y deja leídas
-     * sus instrucciones (casi gratis; como mucho una vez cada 4 minutos). Sin conexión no hace nada.
+     * Se prepara para contestar antes mientras hablas o escribes. Con Claude o Gemini, abre la conexión y deja leídas
+     * sus instrucciones (casi gratis; como mucho una vez cada 4 minutos). Con el cerebro del móvil, lo va cargando;
+     * al abrir Monso ([onOpen]) solo si está «siempre listo», para no ocupar la memoria sin necesidad.
      */
-    @Suppress("UNUSED_PARAMETER")
     fun prepareBrain(onOpen: Boolean = false) {
         val cfg = graph.config.current.ai
         val now = providerNow(cfg) ?: return
-        if (!online()) return
-        val at = System.currentTimeMillis()
-        if (at - cloudWarmAt < WARM_MS) return
-        cloudWarmAt = at
-        scope.launch(Dispatchers.IO) {
-            runCatching { now.warm(cloudSystem(), availableTools(), fastModel(cfg)) }
-                .onFailure { android.util.Log.i("MonsoNube", "No se ha podido calentar: ${it.message}") }
+        if (!LocalBrain.isLocal(now)) {
+            val at = System.currentTimeMillis()
+            if (at - cloudWarmAt < WARM_MS) return
+            cloudWarmAt = at
+            scope.launch(Dispatchers.IO) {
+                runCatching { now.warm(cloudSystem(), availableTools(), fastModel(cfg)) }
+                    .onFailure { android.util.Log.i("MonsoNube", "No se ha podido calentar: ${it.message}") }
+            }
+            return
         }
+        if (!graph.brain.model.isReady()) return
+        if (onOpen && !(cfg.brainKeep && cfg.provider == "local")) return
+        graph.brain.prepare(localSystem(), availableTools())
     }
 
     /**
@@ -193,6 +209,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         return tools.definitions.filter { canControl || it.name !in ToolBox.NEEDS_ACCESSIBILITY }
     }
 
+    private fun localSystem(): String = BrainAssets.text(context, BrainAssets.SYSTEM)
 
     // ------------------------------------------------------------ peticiones
 
@@ -212,9 +229,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
                 finish(id, RunStatus.Stopped, "Parado. No he hecho nada más.")
                 throw e
             } catch (e: AiException) {
-                // Sin conexión o el servicio caído: se dice claro qué sí se puede hacer, sin el error técnico.
-                val text = if (e.unreachable) "No llego a la IA ahora mismo (${e.message?.trimEnd('.')}). " + OFFLINE.substringAfter(". ") else e.message
-                finish(id, RunStatus.Failed, text ?: "La IA no ha respondido.")
+                finish(id, RunStatus.Failed, e.message ?: "La IA no ha respondido.")
             } catch (e: Exception) {
                 finish(id, RunStatus.Failed, "Algo ha fallado: ${e.message ?: e.javaClass.simpleName}")
             } finally {
@@ -244,6 +259,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     private suspend fun handle(id: Long, query: String): String {
         val cfg = graph.config.current.ai
         val provider = providerNow(cfg)
+        val onDevice = LocalBrain.isLocal(provider)
         // «¿A cuál de las Lauras?» → «la segunda», «Laura Martín»…: se termina la llamada o el mensaje al momento. Si dice
         // otra cosa, se olvida la pregunta y se atiende lo nuevo.
         tools.pendingContact?.let { pending ->
@@ -267,6 +283,14 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             if (provider != null) {
                 freshConversation()
                 history += Message(Role.User, listOf(Part.Text(query)))
+                // Con el cerebro del móvil, como si lo hubiera hecho él (llamada y resultado): así, después, lo imita y
+                // llama a la herramienta en vez de decir solo «pongo la alarma». Claude y Gemini no lo necesitan.
+                if (onDevice) {
+                    local.call?.let { call ->
+                        history += Message(Role.Assistant, listOf(call))
+                        history += Message(Role.User, listOf(Part.Result(call.id, call.name, answer)))
+                    }
+                }
                 history += Message(Role.Assistant, listOf(Part.Text(answer)))
             }
             return answer
@@ -285,10 +309,11 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             }
         }
         if (provider == null) {
-            return "Para eso necesito la IA: pon tu clave de Claude o Gemini en Personalizar › Monso. Mientras, entiendo cosas como «abre Spotify», «alarma a las 7:30», «llama a Laura» o «concentración 1 hora»."
+            if (cfg.provider == "local") {
+                return "Para eso necesito el cerebro del móvil, y aún no está descargado: hazlo en Personalizar › Monso. Mientras, entiendo cosas como «abre Spotify», «alarma a las 7:30», «llama a Laura» o «concentración 1 hora»."
+            }
+            return "Para eso necesito la IA. Elige «En el móvil» (gratis) o pon tu clave de Claude o Gemini en Personalizar › Monso. Mientras, entiendo cosas como «abre Spotify», «alarma a las 7:30», «llama a Laura» o «concentración 1 hora»."
         }
-        // Sin conexión no se espera a que falle la nube: se dice ya qué se puede hacer sin internet.
-        if (!online()) return OFFLINE
         return turnLock.withLock { runAi(id, query, provider, cfg) }
     }
 
@@ -464,14 +489,17 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     private suspend fun runAi(id: Long, query: String, first: AiProvider, cfg: AiConfig): String {
         val now = System.currentTimeMillis()
         freshConversation()
-        val provider = first
-        cloudWarmAt = now
-        // Las instrucciones van siempre iguales (así la nube las tiene en caché y no las relee) y el contexto del
-        // momento va delante de la petición, solo cuando ha cambiado.
-        val text = withContext(Dispatchers.IO) { withMoment(query, rich = true) }
+        var provider = first
+        var local = LocalBrain.isLocal(provider)
+        if (!local) cloudWarmAt = now
+        // Las instrucciones van siempre iguales (así no se releen: el móvil mantiene viva la conversación y la nube
+        // las tiene en caché) y el contexto del momento va delante de la petición, solo cuando ha cambiado.
+        val text = withContext(Dispatchers.IO) { withMoment(query, rich = !local) }
         history += Message(Role.User, listOf(Part.Text(text)))
         val allTools = availableTools()
-        tools.strictMessages = false
+        // Con el cerebro del móvil, los mensajes solo se envían con palabras que ha dicho el usuario
+        // (o tras confirmarlos): un modelo pequeño a veces se los inventa.
+        tools.strictMessages = local
         tools.userSaid = listOf(query) + history.asReversed().asSequence()
             .filter { it.role == Role.User && it.parts.all { p -> p is Part.Text } }
             .drop(1).take(2)
@@ -480,30 +508,60 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         var lastResults: List<Part.Result> = emptyList()
         // Las herramientas usadas: si era una orden sencilla, se apunta lo que ha tardado (para el diagnóstico).
         val used = ArrayList<String>()
+        // La primera vez (o tras un rato sin usarlo) el cerebro del móvil tarda unos segundos en cargarse.
+        var waking = local && !graph.brain.loaded
+        if (waking) addStep(id, "Despierto el cerebro del móvil")
+        var nudged = false
         // Una sola orden (sin «y…», «luego»…): en cuanto está hecha, se contesta.
         val single = LocalIntents.simple(LocalSearch.normalize(query))
         // En una conversación por voz, la respuesta se empieza a decir en cuanto está escrita la primera frase.
         val aloud = speaksAloud(id)
         var round = 0
         while (round < MAX_ROUNDS) {
-            val system = cloudSystem()
+            val system = if (local) localSystem() else cloudSystem()
             val prefix = (system + "|" + allTools.joinToString(",") { it.name }).hashCode()
             if (prefix != lastPrefix) {
                 if (lastPrefix != 0) dropThinking()
                 lastPrefix = prefix
             }
-            val maxTokens = 1024
+            val maxTokens = if (local) 320 else 1024
             val stream = if (aloud) SentenceStream { sentence -> graph.talk.speakAhead(id, sentence) } else null
             // Lo que va escribiendo se ve ya en Monso (y se va diciendo, si es por voz).
-            val reply = provider.stream(system, history.toList(), allTools, fastModel(cfg), maxTokens) { text ->
-                stream?.update(text)
-                showDraft(id, text)
+            val reply = try {
+                provider.stream(system, history.toList(), allTools, fastModel(cfg), maxTokens) { text ->
+                    stream?.update(text)
+                    showDraft(id, text)
+                }
+            } catch (e: AiException) {
+                // Sin conexión (o la nube caída) a la primera: contesta el cerebro del móvil, si está de reserva.
+                val backup = if (!local && e.unreachable && round == 0 && stream?.spoken.isNullOrBlank()) reserve(cfg) else null
+                if (backup == null) throw e
+                android.util.Log.i("MonsoNube", "Sin respuesta de la nube (${e.message}): contesta el cerebro del móvil")
+                provider = backup
+                local = true
+                tools.strictMessages = true
+                if (!graph.brain.loaded) {
+                    waking = true
+                    addStep(id, "Sin conexión: despierto el cerebro del móvil")
+                }
+                continue
             }
             if (stream != null) spokenAhead[id] = stream.spoken.trim()
+            if (waking) {
+                endStep(id, true)
+                waking = false
+            }
             history += Message(Role.Assistant, reply.parts)
             val calls = reply.calls
             if (calls.isEmpty()) {
-                if (single) noteSlow(query, used, now)
+                // Un modelo pequeño a veces dice «Pongo la alarma a las 8» sin hacerlo: se le pide una vez que lo haga.
+                if (local && !nudged && lastResults.isEmpty() && LocalIntents.claimsAction(reply.text)) {
+                    nudged = true
+                    history += Message(Role.User, listOf(Part.Text("Aún no lo has hecho: usa la herramienta que lo hace.")))
+                    round++
+                    continue
+                }
+                if (local && single) noteSlow(query, used, now)
                 // Si tras usar herramientas no dice nada, se cuenta lo que han hecho («Alarma puesta a las 7:00.»).
                 return reply.text.ifBlank { lastResults.joinToString(" ") { it.content }.ifBlank { "Hecho." } }
             }
@@ -537,7 +595,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
             if (single && calls.all { it.name in ToolBox.DIRECT } && lastResults.none { it.isError }) {
                 val answer = lastResults.joinToString(" ") { it.content.trim() }.ifBlank { "Hecho." }
                 history += Message(Role.Assistant, listOf(Part.Text(answer)))
-                noteSlow(query, used, now)
+                if (local) noteSlow(query, used, now)
                 return answer
             }
             round++
@@ -545,11 +603,11 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         return "Lo dejo aquí: me estaba costando terminarlo en pocos pasos."
     }
 
-    /** Una orden sencilla que ha tenido que hacer la IA: se apunta, para que la próxima vez vaya al momento, sin internet. */
+    /** Una orden sencilla que ha tenido que hacer el cerebro: se apunta, para que la próxima vez vaya al momento. */
     private suspend fun noteSlow(query: String, used: List<String>, started: Long) {
         if (used.isEmpty()) return
         val millis = System.currentTimeMillis() - started
-        android.util.Log.i("MonsoLento", "Por la IA: ${used.distinct()} en $millis ms")
+        android.util.Log.i("MonsoLento", "Por el cerebro: ${used.distinct()} en $millis ms")
         withContext(Dispatchers.IO) { SlowOrders.note(context, query, used, millis) }
     }
 
@@ -604,7 +662,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     private var turnsWithoutContext = 0
 
     /**
-     * «Contexto: …» + «Petición: …». [rich]: más detalle (para
+     * «Contexto: …» + «Petición: …», con el mismo formato que prueba tools/cerebro/banco.py. [rich]: más detalle (para
      * Claude y Gemini, que leen rápido): objetivos, más eventos y avisos y el tiempo de mañana.
      */
     private fun withMoment(query: String, rich: Boolean): String {
@@ -765,7 +823,7 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
     fun refreshSummary(items: List<NotifItem>) {
         val cfg = graph.config.current.ai
         val provider = provider(cfg)
-        if (!cfg.summary || provider == null) {
+        if (!cfg.summary || provider == null || LocalBrain.isLocal(provider)) {
             summaryState.value = null
             return
         }
@@ -819,8 +877,8 @@ class Assistant(private val context: Context, private val graph: AppGraph) {
         /** Cuánto se espera la respuesta a «¿a cuál?» (después, «la segunda» ya no se toma como respuesta). */
         const val CHOICE_MS = 3 * 60_000L
         const val MAX_HISTORY = 36
-        /** Sin conexión: lo que sí se puede hacer (las órdenes al momento no necesitan internet). */
-        const val OFFLINE = "Sin conexión no puedo con eso. Sin internet hago al momento cosas como «alarma a las 7:30», «llama a Laura», «apaga el wifi», «sube el volumen» o «abre Spotify»."
+        /** Proveedores en la nube (con el cerebro del móvil de reserva). */
+        val CLOUD = setOf("anthropic", "gemini")
         /** La caché de Claude dura 5 minutos: se vuelve a calentar como mucho cada 4. */
         const val WARM_MS = 4 * 60_000L
         val SUMMARY_SYSTEM = """

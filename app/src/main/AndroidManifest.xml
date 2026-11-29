@@ -81,6 +81,13 @@
                 android:resource="@xml/archivos" />
         </provider>
 
+        <!-- El cerebro del móvil (LiteRT-LM) usa la GPU con OpenCL si el móvil la tiene -->
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
+        <uses-native-library
+            android:name="libvndksupport.so"
+            android:required="false" />
 
         <activity
             android:name=".MainActivity"

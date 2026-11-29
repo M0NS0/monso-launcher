@@ -2,7 +2,6 @@ package com.monso.launcher.data.apps
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
@@ -13,20 +12,15 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.LruCache
 import androidx.core.graphics.drawable.toBitmap
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
-import java.util.zip.CRC32
 
 /**
  * Prepara los iconos de las apps con el estilo elegido y los guarda en memoria.
  * "mono" usa la capa monocroma del icono adaptativo (Android 13+) y, si la app no la tiene,
  * una versión en gris del icono original. "original" apaga un poco los colores.
  */
-class IconCache(private val context: Context) {
+class IconCache(context: Context) {
     val packs = IconPacks(context)
     private val density = context.resources.displayMetrics.densityDpi
     private val memory = object : LruCache<String, Bitmap>(32 * 1024) {
@@ -34,83 +28,13 @@ class IconCache(private val context: Context) {
     }
     private val dots = HashMap<String, Int>()
 
-    /**
-     * Los iconos ya dibujados también se guardan en disco: si Android cierra Monso para liberar memoria, al volver al
-     * inicio se leen de ahí (un momento) en vez de pedírselos otra vez a cada app y dibujarlos (lo que hacía que
-     * aparecieran tarde, uno a uno).
-     */
-    private val dir = File(context.cacheDir, "iconos")
-    private val packVersions = HashMap<String, String>()
-
-    init {
-        // Se cargan en memoria en cuanto arranca Monso, antes de que la pantalla de inicio los pida.
-        CoroutineScope(Dispatchers.IO).launch { warm() }
-    }
-
-    /**
-     * Nombre del icono en memoria y en disco: el paquete delante (para olvidarlo al actualizarse), el pack, una huella
-     * de lo pedido y la versión instalada de la app y del pack (cambia su ruta al actualizarse), así nunca se usa uno viejo.
-     */
-    private fun cacheKey(app: AppEntry, style: String, size: Int, tint: Int, pack: String): String {
-        val wanted = "${app.key}|$style|$size|$tint|$pack"
-        val version = (app.info.applicationInfo?.sourceDir.orEmpty() + "|" + packVersion(pack)).hashCode()
-        return "${safe(app.packageName)}__${safe(pack.ifBlank { "-" })}__${hash(wanted)}__${Integer.toHexString(version)}"
-    }
-
-    private fun packVersion(pack: String): String {
-        if (pack.isBlank()) return ""
-        synchronized(packVersions) { packVersions[pack] }?.let { return it }
-        val version = runCatching { context.packageManager.getApplicationInfo(pack, 0).sourceDir }.getOrDefault("")
-        synchronized(packVersions) { packVersions[pack] = version }
-        return version
-    }
+    private fun cacheKey(app: AppEntry, style: String, size: Int, tint: Int, pack: String) = "${app.key}|$style|$size|$tint|$pack"
 
     fun peek(app: AppEntry, style: String, size: Int, tint: Int, pack: String = ""): Bitmap? = memory.get(cacheKey(app, style, size, tint, pack))
 
     suspend fun icon(app: AppEntry, style: String, size: Int, tint: Int, pack: String = ""): Bitmap? = withContext(Dispatchers.IO) {
         val key = cacheKey(app, style, size, tint, pack)
-        memory.get(key)
-            ?: fromDisk(key)?.also { memory.put(key, it) }
-            ?: runCatching { renderWithPack(app, style, size, tint, pack) }.getOrNull()?.also {
-                memory.put(key, it)
-                toDisk(key, it)
-            }
-    }
-
-    private fun file(key: String) = File(dir, "$key.png")
-
-    private fun fromDisk(key: String): Bitmap? = runCatching {
-        val f = file(key)
-        if (f.exists()) BitmapFactory.decodeFile(f.path) else null
-    }.getOrNull()
-
-    private fun toDisk(key: String, bitmap: Bitmap) {
-        runCatching {
-            dir.mkdirs()
-            // Primero a un archivo aparte y luego se renombra: un cierre a medias nunca deja un icono roto.
-            val tmp = File(dir, "$key.tmp")
-            FileOutputStream(tmp).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            if (!tmp.renameTo(file(key))) tmp.delete()
-        }
-    }
-
-    private fun warm() {
-        runCatching {
-            val files = dir.listFiles { f -> f.name.endsWith(".png") }.orEmpty()
-            // Por si se acumulan de estilos y tamaños que ya no se usan: se empieza de cero.
-            if (files.size > MAX_FILES) {
-                files.forEach { it.delete() }
-                return
-            }
-            files.sortedByDescending { it.lastModified() }.forEach { f ->
-                val key = f.name.removeSuffix(".png")
-                if (memory.get(key) == null) BitmapFactory.decodeFile(f.path)?.let { memory.put(key, it) }
-            }
-        }
-    }
-
-    private fun forgetOnDisk(matches: (String) -> Boolean) {
-        runCatching { dir.listFiles().orEmpty().filter { matches(it.name) }.forEach { it.delete() } }
+        memory.get(key) ?: runCatching { renderWithPack(app, style, size, tint, pack) }.getOrNull()?.also { memory.put(key, it) }
     }
 
     /** Con el estilo «original», si hay un pack de iconos elegido y tiene esta app, se usa su dibujo tal cual. */
@@ -132,8 +56,6 @@ class IconCache(private val context: Context) {
         packs.clear()
         memory.evictAll()
         synchronized(dots) { dots.clear() }
-        synchronized(packVersions) { packVersions.clear() }
-        CoroutineScope(Dispatchers.IO).launch { forgetOnDisk { true } }
     }
 
     /**
@@ -142,15 +64,11 @@ class IconCache(private val context: Context) {
      */
     fun invalidate(packageName: String) {
         val prefix = "$packageName/"
-        val ownKey = "${safe(packageName)}__"
-        val packKey = "__${safe(packageName)}__"
-        val stale = { key: String -> key.startsWith(ownKey) || key.contains(packKey) }
-        memory.snapshot().keys.filter(stale).forEach { memory.remove(it) }
+        memory.snapshot().keys.filter { it.startsWith(prefix) }.forEach { memory.remove(it) }
         synchronized(dots) { dots.keys.removeAll { it.startsWith(prefix) } }
         // Si era el pack de iconos, todos sus dibujos pueden haber cambiado.
         packs.forget(packageName)
-        synchronized(packVersions) { packVersions.remove(packageName) }
-        CoroutineScope(Dispatchers.IO).launch { forgetOnDisk { stale(it.removeSuffix(".png")) } }
+        memory.snapshot().keys.filter { it.endsWith("|$packageName") }.forEach { memory.remove(it) }
     }
 
     private fun render(app: AppEntry, style: String, size: Int, tint: Int): Bitmap {
@@ -194,18 +112,5 @@ class IconCache(private val context: Context) {
         hsv[1] = (hsv[1] * 0.55f).coerceAtMost(0.5f)
         hsv[2] = hsv[2].coerceIn(0.6f, 0.88f)
         return Color.HSVToColor(hsv)
-    }
-
-    private companion object {
-        const val MAX_FILES = 1500
-
-        /** Solo letras, cifras, punto y guion bajo: vale como nombre de archivo. */
-        fun safe(text: String): String = text.replace(Regex("[^A-Za-z0-9._]"), "_")
-
-        /** Huella de 64 bits de lo pedido (componente, usuario, estilo, tamaño, color y pack). */
-        fun hash(text: String): String {
-            val crc = CRC32().apply { update(text.toByteArray()) }.value
-            return java.lang.Long.toHexString((crc shl 32) xor (text.hashCode().toLong() and 0xffffffffL))
-        }
     }
 }

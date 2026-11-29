@@ -17,6 +17,7 @@ import com.monso.launcher.MonsoApp
 import com.monso.launcher.agent.MonsoAccessibility
 import com.monso.launcher.assistant.Assistant
 import com.monso.launcher.assistant.Talk
+import com.monso.launcher.brain.LocalBrain
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.apps.IconPack
 import com.monso.launcher.data.config.SecretStore
@@ -187,6 +188,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
         // Con Monso a la vista es cuando Android deja empezar a escuchar «Oye Monso».
         graph.wake.sync(app)
+        graph.brain.model.refresh()
     }
 
     fun onPermissionsChanged() {
@@ -218,13 +220,43 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         graph.wake.model.delete()
     }
 
-    // ---------- conversación ----------
+    // ---------- conversación y cerebro del móvil ----------
 
     val talk: Talk = graph.talk
+    val brain: LocalBrain = graph.brain
 
     fun setConversation(on: Boolean) = graph.config.update { it.copy(ai = it.ai.copy(conversation = on)) }
 
     fun setLiveListening(on: Boolean) = graph.config.update { it.copy(ai = it.ai.copy(liveListening = on)) }
+
+    fun setBrainMobileData(on: Boolean) = graph.config.update { it.copy(ai = it.ai.copy(brainMobileData = on)) }
+
+    fun setBrainReserve(on: Boolean) {
+        graph.config.update { it.copy(ai = it.ai.copy(brainReserve = on)) }
+        if (!on) graph.brain.releaseIfIdle()
+    }
+
+    fun setBrainKeep(on: Boolean) {
+        graph.config.update { it.copy(ai = it.ai.copy(brainKeep = on)) }
+        // Al apagarlo, si no se está usando, se libera la memoria ya.
+        if (!on) graph.brain.releaseIfIdle()
+    }
+
+    /** Elige el cerebro del móvil y, si falta, empieza a descargarlo. */
+    fun useLocalBrain() {
+        graph.config.update { it.copy(ai = it.ai.copy(provider = "local")) }
+        if (!graph.brain.model.isReady()) graph.brain.model.start(allowMobileData = config.value.ai.brainMobileData)
+    }
+
+    fun downloadBrain() = graph.brain.model.start(allowMobileData = config.value.ai.brainMobileData)
+
+    fun cancelBrainDownload() = graph.brain.model.cancel()
+
+    /** Olvida que la GPU falló y vuelve a cargar el cerebro con ella. */
+    fun retryBrainGpu() {
+        graph.brain.retryGpu()
+        graph.assistant.prepareBrain()
+    }
 
     /** Prepara el informe de diagnóstico y abre «Compartir». */
     fun shareDiagnostics() {
@@ -239,6 +271,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             runCatching { com.monso.launcher.system.Diagnostics.share(app, file) }
                 .onFailure { android.util.Log.w("MonsoDiagnostico", "No se ha podido compartir", it) }
         }
+    }
+
+    fun deleteBrain() {
+        graph.brain.release()
+        graph.brain.model.delete()
     }
 
     fun canWriteSettings(): Boolean = DeviceActions.canWriteSettings(app)

@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.monso.launcher.agent.MonsoAccessibility
+import com.monso.launcher.brain.BrainFile
+import com.monso.launcher.brain.BrainStatus
 import com.monso.launcher.data.apps.AppEntry
 import com.monso.launcher.data.config.AiConfig
 import com.monso.launcher.data.config.LauncherConfig
@@ -98,13 +100,17 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
 
     Section("Inteligencia artificial") {
         T(
-            "Con IA, Monso entiende cualquier petición, conversa contigo y usa apps por ti. Claude y Gemini contestan en un segundo y no ocupan memoria en el móvil: usan tu propia clave y pagas lo que uses, muy poco. Las órdenes claras («alarma a las 7», «apaga el wifi», «llama a Laura») van al momento y sin internet, con IA o sin ella.",
+            "Con IA, Monso entiende cualquier petición, conversa contigo y usa apps por ti. Claude y Gemini son lo más listo y rápido (contestan en un segundo y no ocupan memoria): usan tu propia clave y pagas lo que uses, muy poco. «En el móvil» es gratis y privado, pero más lento y ocupa unos 2 GB de memoria mientras piensa. Las órdenes claras («alarma a las 7», «apaga el wifi») van al momento con cualquiera.",
             size = 13.sp,
             color = c.muted,
             modifier = Modifier.padding(bottom = 10.dp),
         )
-        Choice(listOf("none" to "Sin IA", "anthropic" to "Claude", "gemini" to "Gemini"), ai.provider) { v -> set { it.copy(provider = v) } }
-        if (ai.provider != "none") {
+        Choice(listOf("none" to "Sin IA", "local" to "En el móvil", "anthropic" to "Claude", "gemini" to "Gemini"), ai.provider) { v ->
+            if (v == "local") vm.useLocalBrain() else set { it.copy(provider = v) }
+        }
+        if (ai.provider == "local") {
+            LocalBrainBlock(vm, ai)
+        } else if (ai.provider != "none") {
             val keyName = if (ai.provider == "gemini") SecretStore.GEMINI else SecretStore.ANTHROPIC
             val hasKey = remember(secretsVersion, ai.provider) { vm.secrets.has(keyName) }
             var key by remember(ai.provider) { mutableStateOf("") }
@@ -156,6 +162,13 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
             ModelField("Modelo para usar apps", agent, models) { v ->
                 set { if (it.provider == "gemini") it.copy(geminiAgentModel = v) else it.copy(anthropicAgentModel = v) }
             }
+            Spacer(Modifier.height(10.dp))
+            ToggleRow(
+                "Sin internet, el cerebro del móvil",
+                ai.brainReserve,
+                "Si no hay conexión (o ${if (ai.provider == "gemini") "Gemini" else "Claude"} no responde), contesta el cerebro del móvil, si está descargado. Con conexión no se carga, así que no ocupa memoria.",
+            ) { vm.setBrainReserve(it) }
+            if (ai.brainReserve) LocalBrainBlock(vm, ai, reserve = true)
         }
     }
 
@@ -187,7 +200,7 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
         ToggleRow(
             "Resumir mis avisos con IA",
             ai.summary,
-            "Con Claude o Gemini, arriba, en una o dos frases. Nunca incluye apps protegidas.",
+            if (ai.provider == "local") "Solo con Claude o Gemini: con el cerebro del móvil gastaría batería con cada aviso." else "Arriba, en una o dos frases. Nunca incluye apps protegidas.",
         ) { v -> set { it.copy(summary = v) } }
     }
 
@@ -209,7 +222,9 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        ToggleRow("Enviar capturas a la IA", ai.screenshots, "Ayuda a entender apps difíciles; gasta algo más.") { v -> set { it.copy(screenshots = v) } }
+        if (ai.provider != "local") {
+            ToggleRow("Enviar capturas a la IA", ai.screenshots, "Ayuda a entender apps difíciles; gasta algo más.") { v -> set { it.copy(screenshots = v) } }
+        }
         if (DeviceActions.isXiaomi()) {
             T(
                 "En HyperOS, permite también «Mostrar ventanas emergentes en segundo plano» e «Inicio automático» para que Monso pueda abrir apps y seguir activo.",
@@ -283,12 +298,71 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
 
     Section("Diagnóstico") {
         T(
-            "Si algo no va bien (la voz, la fluidez…), comparte este informe para que se pueda ver qué pasa: la versión, el móvil, cuánta memoria ocupa Monso, las frases que no fueron al momento y el registro de Monso. No lleva tus claves ni tus mensajes.",
+            "Si algo no va bien (la GPU, la voz…), comparte este informe para que se pueda ver qué pasa: la versión, el móvil, cómo va el cerebro y el registro de Monso. No lleva tus claves ni tus mensajes.",
             size = 13.sp,
             color = c.muted,
             modifier = Modifier.padding(bottom = 8.dp),
         )
         Row { Pill("Compartir el diagnóstico") { vm.shareDiagnostics() } }
+    }
+}
+
+/** El cerebro del móvil: descarga, estado y borrado. */
+@Composable
+private fun LocalBrainBlock(vm: LauncherViewModel, ai: AiConfig, reserve: Boolean = false) {
+    val c = LocalMonso.current
+    val file by vm.brain.model.states.collectAsStateWithLifecycle()
+    val status by vm.brain.statuses.collectAsStateWithLifecycle()
+    // Por qué no va con la GPU (se vuelve a mirar cada vez que cambia el estado).
+    val gpuProblem = remember(status) { vm.brain.gpuProblem() }
+    Spacer(Modifier.height(12.dp))
+    T(
+        if (reserve) "Gemma 4 de Google, dentro del móvil: solo se usa sin conexión. Ocupa 2,6 GB de almacenamiento."
+        else "Gemma 4 de Google (libre y gratis) funcionando en tu POCO, con su GPU. Lo que le dices no sale del móvil y funciona sin conexión. Ocupa 2,6 GB.",
+        size = 13.sp,
+        color = c.muted,
+    )
+    val line = when (val f = file) {
+        BrainFile.Missing -> "Falta descargarlo (2,6 GB, mejor con wifi)."
+        is BrainFile.Waiting -> f.reason + "."
+        is BrainFile.Downloading -> "Descargando… %d %% (%.1f de %.1f GB)".format((f.done * 100 / f.total.coerceAtLeast(1)).toInt(), f.done / 1e9, f.total / 1e9)
+        is BrainFile.Checking -> "Comprobando que el archivo está bien… ${(f.progress * 100).toInt()} %"
+        is BrainFile.Failed -> f.message
+        BrainFile.Ready -> when (val st = status) {
+            BrainStatus.Off ->
+                if (reserve) "Listo para cuando no haya conexión. Mientras tanto no ocupa memoria."
+                else if (ai.brainKeep) "Listo. Se carga al abrir Monso y se queda en la memoria media hora sin usarlo."
+                else "Listo. Se carga solo cuando hace falta y se libera al poco de terminar, para que el móvil vaya fluido."
+            BrainStatus.Loading -> "Cargándolo en la memoria…"
+            is BrainStatus.Ready ->
+                (if (st.gpu) "Cargado y pensando con la GPU." else "Cargado con el procesador, así que irá más lento." + (gpuProblem?.let { " La GPU no ha podido: $it." } ?: "")) +
+                    (st.info?.let { " La última vez $it." } ?: "")
+            is BrainStatus.Failed -> st.message
+        }
+    }
+    T(line, size = 13.sp, color = c.accent, modifier = Modifier.padding(top = 8.dp))
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        when (file) {
+            BrainFile.Missing, is BrainFile.Failed -> Pill("Descargar", glyph = "globe", accent = true) { vm.downloadBrain() }
+            is BrainFile.Waiting, is BrainFile.Downloading -> Pill("Cancelar la descarga") { vm.cancelBrainDownload() }
+            BrainFile.Ready -> {
+                if (status == BrainStatus.Off && !reserve) Pill("Cargarlo ahora", accent = true) { vm.assistant.prepareBrain() }
+                if (gpuProblem != null || (status as? BrainStatus.Ready)?.gpu == false) {
+                    Pill("Probar con la GPU", accent = true) { vm.retryBrainGpu() }
+                }
+                Pill("Borrar el cerebro") { vm.deleteBrain() }
+            }
+            is BrainFile.Checking -> Unit
+        }
+    }
+    if (file !is BrainFile.Ready) {
+        ToggleRow("Descargar también con datos móviles", ai.brainMobileData, "Si no, la descarga espera a que tengas wifi") { vm.setBrainMobileData(it) }
+    } else if (!reserve) {
+        ToggleRow(
+            "Tenerlo siempre listo",
+            ai.brainKeep,
+            "Contesta antes, pero ocupa unos 2 GB de memoria hasta media hora después de usarlo. Apagado, se carga solo cuando hace falta (tarda unos segundos más) y se libera al terminar, para que el móvil vaya fluido.",
+        ) { vm.setBrainKeep(it) }
     }
 }
 
