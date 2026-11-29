@@ -10,6 +10,10 @@ on:
         description: 'Partes a probar, en JSON (por ejemplo ["voz"])'
         required: false
         default: '["base","voz"]'
+      app_de:
+        description: 'Probar la app de otra rama o commit (por ejemplo main, para medir el antes) con las pruebas de esta'
+        required: false
+        default: ''
 
 # Dos máquinas a la vez: «base» (pantallas, fluidez del abecedario y «Oye Monso», informe en qa-out) y «voz»
 # (una conversación hablada de verdad: frases sintetizadas que suenan en el micrófono del emulador, informe en
@@ -64,6 +68,16 @@ jobs:
             echo "MONSO_KEYSTORE_PASSWORD=$PASSWORD"
             echo "QA_VARIANT=release"
           } >> "$GITHUB_ENV"
+
+      # Para comparar: la app de otra rama (por ejemplo main) con estas mismas pruebas.
+      - name: Usar la app de otra rama
+        if: github.event.inputs.app_de != ''
+        env:
+          APP_DE: ${{ github.event.inputs.app_de }}
+        run: |
+          git fetch --depth=1 origin "$APP_DE"
+          rm -rf app && git checkout FETCH_HEAD -- app
+          echo "App de $APP_DE ($(git rev-parse --short FETCH_HEAD))"
 
       - name: Compilar APK de prueba
         run: |

@@ -153,16 +153,50 @@ shot 02-inicio
 
 # QA_PARTE=base prueba las pantallas, la fluidez del abecedario y «Oye Monso»; QA_PARTE=voz, la conversación hablada.
 if [ "${QA_PARTE:-base}" = "base" ]; then
-  # Fluidez del abecedario: cinco pasadas largas por el borde (de arriba abajo), contando solo sus fotogramas.
-  # Al soltar se abre la lista de todas las apps, que se cierra con «atrás» antes de la siguiente.
-  adb shell dumpsys gfxinfo "$PKG" reset > /dev/null 2>&1 || true
+  # Fluidez del abecedario: cinco pasadas largas por las letras (de arriba abajo). Al soltar se abre la lista de
+  # todas las apps, que se cierra con «atrás» antes de la siguiente. El emulador dibuja sin GPU (todos los
+  # fotogramas salen lentos por eso), así que se mide el trabajo del hilo de la app en cada fotograma (de recibir
+  # el dedo a dejar el dibujo listo), que es lo que cambia al no volver a componer la pantalla de inicio.
+  : > "$OUT/fotogramas-abecedario.txt"
   for _ in 1 2 3 4 5; do
-    adb shell input swipe 1050 700 1050 2050 1500
+    adb shell dumpsys gfxinfo "$PKG" reset > /dev/null 2>&1 || true
+    adb shell input swipe 1050 950 1050 2200 1500
     sleep 2
+    adb shell dumpsys gfxinfo "$PKG" framestats >> "$OUT/fotogramas-abecedario.txt" 2>/dev/null || true
     adb shell input keyevent KEYCODE_BACK
     sleep 2
   done
-  adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky|percentile|Slow UI|Frame deadline" > "$OUT/fluidez-abecedario.txt" || true
+  python3 - "$OUT/fotogramas-abecedario.txt" > "$OUT/fluidez-abecedario.txt" <<'PY' || true
+import sys
+cols = None
+ui = []
+for line in open(sys.argv[1], errors="replace"):
+    line = line.strip()
+    if line.startswith("Flags,"):
+        cols = line.rstrip(",").split(",")
+        continue
+    if cols is None or not line or not line[0].isdigit():
+        continue
+    v = line.rstrip(",").split(",")
+    if len(v) < len(cols):
+        continue
+    row = dict(zip(cols, v))
+    if row.get("Flags") != "0":
+        continue
+    try:
+        ms = (int(row["SyncQueued"]) - int(row["HandleInputStart"])) / 1e6
+    except (KeyError, ValueError):
+        continue
+    if 0 < ms < 5000:
+        ui.append(ms)
+ui.sort()
+def pct(p):
+    return ui[min(len(ui) - 1, int(len(ui) * p))] if ui else 0
+print(f"Fotogramas medidos: {len(ui)}")
+if ui:
+    print(f"Hilo de la app por fotograma: mediana {pct(0.5):.1f} ms, p90 {pct(0.9):.1f} ms, máximo {ui[-1]:.1f} ms")
+    print(f"Por encima de 16 ms: {sum(1 for x in ui if x > 16)} de {len(ui)}")
+PY
   echo "Fluidez del abecedario:"
   cat "$OUT/fluidez-abecedario.txt"
   adb shell dumpsys meminfo "$PKG" | grep -E "TOTAL PSS|TOTAL RSS|Native Heap|Java Heap" > "$OUT/memoria.txt" 2>&1 || true
