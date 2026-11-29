@@ -73,10 +73,6 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-        // LiteRT-LM trae su librería nativa por más de un camino.
-        jniLibs {
-            pickFirsts.add("**/liblitertlm_jni.so")
-        }
     }
 }
 
@@ -98,8 +94,6 @@ dependencies {
     // «Oye Monso»: reconocimiento de voz dentro del móvil
     implementation("com.alphacephei:vosk-android:0.3.75@aar")
     implementation("net.java.dev.jna:jna:5.18.1@aar")
-    // El cerebro del móvil: Gemma 4 con LiteRT-LM (sin internet ni IA de pago)
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.1")
 
     testImplementation("junit:junit:4.13.2")
 }

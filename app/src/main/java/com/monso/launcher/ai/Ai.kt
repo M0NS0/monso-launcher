@@ -48,7 +48,7 @@ data class Reply(val parts: List<Part>, val stopReason: String?) {
     val calls: List<Part.Call> get() = parts.filterIsInstance<Part.Call>()
 }
 
-/** [unreachable]: no se ha podido hablar con el servicio (sin conexión, caído o saturado): vale la pena usar el del móvil. */
+/** [unreachable]: no se ha podido hablar con el servicio (sin conexión, caído o saturado): solo quedan las órdenes al momento. */
 class AiException(message: String, val unreachable: Boolean = false) : Exception(message)
 
 interface AiProvider {
@@ -89,7 +89,7 @@ internal fun friendlyError(provider: String, e: HttpError): AiException {
         in 500..599 -> "el servicio está caído; prueba en un rato"
         else -> "error ${e.code}"
     }
-    // Caído o saturado: como sin conexión, se puede tirar del cerebro del móvil.
+    // Caído o saturado: se trata como sin conexión (solo las órdenes al momento).
     val unreachable = e.code >= 500
     return AiException("$provider: $hint" + if (!message.isNullOrBlank()) " ($message)" else "", unreachable)
 }

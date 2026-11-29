@@ -127,8 +127,7 @@ fun MonsoSheet(
     val level = talkState.level
     val voiceError = talkState.error
     val focus = remember { FocusRequester() }
-    val brainFile by vm.brain.model.states.collectAsStateWithLifecycle()
-    val aiReady = remember(cfg.ai.provider, brainFile) { assistant.aiReady() }
+    val aiReady = remember(cfg.ai.provider) { assistant.aiReady() }
     val busy = runs.any { it.status == RunStatus.Running }
     // Cerrar Monso a mano termina la conversación; si lo cierra Monso para usar otra app, sigue.
     val close = {
@@ -178,8 +177,7 @@ fun MonsoSheet(
         results = if (query.isBlank() || listening) SearchResults.EMPTY else vm.search(query, apps)
     }
     LaunchedEffect(Unit) {
-        // Si el cerebro del móvil está «siempre listo», se va cargando (y leyendo sus instrucciones) mientras escribes
-        // o hablas; si no, se carga solo cuando hace falta (al hablarle o pedirle algo que necesite pensar).
+        // Con Claude o Gemini, se abre la conexión mientras escribes o hablas, para que la primera respuesta llegue antes.
         assistant.prepareBrain(onOpen = true)
         delay(220)
         if (autoListen && granted(context, Manifest.permission.RECORD_AUDIO)) startVoice() else if (!autoListen) runCatching { focus.requestFocus() }
