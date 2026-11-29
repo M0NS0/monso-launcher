@@ -1,0 +1,8 @@
+    10096  1981-01-01 01:01   lib/arm64-v8a/libandroidx.graphics.path.so
+   176520  1981-01-01 01:01   lib/arm64-v8a/libjnidispatch.so
+ 10042800  1981-01-01 01:01   lib/arm64-v8a/libvosk.so
+    10760  1981-01-01 01:01   lib/x86_64/libandroidx.graphics.path.so
+   126912  1981-01-01 01:01   lib/x86_64/libjnidispatch.so
+ 10335120  1981-01-01 01:01   lib/x86_64/libvosk.so
+    15436  1981-01-01 01:01   assets/cerebro/herramientas.json
+-rw-r--r-- 1 runner runner 49182065 Nov 29 16:11 app/build/outputs/apk/debug/app-debug.apk

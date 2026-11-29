@@ -1,0 +1,112 @@
+11-29 16:15:48.075  1145  1160 V OnDeviceRecognitionPreferenceController: Recognition service not in the same package as the default on-device recognizer: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService.
+11-29 16:15:48.099  1145  3308 V OnDeviceRecognitionPreferenceController: Recognition service not in the same package as the default on-device recognizer: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService.
+11-29 16:15:49.577  1145  1161 V OnDeviceRecognitionPreferenceController: Recognition service not in the same package as the default on-device recognizer: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService.
+11-29 16:16:17.109  1145  3309 V OnDeviceRecognitionPreferenceController: Recognition service not in the same package as the default on-device recognizer: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService.
+11-29 16:16:17.113  1145  3308 V OnDeviceRecognitionPreferenceController: Recognition service not in the same package as the default on-device recognizer: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService.
+11-29 16:16:18.208  1145  1390 V OnDeviceRecognitionPreferenceController: Recognition service not in the same package as the default on-device recognizer: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService.
+11-29 16:16:27.669  1145  3309 V OnDeviceRecognitionPreferenceController: Recognition service not in the same package as the default on-device recognizer: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService.
+11-29 16:16:30.059  1145  3308 V OnDeviceRecognitionPreferenceController: Recognition service not in the same package as the default on-device recognizer: com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService.
+11-29 16:16:35.850  3522  3522 W .monso.launcher: Verification of android.media.AudioRecord com.monso.launcher.assistant.LiveListener.openRecorder() took 174.894ms (686.13 bytecodes/s) (4584B approximate peak alloc)
+11-29 16:16:35.914  3522  3522 I MonsoEscucha: Micrófono de prueba: /storage/emulated/0/Android/data/com.monso.launcher/files/microfono
+11-29 16:16:35.948  3522  3522 I MonsoEscucha: Sesión 1 con el reconocedor del móvil
+11-29 16:16:35.991   579  1680 I SpeechRecognitionManagerServiceImpl: Client 10209 has opened 1 sessions
+11-29 16:16:37.424  1561  1561 I AiAi    : AiAiSpeechRecognitionService#getMaxConcurrentSessionsCount
+11-29 16:16:37.424  1561  1561 I AiAi    : AiAiSpeechRecognitionService#onStartListening
+11-29 16:16:37.434  1561  1561 I RecognitionServiceImpl: RecognitionService#onStartListening
+11-29 16:16:37.510  1561  1561 I AiAiSpeechRecognition: [AiAi RecognitionService] session start logged
+11-29 16:16:37.519  1561  1561 I AiAiSpeechRecognition: [AiAi RecognitionService] prefer offline logged
+11-29 16:16:37.519  1561  1561 I AiAiSpeechRecognition: [AiAi RecognitionService] audio source logged
+11-29 16:16:37.569  1561  1561 I AiAiSpeechRecognition: Create input stream from external audio PFD
+11-29 16:16:37.569  1561  1561 I AiAiSpeechRecognition: [AiAi RecognitionService] mic open logged
+11-29 16:16:37.569  1561  1561 I SodaSpeechRecognizer: Offline recognizer - start listening
+11-29 16:16:37.569  1561  1561 I SodaSpeechRecognizer: Initialize Soda [locale: es-ES], [applicationDomain: AMBIENT_CONTINUOUS]
+11-29 16:16:37.606  3522  3522 I MonsoEscucha: Escuchando (sesión 1)
+11-29 16:16:38.245  1561  2004 E SodaSpeechRecognizer: Failed to get language pack of required locale: error 13
+11-29 16:16:38.245  1561  2004 I AiAiSpeechRecognition: [AiAi RecognitionService] mic close logged
+11-29 16:16:38.246  1561  2004 W RecognitionServiceImpl: Speech recognition error type LANGUAGE_PACK_ERROR with error code 13
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: [AiAi RecognitionService] session end logged
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: tnv: Language pack not downloaded
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: 	at tiw.a(PG:287)
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: 	at ves.a(PG:13)
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: 	at wnk.e(PG:3)
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: 	at wnm.run(PG:42)
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: 	at qwb.run(PG:3)
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: 	at wiy.run(PG:50)
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: 	at qvl.run(PG:8)
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: 	at java.lang.Thread.run(Thread.java:1012)
+11-29 16:16:38.249  1561  1929 I AiAiSpeechRecognition: 	at qwv.run(PG:61)
+11-29 16:16:38.253  3522  3522 I MonsoEscucha: Error de reconocimiento 13 (en el móvil: true)
+11-29 16:16:38.255  1561  1561 I AiAi    : AiAiSpeechRecognitionService#onDestroy
+11-29 16:16:38.255  1561  1561 I RecognitionServiceImpl: RecognitionService#onDestroy
+11-29 16:16:38.256   579   579 I RemoteSpeechRecognitionService: Connection to speech recognition service lost, but no #startListening has been invoked yet.
+11-29 16:16:38.453  3522  3522 I MonsoEscucha: Sesión 2 con el reconocedor normal
+11-29 16:16:38.459   579  1681 I SpeechRecognitionManagerServiceImpl: Client 10209 has opened 1 sessions
+11-29 16:16:38.693  2305  2305 I RecognitionServiceImpl: RecognitionService#onStartListening
+11-29 16:16:38.906  2305  2305 I NetworkSpeechRecognizer: Online recognizer - start listening
+11-29 16:16:38.911  3522  3522 I MonsoEscucha: Escuchando (sesión 2)
+11-29 16:16:38.930  2305  2305 I NetworkSpeechRecognizer: #startSendingS3Requests, multi = true, entrypoint = VOICE_IME
+11-29 16:16:38.932  2305  2305 I SodaSpeechRecognizer: Offline recognizer - start listening
+11-29 16:16:38.932  2305  2305 I SodaSpeechRecognizer: Initialize Soda [locale: es-ES], [applicationDomain: AMBIENT_CONTINUOUS]
+11-29 16:16:40.142  2305  2352 E SodaSpeechRecognizer: Failed to get language pack of required locale: error 13
+11-29 16:16:45.391  3522  5024 I MonsoEscucha: Micrófono de prueba: 01-alarma.pcm
+11-29 16:16:48.311  3522  3522 I MonsoEscucha: Nivel máximo -11 dB; voz sin entender: 1800 ms
+11-29 16:16:51.305  3522  3522 I MonsoEscucha: Frase oída (30 letras, sesión 2)
+11-29 16:16:51.305  3522  3522 I MonsoEscucha: Atiendo lo oído (30 letras, en curso: false)
+11-29 16:17:13.063  3522  5024 I MonsoEscucha: Micrófono de prueba: 02-despertador.pcm
+11-29 16:17:14.322  3522  3522 I MonsoEscucha: Nivel máximo -13 dB; voz sin entender: 500 ms
+11-29 16:17:16.663  3522  3522 I MonsoEscucha: Nivel máximo -13 dB; voz sin entender: 0 ms
+11-29 16:17:17.784  3522  3522 I MonsoEscucha: Frase oída (34 letras, sesión 2)
+11-29 16:17:17.784  3522  3522 I MonsoEscucha: Atiendo lo oído (34 letras, en curso: false)
+11-29 16:17:35.003  3522  5024 I MonsoEscucha: Micrófono de prueba: 03-laura.pcm
+11-29 16:17:37.414  3522  3522 I MonsoEscucha: Nivel máximo -11 dB; voz sin entender: 0 ms
+11-29 16:17:38.507  3522  3522 I MonsoEscucha: Frase oída (13 letras, sesión 2)
+11-29 16:17:38.508  3522  3522 I MonsoEscucha: Atiendo lo oído (13 letras, en curso: false)
+11-29 16:17:54.882  3522  5024 I MonsoEscucha: Micrófono de prueba: 04-ninguno.pcm
+11-29 16:17:57.422  3522  3522 I MonsoEscucha: Nivel máximo -10 dB; voz sin entender: 900 ms
+11-29 16:17:58.670  3522  3522 I MonsoEscucha: Frase oída (14 letras, sesión 2)
+11-29 16:17:58.671  3522  3522 I MonsoEscucha: Atiendo lo oído (14 letras, en curso: false)
+11-29 16:18:09.963  3522  5024 I MonsoEscucha: Micrófono de prueba: 05-ajustes.pcm
+11-29 16:18:11.544  3522  3522 I MonsoEscucha: Nivel máximo -12 dB; voz sin entender: 900 ms
+11-29 16:18:13.544  3522  3522 I MonsoEscucha: Nivel máximo -25 dB; voz sin entender: 0 ms
+11-29 16:18:13.820  3522  3522 I MonsoEscucha: Frase oída (16 letras, sesión 2)
+11-29 16:18:13.820  3522  3522 I MonsoEscucha: Atiendo lo oído (16 letras, en curso: false)
+11-29 16:18:20.743  3522  5024 I MonsoEscucha: Micrófono de prueba: 06-google.pcm
+11-29 16:18:21.959  3522  3522 I MonsoEscucha: Nivel máximo -11 dB; voz sin entender: 500 ms
+11-29 16:18:23.960  3522  3522 I MonsoEscucha: Nivel máximo -24 dB; voz sin entender: 0 ms
+11-29 16:18:24.130  3522  3522 I MonsoEscucha: Frase oída (11 letras, sesión 2)
+11-29 16:18:24.130  3522  3522 I MonsoEscucha: Atiendo lo oído (11 letras, en curso: false)
+11-29 16:18:31.244  3522  5024 I MonsoEscucha: Micrófono de prueba: 07-atras.pcm
+11-29 16:18:33.870  3522  3522 I MonsoEscucha: Atiendo lo oído (6 letras, en curso: false)
+11-29 16:18:33.965  3522  3522 I MonsoEscucha: Nivel máximo -10 dB; voz sin entender: 0 ms
+11-29 16:18:34.642  3522  3522 I MonsoEscucha: Frase oída (12 letras, sesión 2)
+11-29 16:18:39.804  3522  5024 I MonsoEscucha: Micrófono de prueba: 08-gracias.pcm
+11-29 16:18:41.967  3522  3522 I MonsoEscucha: Nivel máximo -11 dB; voz sin entender: 0 ms
+11-29 16:18:43.463  3522  3522 I MonsoEscucha: Frase oída (14 letras, sesión 2)
+11-29 16:18:43.463  3522  3522 I MonsoEscucha: Atiendo lo oído (14 letras, en curso: false)
+11-29 16:18:43.518  2305  2305 I RecognitionServiceImpl: RecognitionService#onCancel
+11-29 16:18:43.524  2305  2305 I NetworkSpeechRecognizer: #cancel
+11-29 16:18:43.525  2305  2305 I NetworkSpeechRecognizer: #failWithException
+11-29 16:18:43.525   579   579 I RemoteSpeechRecognitionService: Connection to speech recognition service lost, but no #startListening has been invoked yet.
+11-29 16:18:43.528  2305  2305 I SodaSpeechRecognizer: Offline recognizer - stop detection
+11-29 16:18:43.538  2305  2543 W RecognitionServiceImpl: Speech recognition error type CANCELLED with error code -1
+11-29 16:18:43.539  2305  2305 W RecognitionService: #cancel received for a listener which has not started a session - ignoring this call.
+11-29 16:18:43.539  2305  2305 I RecognitionServiceImpl: RecognitionService#onDestroy
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: Recognizer network error
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: ion: CANCELLED
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at iom.f(PG:3)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at fcq.e(PG:4)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at fcq.d(PG:33)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at fcq.a(PG:33)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at fch.a(PG:3)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at fcz.a(PG:35)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService.onCancel(PG:62)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at android.speech.RecognitionService.dispatchCancel(RecognitionService.java:200)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at android.speech.RecognitionService.-$$Nest$mdispatchCancel(Unknown Source:0)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at android.speech.RecognitionService$1.handleMessage(RecognitionService.java:108)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at android.os.Looper.loopOnce(Looper.java:232)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at android.os.Looper.loop(Looper.java:317)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at java.lang.reflect.Method.invoke(Native Method)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+11-29 16:18:43.706  2305  2358 W NetworkSpeechRecognizer: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)

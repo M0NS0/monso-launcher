@@ -1,0 +1,3 @@
+sha=8c0d5c821db6ad615f363771d20cceec9a60b8dc
+emulador=success
+run=51

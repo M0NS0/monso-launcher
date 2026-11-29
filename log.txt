@@ -1,0 +1,53 @@
+APK: app/build/outputs/apk/debug/app-debug.apk
+Esperando a que el emulador se calme…
+Performing Streamed Install
+Success
+Success
+Starting: Intent { cmp=com.monso.launcher/.MainActivity }
+Status: ok
+LaunchState: WARM
+Activity: com.monso.launcher/.MainActivity
+TotalTime: 3545
+WaitTime: 3613
+Complete
+captura 01-bienvenida
+nodo: Empezar bounds="[453,1545][628,1604]"
+nodo: Empezar bounds="[453,1545][628,1604]"
+toque 'Empezar' -> 540 1574
+captura 02-inicio
+Starting: Intent { act=android.intent.action.ASSIST cmp=com.monso.launcher/.assist.AssistActivity }
+Status: ok
+LaunchState: WARM
+Activity: com.monso.launcher/.assist.AssistActivity
+TotalTime: 1299
+WaitTime: 1332
+Complete
+captura 30-voz-escuchando
+digo: Pon una alarma a las siete y media.
+captura 31-voz-alarma
+OK: por voz, alarma a las 7:30
+digo: ¿Me pones el despertador a las ocho y cuarto?
+captura 31b-voz-despertador
+OK: por voz, «¿me pones el despertador…?» pone la alarma
+digo: Llama a Laura.
+captura 31c-voz-a-cual
+OK: por voz, con varias Lauras pregunta a cuál llamar
+digo: Ninguna, déjalo.
+captura 31d-voz-ninguno
+OK: por voz, «ninguno» no llama a nadie
+digo: Abre los ajustes.
+captura 32-voz-ajustes
+delante: com.android.settings/.homepage.SettingsHomepageActivity
+OK: por voz, abre Ajustes (sigue escuchando tras contestar)
+digo: Toca Google.
+captura 33-voz-toca
+delante: com.google.android.gms/.accountsettings.mg.ui.main.MainActivity
+OK: por voz, «toca Google» entra en la opción
+digo: Vuelve atrás.
+captura 34-voz-atras
+delante: com.android.settings/.homepage.SettingsHomepageActivity
+OK: por voz, «atrás» vuelve
+digo: Muchas gracias.
+captura 35-voz-gracias
+OK: «gracias» termina la conversación
+QA terminado

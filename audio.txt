@@ -1,0 +1,15 @@
+Server String: /run/user/1001/pulse/native
+Library Protocol Version: 35
+Server Protocol Version: 35
+Is Local: yes
+Client Index: 5
+Tile Size: 65472
+User Name: runner
+Host Name: runnervm3lb7s
+Server Name: pulseaudio
+Server Version: 17.0
+Default Sample Specification: s16le 2ch 44100Hz
+Default Channel Map: front-left,front-right
+Default Sink: altavoz
+Default Source: microfono.monitor
+Cookie: ab46:7893
