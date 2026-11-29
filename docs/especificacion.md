@@ -137,7 +137,7 @@ Tras el análisis «¿por qué no ha funcionado?» (pre-mortem), el cliente pidi
   - Quien tenía elegido «En el móvil» pasa solo a Claude o Gemini si tiene su clave (o a «Sin IA» si no). Al arrancar, en segundo plano, se borra el archivo descargado del cerebro (2,6 GB) y su descarga si estaba a medias.
   - Para que las órdenes de siempre vayan cada vez más al momento, se siguen apuntando las que han tenido que ir a la IA (en el diagnóstico) y se añaden sus formas. No se añaden mil órdenes a ciegas: las que de verdad dice el cliente.
 - **Diagnóstico:** dice cuánta memoria ocupa Monso.
-- **Prueba en el emulador:** antes de lo demás, desliza 5 veces por el abecedario y guarda los fotogramas (`fluidez-abecedario.txt`, fotogramas lentos y percentiles) y la memoria de Monso (`memoria.txt`).
+- **Medido en el emulador** (`qa.yml` con `app_de: main` para el antes, mismas pruebas): al deslizar por el abecedario, el trabajo de la app por fotograma baja de 11,5 ms a 5,1 ms de mediana y de 80 ms a 43 ms en el 10 % peor; los fotogramas que pasan de 16 ms, de 38 a 22 de 90. La memoria de Monso al empezar, igual (unos 44 MB). El emulador dibuja sin GPU, así que solo cuenta el trabajo del hilo de la app (`fluidez-abecedario.txt`); en el móvil, con la GPU, todo va más rápido.
 - **Consejo para HyperOS** (no depende de Monso): en Opciones de desarrollador, poner las tres «Escala de animación» a 0,5x hace que abrir y cerrar apps se sienta el doble de rápido; esas animaciones son del sistema y un launcher no las puede cambiar.
 
 ### Pendiente

@@ -102,7 +102,10 @@ class IconCache(private val context: Context) {
                 files.forEach { it.delete() }
                 return
             }
-            files.sortedByDescending { it.lastModified() }.forEach { f ->
+            // Solo los más recientes y hasta una cuarta parte de la memoria de iconos: los de estilos o tamaños que ya
+            // no se usan se quedan en el disco (y si alguno hace falta, se lee de ahí al pedirlo).
+            for (f in files.sortedByDescending { it.lastModified() }) {
+                if (memory.size() >= memory.maxSize() / 4) break
                 val key = f.name.removeSuffix(".png")
                 if (memory.get(key) == null) BitmapFactory.decodeFile(f.path)?.let { memory.put(key, it) }
             }
