@@ -1,0 +1,5 @@
+status=success
+signed=yes
+sha=3cd54e25a6c569e2b534bc7aa61e7e7d774c423f
+run=65
+url=https://github.com/M0NS0/monso-launcher/actions/runs/51127752330
