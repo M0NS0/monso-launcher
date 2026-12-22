@@ -41,6 +41,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Puente de Muse: el servidor por Tailscale en un servicio en primer plano -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
     <!-- Control del móvil en segundo plano: brillo y rotación, estado de la conexión -->
     <uses-permission
         android:name="android.permission.WRITE_SETTINGS"
@@ -184,6 +187,11 @@
             android:name=".assistant.TalkService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <service
+            android:name=".bridge.BridgeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <receiver
             android:name=".wellbeing.MonsoReceiver"

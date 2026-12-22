@@ -42,7 +42,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.text.selection.SelectionContainer
 import com.monso.launcher.agent.MonsoAccessibility
+import com.monso.launcher.bridge.BridgeControl
+import com.monso.launcher.bridge.BridgeStatus
 import com.monso.launcher.brain.BrainFile
 import com.monso.launcher.brain.BrainStatus
 import com.monso.launcher.data.apps.AppEntry
@@ -238,6 +241,8 @@ fun MonsoTab(vm: LauncherViewModel, cfg: LauncherConfig, apps: List<AppEntry>, o
             }
         }
     }
+
+    BridgeSection(vm, ai, accessibility, secretsVersion)
 
     Section("Acciones del asistente") {
         val phone = remember(tick) { granted(context, Manifest.permission.CALL_PHONE) }
@@ -480,6 +485,83 @@ private fun WakeWordSection(vm: LauncherViewModel, ai: AiConfig, tick: Int, acce
             Row(Modifier.padding(top = 8.dp)) { Pill("Borrar el modelo de voz") { vm.deleteVoiceModel() } }
         }
     }
+}
+
+/** El puente de Muse: interruptor, estado y la clave para emparejarlo. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BridgeSection(vm: LauncherViewModel, ai: AiConfig, accessibility: Boolean, secretsVersion: Int) {
+    val c = LocalMonso.current
+    val context = LocalContext.current
+    val status by vm.bridgeStatus.collectAsStateWithLifecycle()
+    var showKey by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    // La clave se lee (o se crea) solo al enseñarla.
+    val key = remember(showKey, secretsVersion) { if (showKey) vm.bridgeToken() else null }
+    val address = remember(status) { vm.bridgeAddress() }
+
+    Section("Puente de Muse") {
+        T(
+            "Deja que Muse, el agente de tu ordenador, use el móvil desde allí: lee la pantalla, toca y escribe como Monso, con los mismos límites (ni apps protegidas, ni contraseñas, ni pagos). Solo entra por Tailscale y con la clave de aquí abajo.",
+            size = 13.sp,
+            color = c.muted,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        ToggleRow("Encender el puente", ai.bridgeEnabled, "Mientras está encendido verás un aviso fijo «Puente de Muse activo»") { on ->
+            note = null
+            vm.setBridge(on)
+        }
+        if (ai.bridgeEnabled) {
+            val line = when (val s = status) {
+                BridgeStatus.Active -> "Activo en " + (address?.let { "$it:${BridgeControl.PORT}" } ?: "el puerto ${BridgeControl.PORT} (no veo Tailscale conectado)") + "."
+                BridgeStatus.Off -> "Arrancando…"
+                is BridgeStatus.Waiting -> s.reason + "."
+                is BridgeStatus.Failed -> s.message + "."
+            }
+            T(line, size = 13.sp, color = c.accent, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
+            if (!accessibility) {
+                T(
+                    "Para que Muse pueda leer y tocar la pantalla hace falta el servicio de accesibilidad (más arriba).",
+                    size = 12.sp,
+                    color = c.accent,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Label("Clave del puente")
+        Spacer(Modifier.height(6.dp))
+        if (key != null) {
+            SelectionContainer {
+                T(key, size = 15.sp, weight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 4.dp))
+            }
+        } else {
+            T("Oculta. Va en MONSO_MOVIL_TOKEN en la máquina de Muse.", size = 13.sp, color = c.muted)
+        }
+        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Pill(if (showKey) "Ocultar" else "Mostrar la clave") { showKey = !showKey }
+            if (key != null) {
+                Pill("Copiar", accent = true) {
+                    copySecret(context, "Clave del puente de Muse", key)
+                    note = "Copiada. Pégala en la máquina de Muse y borra el portapapeles."
+                }
+            }
+            Pill("Nueva clave") {
+                vm.regenerateBridgeToken()
+                showKey = true
+                note = "Clave nueva: la anterior ya no vale. Cámbiala también en Muse."
+            }
+        }
+        note?.let { T(it, size = 13.sp, color = c.accent, modifier = Modifier.padding(top = 8.dp)) }
+    }
+}
+
+/** Copia al portapapeles marcándolo como dato sensible (Android no lo enseña en la vista previa). */
+private fun copySecret(context: android.content.Context, label: String, value: String) {
+    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
+    val clip = android.content.ClipData.newPlainText(label, value)
+    clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    runCatching { clipboard.setPrimaryClip(clip) }
 }
 
 @Composable

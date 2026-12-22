@@ -71,6 +71,8 @@ class SecretStore(context: Context) {
     companion object {
         const val ANTHROPIC = "anthropic_key"
         const val GEMINI = "gemini_key"
+        /** La clave con la que Muse entra en el puente (se crea en el móvil). */
+        const val BRIDGE_TOKEN = "bridge_token"
         private const val ALIAS = "monso-secrets"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_SIZE = 12

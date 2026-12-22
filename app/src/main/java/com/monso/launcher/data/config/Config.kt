@@ -81,6 +81,11 @@ data class AiConfig(
      * descargado. Con conexión no se carga, así que no ocupa memoria.
      */
     val brainReserve: Boolean = true,
+    /**
+     * Puente de Muse: deja que Muse (el agente de otra máquina) use el móvil por Tailscale, con una clave creada en
+     * el móvil. Apagado de serie.
+     */
+    val bridgeEnabled: Boolean = false,
 )
 
 @Serializable

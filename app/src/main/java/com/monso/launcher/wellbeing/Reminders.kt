@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import com.monso.launcher.MainActivity
 import com.monso.launcher.MonsoApp
 import com.monso.launcher.R
+import com.monso.launcher.bridge.BridgeControl
 import com.monso.launcher.data.config.LauncherConfig
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -31,6 +32,7 @@ object Notifier {
     const val ASSISTANT = "asistente"
     const val LISTEN = "escucha"
     const val VOICE = "voz"
+    const val BRIDGE = "puente"
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -41,6 +43,9 @@ object Notifier {
             NotificationChannel(LISTEN, "Escuchando «Oye Monso»", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) },
         )
         nm.createNotificationChannel(NotificationChannel(VOICE, "Te he oído", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(
+            NotificationChannel(BRIDGE, "Puente de Muse", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) },
+        )
     }
 
     fun canPost(context: Context): Boolean =
@@ -190,7 +195,12 @@ class MonsoReceiver : BroadcastReceiver() {
         val graph = app.graph
         val cfg = graph.config.current
         when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Scheduler.rearmAll(context, cfg)
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                Scheduler.rearmAll(context, cfg)
+                // Desde Android 15 un dataSync no puede arrancar desde el encendido: entonces se queda esperando y
+                // se enciende al aparecer el inicio (ver BridgeService).
+                runCatching { BridgeControl.ensure(context) }
+            }
             Scheduler.ACTION_GOALS -> {
                 val today = LocalDate.now().toString()
                 val pending = if (cfg.goals.day == today) cfg.goals.items.filterNot { it.done } else emptyList()

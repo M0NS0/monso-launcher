@@ -1,7 +1,6 @@
 package com.monso.launcher.agent
 
 import android.content.Context
-import android.view.accessibility.AccessibilityNodeInfo
 import com.monso.launcher.ai.AiProvider
 import com.monso.launcher.ai.Message
 import com.monso.launcher.ai.Part
@@ -199,24 +198,24 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
             "tocar" -> {
                 val node = args.argInt("id")?.let { screen.nodes.getOrNull(it - 1) }
                     ?: return StepResult(false, "Ese id no existe en la pantalla actual.")
-                if (looksLikePayment(node)) return StepResult(false, "", stop = Outcome(false, PAY_STOP))
+                if (ScreenGuards.looksLikePayment(node)) return StepResult(false, "", stop = Outcome(false, ScreenGuards.PAY_STOP))
                 StepResult(service.click(node), "Tocado.")
             }
             "tocar_en" -> {
                 val x = args.argInt("x") ?: return StepResult(false, "Faltan las coordenadas.")
                 val y = args.argInt("y") ?: return StepResult(false, "Faltan las coordenadas.")
-                val target = nodeAt(screen, x, y)
-                if (target != null && looksLikePayment(target)) return StepResult(false, "", stop = Outcome(false, PAY_STOP))
+                val target = ScreenGuards.nodeAt(screen, x, y)
+                if (target != null && ScreenGuards.looksLikePayment(target)) return StepResult(false, "", stop = Outcome(false, ScreenGuards.PAY_STOP))
                 StepResult(service.tap(x / screen.scale, y / screen.scale), "Tocado en $x,$y.")
             }
             "escribir" -> {
                 val text = args.argString("texto") ?: return StepResult(false, "Falta el texto.")
                 val node = args.argInt("id")?.let { screen.nodes.getOrNull(it - 1) }
-                if (node != null && isSensitiveField(node)) {
-                    return StepResult(false, "", stop = Outcome(false, "Me he parado: ese campo pide una contraseña, un código o datos de pago, y eso lo escribes tú."))
+                if (node != null && ScreenGuards.isSensitiveField(node)) {
+                    return StepResult(false, "", stop = Outcome(false, ScreenGuards.SENSITIVE_STOP))
                 }
-                if (looksLikeSecret(text)) {
-                    return StepResult(false, "", stop = Outcome(false, "Me he parado: no escribo contraseñas ni códigos de verificación."))
+                if (ScreenGuards.looksLikeSecret(text)) {
+                    return StepResult(false, "", stop = Outcome(false, ScreenGuards.SECRET_STOP))
                 }
                 val ok = service.type(node, text)
                 if (ok && args.argBool("enviar") == true) {
@@ -248,7 +247,7 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
      * señala al modelo: un modelo pequeño a veces se va a otro sitio teniéndolo delante.
      */
     private fun taskHint(task: String, screen: ScreenState, done: List<String>): String? {
-        if (screen.nodes.any { looksLikePayment(it) }) return null
+        if (screen.nodes.any { ScreenGuards.looksLikePayment(it) }) return null
         val names = properNouns(task).filter { graph.findApp(it) == null }
         if (names.isEmpty()) return null
         return hintFor(names, screen.nodes.map { (it.text ?: it.contentDescription)?.toString().orEmpty() }, done)
@@ -260,16 +259,6 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
         } else {
             null
         }
-
-    private fun nodeAt(screen: ScreenState, x: Int, y: Int): AccessibilityNodeInfo? {
-        val rx = (x / screen.scale).toInt()
-        val ry = (y / screen.scale).toInt()
-        val r = android.graphics.Rect()
-        return screen.nodes.lastOrNull { node ->
-            node.getBoundsInScreen(r)
-            r.contains(rx, ry)
-        }
-    }
 
     private fun describe(call: Part.Call, screen: ScreenState): String {
         val args = call.args
@@ -328,27 +317,6 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
         }
     }
 
-    private fun texts(node: AccessibilityNodeInfo): String {
-        val sb = StringBuilder()
-        fun add(n: AccessibilityNodeInfo, depth: Int) {
-            n.text?.let { sb.append(it).append(' ') }
-            n.contentDescription?.let { sb.append(it).append(' ') }
-            if (depth < 3) for (i in 0 until n.childCount) n.getChild(i)?.let { add(it, depth + 1) }
-        }
-        add(node, 0)
-        return sb.toString()
-    }
-
-    private fun looksLikePayment(node: AccessibilityNodeInfo): Boolean = PAY.containsMatchIn(texts(node))
-
-    private fun isSensitiveField(node: AccessibilityNodeInfo): Boolean {
-        if (node.isPassword) return true
-        val about = listOfNotNull(node.text, node.hintText, node.contentDescription, node.viewIdResourceName).joinToString(" ")
-        return SENSITIVE.containsMatchIn(about)
-    }
-
-    private fun looksLikeSecret(text: String): Boolean = Regex("^\\d{4,8}$").matches(text.trim())
-
     companion object {
         /** Las apps de Android (y de HyperOS) que preguntan por los permisos. */
         private val PERMISSION_APPS = setOf(
@@ -402,16 +370,6 @@ class ScreenAgent(private val context: Context, private val graph: AppGraph) {
         private const val AGENT_TOKENS = 600
         /** Sin pensar, una acción ocupa muy poco. */
         private const val QUICK_TOKENS = 160
-        private const val PAY_STOP = "He llegado hasta el pago y me he parado: los pagos los confirmas tú."
-        private val PAY = Regex(
-            "\\b(pagar|pago|comprar|compra ahora|confirmar (el )?pedido|realizar (el )?pedido|tramitar (el )?pedido|finalizar (la )?compra|" +
-                "suscribirme|suscribirse|pay|buy now|checkout|place order|subscribe|bizum|transferir|enviar dinero)\\b",
-            RegexOption.IGNORE_CASE,
-        )
-        private val SENSITIVE = Regex(
-            "contraseña|password|passwd|\\bpin\\b|código|codigo|\\bcode\\b|otp|cvv|cvc|tarjeta|card number|iban",
-            RegexOption.IGNORE_CASE,
-        )
         private val SYSTEM = """
             Eres Monso y estás usando el móvil Android del usuario por él. En cada turno recibes la pantalla actual como
             una lista de elementos numerados ([id] tipo «texto» acciones @x,y) y, a veces, una captura.

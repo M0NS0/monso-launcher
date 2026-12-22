@@ -22,6 +22,9 @@ Negro y amarillo, pensado para ver lo importante de un vistazo y usar menos el m
   **el cerebro del propio móvil** (Gemma 4, gratis y sin internet); con Claude o Gemini, el cerebro del
   móvil se queda de reserva para cuando no hay conexión. Las órdenes claras se hacen al momento con
   cualquiera. Nunca paga, no escribe contraseñas ni códigos y no toca apps de banca.
+- **Puente de Muse** (opcional, apagado de serie): Muse, el agente de otra máquina, usa el móvil a través de
+  Monso por Tailscale y con una clave creada en el móvil, sin IA en el móvil ni API de pago; con los mismos
+  límites que el asistente. Ver [docs/PUENTE-MUSE.md](docs/PUENTE-MUSE.md).
 - **Bienestar**: uso del día, límites por app con aviso encima de la app, concentración con
   No molestar, pregunta de objetivos por la mañana, recordatorios y resumen por la noche.
 - **Personalización**: fondo, color de acento, letra, reloj, iconos, tamaño, densidad, gestos, apps ocultas
@@ -48,6 +51,8 @@ contiene ninguna. Sin ese secreto el código se compila igual, pero el APK sale 
 4. En Personalizar › Bienestar: da acceso al uso y pon tus límites.
 5. Para «Oye Monso»: en Personalizar › Monso, actívalo (descarga el modelo de voz, 39 MB),
    toca «Enséñale cómo lo dices» y deja la batería de Monso «Sin restricciones».
+6. Para que Muse use el móvil: en Personalizar › Monso › Puente de Muse (con Tailscale en el móvil); los pasos
+   y la API están en [docs/PUENTE-MUSE.md](docs/PUENTE-MUSE.md), y el cliente en `tools/puente/movil.py`.
 
 ## Desarrollo
 

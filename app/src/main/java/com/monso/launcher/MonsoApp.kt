@@ -1,6 +1,7 @@
 package com.monso.launcher
 
 import android.app.Application
+import com.monso.launcher.bridge.BridgeControl
 import com.monso.launcher.data.AppGraph
 import com.monso.launcher.system.CrashLog
 import com.monso.launcher.wellbeing.Notifier
@@ -18,6 +19,8 @@ class MonsoApp : Application() {
         Notifier.ensureChannels(this)
         runCatching { Scheduler.rearmAll(this, graph.config.current) }
         graph.brain.model.refresh()
+        // El puente de Muse, si está encendido (si Android no deja ahora, al volver al inicio).
+        runCatching { BridgeControl.ensure(this) }
     }
 
     override fun onTrimMemory(level: Int) {

@@ -16,6 +16,8 @@ import androidx.lifecycle.viewModelScope
 import com.monso.launcher.MonsoApp
 import com.monso.launcher.agent.MonsoAccessibility
 import com.monso.launcher.assistant.Assistant
+import com.monso.launcher.bridge.BridgeControl
+import com.monso.launcher.bridge.BridgeStatus
 import com.monso.launcher.assistant.Talk
 import com.monso.launcher.brain.LocalBrain
 import com.monso.launcher.data.apps.AppEntry
@@ -189,6 +191,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         // Con Monso a la vista es cuando Android deja empezar a escuchar «Oye Monso».
         graph.wake.sync(app)
         graph.brain.model.refresh()
+        // También el puente de Muse: con el inicio a la vista Android deja pasarlo a primer plano.
+        runCatching { BridgeControl.ensure(app) }
     }
 
     fun onPermissionsChanged() {
@@ -198,6 +202,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (SystemActions.notificationAccess(app)) SystemActions.rebindNotifications(app)
         graph.wake.sync(app)
     }
+
+    // ---------- puente de Muse ----------
+
+    val bridgeStatus: StateFlow<BridgeStatus> = BridgeControl.status
+
+    fun setBridge(on: Boolean) = BridgeControl.setEnabled(app, on)
+
+    /** La clave del puente (la crea si aún no hay). */
+    fun bridgeToken(): String = BridgeControl.token(graph)
+
+    fun regenerateBridgeToken(): String = BridgeControl.regenerate(graph)
+
+    fun bridgeAddress(): String? = BridgeControl.tailscaleAddress()
 
     // ---------- «Oye Monso» ----------
 
